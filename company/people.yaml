@@ -1,0 +1,119 @@
+# The fictional company's people. All names are invented.
+# "Today" in this company is 2026-12-01.
+# This file is the truth used to build the company and check answers.
+# Lore must never read it directly.
+
+# The only person who can explain the Keycloak migration.
+- id: maya
+  name: Maya Levin
+  email: maya@acme.example
+  role: Backend Developer
+  active: true
+  teams:
+    - { team: Identity, from: 2024-03-01 }
+
+# Built the report export in Growth, a team that no longer exists.
+- id: dana
+  name: Dana Cohen
+  email: dana@acme.example
+  role: Backend Developer
+  active: true
+  teams:
+    - { team: Growth, from: 2024-01-15, to: 2026-02-01 }
+    - { team: Reports, from: 2026-02-01 }
+
+# Only removed the export's feature flag (March 2026), then left.
+- id: amir
+  name: Amir Katz
+  email: amir@acme.example
+  role: Backend Developer
+  active: false
+  teams:
+    - { team: Reports, from: 2025-06-01, to: 2026-04-30 }
+
+# Wrote the original Billing service, then left.
+- id: lior
+  name: Lior Mizrahi
+  email: lior@acme.example
+  role: Senior Backend Developer
+  active: false
+  teams:
+    - { team: Billing, from: 2023-09-01, to: 2025-12-31 }
+
+# Writes little Billing code, but reviews most of its changes today.
+- id: ron
+  name: Ron Shaked
+  email: ron@acme.example
+  role: Senior Backend Developer
+  active: true
+  teams:
+    - { team: Billing, from: 2024-11-01 }
+
+# New developer who asks how to create an organization.
+- id: noa
+  name: Noa Friedman
+  email: noa@acme.example
+  role: Backend Developer
+  active: true
+  teams:
+    - { team: Conversations, from: 2026-11-01 }
+
+# Solutions architect of the customer who asked for the combined report API.
+- id: yael
+  name: Yael Baron
+  email: yael@acme.example
+  role: Solutions Architect
+  active: true
+  teams:
+    - { team: Customer Solutions, from: 2025-02-01 }
+
+# Product manager for Reports.
+- id: daniel
+  name: Daniel Peretz
+  email: daniel@acme.example
+  role: Product Manager
+  active: true
+  teams:
+    - { team: Product, from: 2025-04-01 }
+
+# Founder who received the customer's request directly.
+- id: adam
+  name: Adam Stern
+  email: adam@acme.example
+  role: Founder
+  active: true
+  teams:
+    - { team: Leadership, from: 2023-01-01 }
+
+# Engineering manager. Settles ownership when the evidence points to different teams.
+- id: tamar
+  name: Tamar Golan
+  email: tamar@acme.example
+  role: Engineering Manager
+  active: true
+  manages: [Identity, Reports, Billing, Conversations]
+  teams:
+    - { team: Engineering, from: 2024-02-01 }
+
+# Commits from two email addresses. HR knows only the work address.
+# Writes most Billing changes today, and made one change to the report export.
+- id: omer
+  name: Omer Dayan
+  email: omer@acme.example
+  git_emails: [omer@acme.example, omer.codes@mail.example]
+  role: Backend Developer
+  active: true
+  teams:
+    - { team: Billing, from: 2025-08-01 }
+
+# Designed the report export in Growth but wrote none of its code.
+# The only sign is her detailed review comments on Dana's pull requests.
+# Moved to Reports with Dana when Growth closed.
+- id: michal
+  name: Michal Arbel
+  email: michal@acme.example
+  role: Team Lead
+  active: true
+  teams:
+    - { team: Growth, from: 2023-10-01, to: 2026-02-01 }
+    - { team: Reports, from: 2026-02-01 }

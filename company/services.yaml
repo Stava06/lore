@@ -1,0 +1,66 @@
+# The fictional company's services on 2026-12-01.
+# This file is the truth used to build the company and check answers.
+# Lore must never read it directly.
+#
+# registered_owner: what the company's records say.
+# owner:            the correct answer.
+# auth:             which login system the code uses today.
+# created:          who made the first version, and when.
+
+- id: identity-api
+  created: { by: maya, date: 2024-03-10 }
+  does: Signs users in
+  registered_owner: Identity
+  owner: Identity
+  auth: keycloak
+
+# A shared service: many teams use it, so no team was ever made responsible.
+- id: organizations-api
+  created: { by: lior, date: 2023-11-05 }
+  does: Creates and manages customer organizations
+  registered_owner: shared
+  owner: Identity
+  auth: keycloak
+
+- id: chat-api
+  created: { by: dana, date: 2025-03-04 }
+  does: Runs the customer chatbot
+  registered_owner: Conversations
+  owner: Conversations
+  auth: keycloak
+
+- id: notifications-api
+  created: { by: dana, date: 2024-06-11 }
+  does: Sends emails and alerts to customers
+  registered_owner: Conversations
+  owner: Conversations
+  auth: keycloak
+
+- id: dashboard-api
+  created: { by: amir, date: 2025-07-08 }
+  does: Provides the numbers on the home page
+  registered_owner: Reports
+  owner: Reports
+  auth: keycloak
+
+# The record is out of date: Growth closed on 2026-02-01 and Reports took over.
+- id: reports-api
+  created: { by: dana, date: 2024-02-05 }
+  does: Creates and exports reports
+  registered_owner: Growth
+  owner: Reports
+  auth: legacy-auth
+
+- id: billing-api
+  created: { by: lior, date: 2023-10-02 }
+  does: Creates invoices
+  registered_owner: Billing
+  owner: Billing
+  auth: legacy-auth
+
+- id: payments-api
+  created: { by: lior, date: 2024-02-19 }
+  does: Charges customers
+  registered_owner: Billing
+  owner: Billing
+  auth: legacy-auth

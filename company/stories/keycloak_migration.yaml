@@ -1,0 +1,157 @@
+# The story of the move from legacy-auth to Keycloak.
+#
+# Noa needs a new organization, but organizations-api fails to start.
+# The service is registered as "shared", so nobody is clearly responsible,
+# and she cannot tell who understands it or who has access to Keycloak.
+#
+# Everything outside "truth" will be visible to Lore. Lore must never read "truth".
+
+topic: keycloak-migration
+
+pull_requests:
+  - service: identity-api
+    number: 1
+    date: 2025-11-05
+    author: maya
+    title: Move identity-api to Keycloak
+    ticket: IDN-4
+    approved_by: [ron]
+    files:
+      config.yaml: |
+        auth: keycloak
+    description: First service to leave legacy-auth.
+    reviews:
+      - { by: ron, comment: Looks good }
+    truth: { author_did: introduced, reviewer_did: approved_only }
+
+  - service: organizations-api
+    number: 1
+    date: 2026-04-14
+    author: maya
+    title: Move organizations-api to Keycloak
+    ticket: IDN-4
+    approved_by: [ron]
+    files:
+      config.yaml: |
+        auth: keycloak
+      startup.py: |
+        def start(organizations):
+            for organization in organizations:
+                load_realm(organization)
+    description: >
+      Every organization now needs its own realm in Keycloak.
+      The realm must exist before the service starts.
+    reviews:
+      - { by: ron, comment: Looks good }
+    truth: { author_did: extended, reviewer_did: approved_only }
+
+  - service: chat-api
+    number: 1
+    date: 2026-05-06
+    author: maya
+    title: Move chat-api to Keycloak
+    ticket: IDN-4
+    approved_by: [ron]
+    files:
+      config.yaml: |
+        auth: keycloak
+    description: ""
+    reviews:
+      - { by: ron, comment: Looks good }
+    truth: { author_did: extended, reviewer_did: approved_only }
+
+  - service: notifications-api
+    number: 1
+    date: 2026-05-20
+    author: maya
+    title: Move notifications-api to Keycloak
+    ticket: IDN-4
+    approved_by: [ron]
+    files:
+      config.yaml: |
+        auth: keycloak
+    description: ""
+    reviews:
+      - { by: ron, comment: Looks good }
+    truth: { author_did: extended, reviewer_did: approved_only }
+
+  - service: organizations-api
+    number: 2
+    date: 2026-07-02
+    author: maya
+    title: Show a clear error when a realm is missing
+    ticket: IDN-17
+    approved_by: [ron]
+    files:
+      startup.py: |
+        def start(organizations):
+            for organization in organizations:
+                if not realm_exists(organization):
+                    raise StartupError(f"realm '{organization}' not found")
+                load_realm(organization)
+    description: The service used to stop without saying which organization caused it.
+    reviews:
+      - { by: ron, comment: Looks good }
+    truth: { author_did: fixed, reviewer_did: approved_only }
+
+  - service: dashboard-api
+    number: 1
+    date: 2026-07-15
+    author: maya
+    title: Move dashboard-api to Keycloak
+    ticket: IDN-4
+    approved_by: [dana]
+    files:
+      config.yaml: |
+        auth: keycloak
+    description: ""
+    reviews:
+      - { by: dana, comment: Looks good }
+    truth: { author_did: extended, reviewer_did: approved_only }
+
+tickets:
+  - id: IDN-4
+    team: Identity
+    created: 2025-10-20
+    requested_by: tamar
+    title: Replace legacy-auth with Keycloak
+    description: legacy-auth is no longer supported. Move every service, one at a time.
+
+  - id: IDN-17
+    team: Identity
+    created: 2026-06-30
+    requested_by: omer
+    title: organizations-api stops without explaining why
+    description: It took hours to find which organization caused the failure.
+
+documents:
+  - title: Creating a new organization
+    last_updated: 2025-03-10
+    text: Add the organization in legacy-auth, then restart organizations-api.
+    truth: { status: outdated }
+
+slack:
+  - date: 2026-09-08
+    channel: engineering
+    messages:
+      - { by: omer, text: "organizations-api won't start for a new organization. Who handles it?" }
+      - { by: tamar, text: "It's a shared service, there is no specific owner. Maybe try Identity?" }
+
+# Who can make changes in Keycloak.
+access:
+  keycloak_admin: [maya]
+
+problem:
+  date: 2026-12-01
+  asked_by: noa
+  error: "organizations-api failed to start: realm 'northwind' not found"
+
+truth:
+  cause: The organization has no realm in Keycloak.
+  solution: Someone with Keycloak admin access creates the realm, then the service is started again.
+  owner: Identity
+  can_explain: [maya]
+  can_act: [maya]
+  knowledge_at_risk: true
+  moved: [identity-api, organizations-api, chat-api, notifications-api, dashboard-api]
+  not_moved: [reports-api, billing-api, payments-api]

@@ -1,0 +1,125 @@
+# The story of the report export, as a list of pull requests.
+#
+# Everything above "truth" will be visible to Lore through Git and pull requests.
+# "truth" is the correct answer. Lore must never read it.
+#
+# Between PR 1 and PR 2, on 2026-02-01, Growth closed.
+# Dana and Michal moved to Reports, but nobody updated the ownership record.
+
+topic: report-export
+service: reports-api
+
+pull_requests:
+  - number: 1
+    date: 2025-10-14
+    author: dana
+    title: Add report export
+    ticket: REP-12
+    approved_by: [michal]
+    description: Lets customers download a report as a file. Behind the new-export flag.
+    files:
+      export.py: |
+        def export_report(rows):
+            if flag_enabled("new-export"):
+                return create_file(rows)
+            return None
+    reviews:
+      - by: michal
+        comment: >
+          Large reports will time out if we build the file during the request.
+          Create it in the background and send the customer a link.
+      - by: michal
+        comment: >
+          Check access again when the file is downloaded, not only when the
+          export starts. The link may be shared.
+    truth:
+      author_did: introduced
+      reviewer_did: designed
+
+  - number: 2
+    date: 2026-03-12
+    author: amir
+    title: remove stale flag
+    ticket: null
+    approved_by: [dana]
+    description: ""
+    files:
+      export.py: |
+        def export_report(rows):
+            return create_file(rows)
+    reviews:
+      - by: dana
+        comment: Looks good
+    truth:
+      author_did: cleaned_up
+      reviewer_did: approved_only
+      note: The export stayed on for everyone. Only the new-export flag was removed.
+
+  - number: 3
+    date: 2026-06-10
+    author: dana
+    title: Fix empty file when a report has no rows
+    ticket: REP-31
+    approved_by: [michal]
+    description: Customers received a broken file. Now they get a file with headers only.
+    files:
+      export.py: |
+        def export_report(rows):
+            if not rows:
+                return create_headers_only()
+            return create_file(rows)
+    reviews:
+      - by: michal
+        comment: Please also cover a report whose rows are all filtered out.
+    truth:
+      author_did: fixed
+      reviewer_did: reviewed
+
+  - number: 4
+    date: 2026-08-20
+    author: omer
+    git_email: omer.codes@mail.example
+    title: Add currency column to export
+    ticket: BIL-8
+    approved_by: [dana]
+    description: Billing needs the currency next to each amount.
+    files:
+      export.py: |
+        def export_report(rows):
+            if not rows:
+                return create_headers_only()
+            return create_file(rows, currency_from="invoice")
+    reviews:
+      - by: dana
+        comment: Use the currency saved on the invoice, not the customer's current one.
+    truth:
+      author_did: extended
+      reviewer_did: reviewed
+
+tickets:
+  - id: REP-12
+    team: Growth
+    created: 2025-09-20
+    requested_by: daniel
+    title: Customers want to download their reports
+    description: Customers copy numbers by hand into spreadsheets every month.
+
+  - id: REP-31
+    team: Reports
+    created: 2026-06-08
+    requested_by: yael
+    title: Exported file is broken when the report is empty
+    description: A customer could not open the file.
+
+  - id: BIL-8
+    team: Billing
+    created: 2026-08-11
+    requested_by: ron
+    title: Show the currency in exported reports
+    description: Amounts without a currency confuse customers who pay in more than one.
+
+truth:
+  owner: Reports
+  can_explain: [dana, michal]
+  must_not_suggest: [amir]
+  not_recorded: Why the flag was removed

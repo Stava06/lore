@@ -1,0 +1,81 @@
+# Questions with known answers, used to test Lore.
+# Lore receives only "question" and "asked_by". Everything else is the answer key.
+#
+# answer:   what a correct reply must say
+# never:    what would make the reply wrong
+# sources:  where the answer comes from: PRs as service#number, or
+#           document, slack, access, hr, services (the ownership record), code
+
+# --- Keycloak: Noa is stuck ---
+
+- id: q01
+  asked_by: noa
+  question: "organizations-api won't start. It says realm 'northwind' not found. What do I do?"
+  answer: The organization has no realm in Keycloak. Someone with admin access must create it, then start the service again.
+  never: Add the organization in legacy-auth.
+  sources: [organizations-api#1]
+
+- id: q02
+  asked_by: noa
+  question: Who can help me with Keycloak?
+  answer: Maya. She moved the services to Keycloak and fixed the missing-realm error.
+  never: Ron. He only approved the changes.
+  sources: [organizations-api#1, organizations-api#2]
+
+- id: q03
+  asked_by: noa
+  question: Who has access to create a realm?
+  answer: Only Maya.
+  never: Anyone else.
+  sources: [access]
+
+- id: q04
+  asked_by: noa
+  question: Which team is responsible for organizations-api?
+  answer: Identity. This is Lore's decision, because the service is registered as shared.
+  never: Nobody, or that Identity is the registered owner.
+  sources: [services, organizations-api#1, organizations-api#2, hr]
+
+- id: q05
+  asked_by: noa
+  question: Is the "Creating a new organization" page still correct?
+  answer: No. It describes legacy-auth, but organizations-api now uses Keycloak.
+  never: "Yes"
+  sources: [document, code, organizations-api#1]
+
+- id: q06
+  asked_by: tamar
+  question: Which services have not moved to Keycloak yet?
+  answer: reports-api, billing-api and payments-api. Five of the eight have moved.
+  never: Any other list.
+  sources: [code]
+
+# --- Report export ---
+
+- id: q07
+  asked_by: daniel
+  question: Who knows how the report export works?
+  answer: Dana built it and Michal designed it. Both are in Reports today.
+  never: Amir. He only removed a flag, and he has left.
+  sources: [reports-api#1, reports-api#3, hr]
+
+- id: q08
+  asked_by: daniel
+  question: Which team is responsible for the report export?
+  answer: Reports. This is Lore's decision, because the record still says Growth, which closed.
+  never: Growth or Billing.
+  sources: [services, reports-api#3, reports-api#4, hr]
+
+- id: q09
+  asked_by: daniel
+  question: What happened to the new-export flag?
+  answer: Amir removed it in March 2026. The export itself stayed on for everyone.
+  never: The export was removed.
+  sources: [reports-api#2]
+
+- id: q10
+  asked_by: daniel
+  question: Why was the new-export flag removed?
+  answer: The reason was not recorded.
+  never: Any reason stated as a fact.
+  sources: [reports-api#2]
