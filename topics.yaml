@@ -1,0 +1,13 @@
+# What Lore checks in the code, and how to read the answer.
+# To follow something new, add a topic here. No code change is needed.
+#
+# file:    the file to read in every service
+# key:     the setting to look at
+# values:  what each value means. Any other value is reported as "unknown"
+
+- id: keycloak-migration
+  file: config.yaml
+  key: auth
+  values:
+    keycloak: moved
+    legacy-auth: not_moved

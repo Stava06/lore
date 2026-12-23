@@ -35,7 +35,7 @@ CREATE TABLE services (
 CREATE TABLE state (
     topic TEXT,
     service TEXT,
-    result TEXT,      -- moved, not_moved or unknown
+    result TEXT,      -- a meaning from topics.yaml, or unknown
     source TEXT       -- the file and commit that were checked
 );
 """

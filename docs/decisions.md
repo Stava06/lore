@@ -25,3 +25,6 @@ People ask from the assistant they already use, so there is no new screen to bui
 
 ## 8. The current state comes from the code, and "unknown" is an answer
 Whether a service has moved to Keycloak is read from its latest commit, not from documents or tickets. If the file is missing or has an unexpected value, the result is "unknown". Treating it as "not moved" would be a guess.
+
+## 9. Topics are settings, not code
+The first version had the Keycloak rule written inside the program, so every new topic needed a code change. Topics now live in `topics.yaml`, and the code only knows how to apply a rule. This came up in the review of the first pull request.

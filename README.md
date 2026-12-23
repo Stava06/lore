@@ -14,7 +14,7 @@ It will be an MCP server, so people can ask from the AI assistant they already u
 
 - [x] A fictional company: 12 people, 8 services, 10 pull requests and 10 questions with known answers
 - [x] Reading Git history and linking each commit to a person
-- [x] Checking in the code which services have moved to Keycloak
+- [x] Checking the current state in the code, for any topic in `topics.yaml`
 - [ ] Classifying what each person did
 - [ ] Deciding which team owns a topic
 - [ ] MCP server
@@ -26,7 +26,7 @@ You need [uv](https://docs.astral.sh/uv/) and Git.
 
 ```bash
 uv run python company/build.py              # create the fictional company in build/
-uv run lore state                           # which services have moved to Keycloak
+uv run lore state                           # what is true today, checked in the code
 uv run lore history reports-api             # what happened in one service
 uv run python -m unittest discover tests    # run the checks
 ```
@@ -36,6 +36,7 @@ uv run python -m unittest discover tests    # run the checks
 | Path | What it is |
 |---|---|
 | `src/lore/` | Lore itself |
+| `topics.yaml` | What Lore checks in the code. Edit this file to follow something new |
 | `company/` | The fictional company and the correct answers. **Lore never reads this folder** |
 | `build/` | What Lore is allowed to read. Generated, not in Git |
 | `tests/` | Automated checks |

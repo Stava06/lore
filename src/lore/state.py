@@ -2,11 +2,9 @@ import subprocess
 
 import yaml
 
-# How to see in the code whether a service has moved. A person defined this.
-TOPIC = "keycloak-migration"
-FILE = "config.yaml"
-KEY = "auth"
-RESULTS = {"keycloak": "moved", "legacy-auth": "not_moved"}
+
+def load_topics(path):
+    return yaml.safe_load(path.read_text(encoding="utf-8")) or []
 
 
 def git(repo, *args):
@@ -17,22 +15,28 @@ def git(repo, *args):
     return result.stdout if result.returncode == 0 else None
 
 
-def check_service(repo):
-    """Return (result, source). Anything unexpected is "unknown", not "not_moved"."""
-    text = git(repo, "show", f"HEAD:{FILE}")
+def check_service(repo, topic):
+    """Return (result, source). Anything unexpected is "unknown"."""
+    text = git(repo, "show", f"HEAD:{topic['file']}")
     if text is None:
         return "unknown", None
 
-    source = f"{repo.name}/{FILE}@{git(repo, 'rev-parse', '--short', 'HEAD').strip()}"
+    commit = git(repo, "rev-parse", "--short", "HEAD").strip()
+    source = f"{repo.name}/{topic['file']}@{commit}"
     try:
-        value = yaml.safe_load(text)[KEY]
+        value = yaml.safe_load(text)[topic["key"]]
     except (yaml.YAMLError, KeyError, TypeError):
         return "unknown", source
-    return RESULTS.get(str(value), "unknown"), source
+    if not isinstance(value, (str, bool, int)):
+        return "unknown", source
+    return topic["values"].get(value, "unknown"), source
 
 
-def check_all(db, repos):
-    for (service,) in db.execute("SELECT id FROM services ORDER BY id").fetchall():
-        result, source = check_service(repos / service)
-        db.execute("INSERT INTO state VALUES (?, ?, ?, ?)", (TOPIC, service, result, source))
+def check_all(db, repos, topics):
+    services = [row[0] for row in db.execute("SELECT id FROM services ORDER BY id")]
+    for topic in topics:
+        for service in services:
+            result, source = check_service(repos / service, topic)
+            db.execute("INSERT INTO state VALUES (?, ?, ?, ?)",
+                       (topic["id"], service, result, source))
     db.commit()

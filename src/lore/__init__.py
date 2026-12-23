@@ -3,15 +3,18 @@ from pathlib import Path
 
 from lore.collect import collect
 from lore.database import create
-from lore.state import check_all
+from lore.state import check_all, load_topics
 
 SOURCE = Path("build")
+TOPICS = Path("topics.yaml")
 
 
 def show_state(db):
-    rows = db.execute("SELECT service, result, source FROM state ORDER BY result, service")
-    for service, result, source in rows:
-        print(f"{result:<10} {service:<18} {source or 'no source'}")
+    rows = db.execute("""
+        SELECT topic, result, service, source FROM state ORDER BY topic, result, service
+    """)
+    for topic, result, service, source in rows:
+        print(f"{topic}  {result:<10} {service:<18} {source or 'no source'}")
 
 
 def show_history(db, service):
@@ -29,14 +32,14 @@ def show_history(db, service):
 def main() -> None:
     parser = argparse.ArgumentParser(prog="lore")
     commands = parser.add_subparsers(dest="command", required=True)
-    commands.add_parser("state", help="which services have moved to Keycloak")
+    commands.add_parser("state", help="what is true today, checked in the code")
     history = commands.add_parser("history", help="what happened in one service")
     history.add_argument("service")
     args = parser.parse_args()
 
     db = create(SOURCE / "lore.db")
     collect(db, SOURCE)
-    check_all(db, SOURCE / "repos")
+    check_all(db, SOURCE / "repos", load_topics(TOPICS))
 
     if args.command == "state":
         show_state(db)
