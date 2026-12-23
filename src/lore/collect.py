@@ -34,6 +34,10 @@ def collect(db, source):
         "INSERT INTO people VALUES (:id, :name, :email, :role, :active, :team, :manager)",
         people,
     )
+    db.executemany(
+        "INSERT INTO services VALUES (:id, :does, :registered_owner)",
+        read_json(source / "services.json"),
+    )
 
     people_by_email = {person["email"]: person["id"] for person in people}
     pr_authors = {(pr["service"], pr["number"]): pr["author"] for pr in pull_requests}
