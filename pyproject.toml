@@ -1,0 +1,22 @@
+[project]
+name = "lore"
+version = "0.1.0"
+description = "Finds who understands, who owns and what is true today, from the places where work happens"
+readme = "README.md"
+authors = [
+    { name = "Stava06", email = "117562170+Stava06@users.noreply.github.com" }
+]
+requires-python = ">=3.12"
+dependencies = []
+
+[project.scripts]
+lore = "lore:main"
+
+[build-system]
+requires = ["uv_build>=0.14.0,<0.15.0"]
+build-backend = "uv_build"
+
+[dependency-groups]
+dev = [
+    "pyyaml>=6.0.5",
+]
