@@ -1,6 +1,7 @@
 import argparse
 from pathlib import Path
 
+from lore.classify import classify_all
 from lore.collect import collect
 from lore.database import create
 from lore.detect import detect_topics
@@ -35,20 +36,37 @@ def show_history(db, service):
         print(f"{date}  {name or 'unknown'}{status}  [{linked_by}]  {title}")
 
 
+def show_people(db, service):
+    rows = db.execute("""
+        SELECT involvement.pr, people.name, people.active, part, kind, reason
+        FROM involvement LEFT JOIN people ON people.id = involvement.person_id
+        WHERE involvement.service = ?
+        ORDER BY involvement.pr, part
+    """, (service,))
+    for pr, name, active, part, kind, reason in rows:
+        status = " (left)" if active == 0 else ""
+        print(f"#{pr}  {(name or 'unknown') + status:<20} {part:<9} {kind:<14} {reason or ''}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="lore")
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("state", help="what is true today, checked in the code")
     history = commands.add_parser("history", help="what happened in one service")
     history.add_argument("service")
+    people = commands.add_parser("people", help="what each person did in one service")
+    people.add_argument("service")
     args = parser.parse_args()
 
     db = create(SOURCE / "lore.db")
     collect(db, SOURCE)
     detect_topics(db, SOURCE)
     check_all(db, SOURCE / "repos")
+    classify_all(db, SOURCE)
 
     if args.command == "state":
         show_state(db)
-    else:
+    elif args.command == "history":
         show_history(db, args.service)
+    else:
+        show_people(db, args.service)

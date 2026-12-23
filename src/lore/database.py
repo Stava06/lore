@@ -6,6 +6,7 @@ DROP TABLE IF EXISTS commits;
 DROP TABLE IF EXISTS services;
 DROP TABLE IF EXISTS topics;
 DROP TABLE IF EXISTS state;
+DROP TABLE IF EXISTS involvement;
 
 CREATE TABLE people (
     id TEXT PRIMARY KEY,
@@ -48,6 +49,15 @@ CREATE TABLE state (
     service TEXT,
     result TEXT,      -- moved, not_moved or unknown
     source TEXT       -- the file and commit that were checked
+);
+
+CREATE TABLE involvement (
+    service TEXT,
+    pr INTEGER,
+    person_id TEXT,
+    part TEXT,        -- author or reviewer
+    kind TEXT,        -- introduced, extended, cleaned_up, approved_only or unclear
+    reason TEXT       -- why Lore decided this
 );
 """
 

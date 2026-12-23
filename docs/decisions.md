@@ -32,3 +32,8 @@ The first version had the Keycloak rule inside the code. The second moved it to 
 Lore notices when the same setting changes from the same old value to the same new value in several services. Two services are enough when the changes share a ticket. Without a shared ticket it takes three, because two teams may make the same change by chance. The name comes from the ticket. This is plain comparison, so it needs no AI.
 
 These numbers are a starting point and have been tried only on the fictional company.
+
+## 10. Rules first, AI only for what is left
+Some involvement is clear from the change itself: it only removed lines, it added a new file, or it was part of a migration. A review with no detailed comment is only an approval. Ordinary code decides these and stores the reason. It never forces an answer: everything else is marked "unclear" and left for the AI.
+
+In the fictional company the rules decide 14 of 20 cases, all correctly. The rules were written by someone who knew these cases, so this does not show how well they would work elsewhere.
