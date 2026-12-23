@@ -1,7 +1,7 @@
 # ZeroOps architecture
 
 **Status:** proposed for the first version, 2026-12-23. Not implemented.
-**Product definition and scope:** [MVP_SPEC.md](../MVP_SPEC.md)
+**Product definition and scope:** [MVP_SPEC.md](MVP_SPEC.md)
 
 ## 1. The central idea
 

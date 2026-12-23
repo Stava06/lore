@@ -3,7 +3,7 @@
 **The coding agent for operations.** Build more. Wait less.
 
 **Status:** definition locked, 2026-12-23. Nothing here is built or measured yet.
-**Related:** [architecture](docs/architecture.md) · [original long-term vision](docs/ZeroOps_Project_Spec.md). Where they differ from this file on product scope, this file wins.
+**Related:** [architecture](architecture.md) · [original long-term vision](ZeroOps_Project_Spec.md). Where they differ from this file on product scope, this file wins.
 
 ## 1. Definition (locked)
 
