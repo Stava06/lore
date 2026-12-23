@@ -208,7 +208,7 @@ Developers fill in no forms. They are asked only when something important is unc
 | Finds possible conflicts between documents and code | Checks who is active, calculates ownership evidence and enforces the decision rules |
 | **Decides which team owns a topic**, and suggests who can explain it and what to ask | Rejects results without a valid source |
 
-In the first version, a person defines how to check a topic in code, for example which configuration setting shows that a service has moved. The AI may suggest the check but does not approve it.
+Nobody maintains a list of topics. Lore notices a migration when the same setting changes in the same way in several services, and starts following it by itself.
 
 ## 6. How the system is built
 
@@ -266,7 +266,7 @@ The user's assistant does the investigating and decides which tool to call. Lore
 
 **Users in the demo:** several test users with different access, each with their own connection.
 
-**Out of scope:** real company data, private messages, a graph database, a dashboard and automatic code checks for every topic.
+**Out of scope:** real company data, private messages, a graph database, a dashboard and migrations that are not visible as a change in a setting.
 
 ### Demo
 
@@ -356,6 +356,6 @@ Step 5 is the decision point. The first ten questions include "who knows this fe
 ## 14. Later
 
 1. Preparing a handover when someone changes teams or leaves, started by their manager or HR and never by Lore
-2. Suggesting topics and code checks automatically
+2. Noticing migrations in dependencies and code, not only in settings
 3. Sending old feature flags and other leftovers to the right team, as described in [the Sunset spec](archive/SUNSET_SPEC.md)
 4. Topics outside engineering, such as sales, finance and customer processes

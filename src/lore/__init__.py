@@ -3,18 +3,24 @@ from pathlib import Path
 
 from lore.collect import collect
 from lore.database import create
-from lore.state import check_all, load_topics
+from lore.detect import detect_topics
+from lore.state import check_all
 
 SOURCE = Path("build")
-TOPICS = Path("topics.yaml")
 
 
 def show_state(db):
-    rows = db.execute("""
-        SELECT topic, result, service, source FROM state ORDER BY topic, result, service
-    """)
-    for topic, result, service, source in rows:
-        print(f"{topic}  {result:<10} {service:<18} {source or 'no source'}")
+    topics = db.execute("SELECT rowid, name, ticket, evidence FROM topics").fetchall()
+    for topic, name, ticket, evidence in topics:
+        rows = db.execute("""
+            SELECT result, service, source FROM state
+            WHERE topic = ? ORDER BY result, service
+        """, (topic,)).fetchall()
+        moved = sum(result == "moved" for result, _, _ in rows)
+        print(f"{name} [{ticket or 'no ticket'}]: {moved} of {len(rows)} moved")
+        print(f"  noticed from: {evidence}")
+        for result, service, source in rows:
+            print(f"  {result:<10} {service:<18} {source or 'no source'}")
 
 
 def show_history(db, service):
@@ -39,7 +45,8 @@ def main() -> None:
 
     db = create(SOURCE / "lore.db")
     collect(db, SOURCE)
-    check_all(db, SOURCE / "repos", load_topics(TOPICS))
+    detect_topics(db, SOURCE)
+    check_all(db, SOURCE / "repos")
 
     if args.command == "state":
         show_state(db)

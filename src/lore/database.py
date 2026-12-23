@@ -4,6 +4,7 @@ SCHEMA = """
 DROP TABLE IF EXISTS people;
 DROP TABLE IF EXISTS commits;
 DROP TABLE IF EXISTS services;
+DROP TABLE IF EXISTS topics;
 DROP TABLE IF EXISTS state;
 
 CREATE TABLE people (
@@ -32,10 +33,20 @@ CREATE TABLE services (
     registered_owner TEXT
 );
 
+CREATE TABLE topics (
+    name TEXT,
+    file TEXT,
+    key TEXT,
+    old_value TEXT,
+    new_value TEXT,
+    ticket TEXT,
+    evidence TEXT     -- the changes that made Lore notice it
+);
+
 CREATE TABLE state (
-    topic TEXT,
+    topic INTEGER,    -- rowid in topics
     service TEXT,
-    result TEXT,      -- a meaning from topics.yaml, or unknown
+    result TEXT,      -- moved, not_moved or unknown
     source TEXT       -- the file and commit that were checked
 );
 """
