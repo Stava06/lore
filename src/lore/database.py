@@ -3,6 +3,9 @@ import sqlite3
 SCHEMA = """
 DROP TABLE IF EXISTS people;
 DROP TABLE IF EXISTS commits;
+DROP TABLE IF EXISTS services;
+DROP TABLE IF EXISTS topics;
+DROP TABLE IF EXISTS state;
 
 CREATE TABLE people (
     id TEXT PRIMARY KEY,
@@ -22,6 +25,29 @@ CREATE TABLE commits (
     title TEXT,
     person_id TEXT,   -- empty when we do not know who it is
     linked_by TEXT    -- how we know: hr_email or pull_request
+);
+
+CREATE TABLE services (
+    id TEXT PRIMARY KEY,
+    does TEXT,
+    registered_owner TEXT
+);
+
+CREATE TABLE topics (
+    name TEXT,
+    file TEXT,
+    key TEXT,
+    old_value TEXT,
+    new_value TEXT,
+    ticket TEXT,
+    evidence TEXT     -- the changes that made Lore notice it
+);
+
+CREATE TABLE state (
+    topic INTEGER,    -- rowid in topics
+    service TEXT,
+    result TEXT,      -- moved, not_moved or unknown
+    source TEXT       -- the file and commit that were checked
 );
 """
 

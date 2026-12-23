@@ -22,3 +22,13 @@ Answering "not defined" hands the problem back to the person who asked. Lore dec
 
 ## 7. MCP is the first interface
 People ask from the assistant they already use, so there is no new screen to build. It also allows a fair comparison: the same assistant, with and without Lore.
+
+## 8. The current state comes from the code, and "unknown" is an answer
+Whether a service has moved to Keycloak is read from its latest commit, not from documents or tickets. If the file is missing or has an unexpected value, the result is "unknown". Treating it as "not moved" would be a guess.
+
+## 9. Lore finds migrations by itself
+The first version had the Keycloak rule inside the code. The second moved it to a settings file, but someone would have to keep that file up to date, and it would become as outdated as the ownership record. Now nobody maintains a list.
+
+Lore notices when the same setting changes from the same old value to the same new value in several services. Two services are enough when the changes share a ticket. Without a shared ticket it takes three, because two teams may make the same change by chance. The name comes from the ticket. This is plain comparison, so it needs no AI.
+
+These numbers are a starting point and have been tried only on the fictional company.

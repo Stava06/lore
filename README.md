@@ -14,7 +14,7 @@ It will be an MCP server, so people can ask from the AI assistant they already u
 
 - [x] A fictional company: 12 people, 8 services, 10 pull requests and 10 questions with known answers
 - [x] Reading Git history and linking each commit to a person
-- [ ] Checking the current state in the code
+- [x] Noticing migrations in Git and checking in the code how far they are
 - [ ] Classifying what each person did
 - [ ] Deciding which team owns a topic
 - [ ] MCP server
@@ -26,7 +26,8 @@ You need [uv](https://docs.astral.sh/uv/) and Git.
 
 ```bash
 uv run python company/build.py              # create the fictional company in build/
-uv run lore                                 # collect the history and show one service
+uv run lore state                           # migrations Lore noticed, and how far they are
+uv run lore history reports-api             # what happened in one service
 uv run python -m unittest discover tests    # run the checks
 ```
 

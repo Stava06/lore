@@ -15,13 +15,18 @@ def read_commits(repo):
     return [line.split("\x1f") for line in output.splitlines()]
 
 
+def pr_number(title):
+    match = re.search(r"\(#(\d+)\)$", title)
+    return int(match[1]) if match else None
+
+
 def find_person(service, email, title, people_by_email, pr_authors):
     if email in people_by_email:
         return people_by_email[email], "hr_email"
 
-    number = re.search(r"\(#(\d+)\)$", title)
-    if number and (service, int(number[1])) in pr_authors:
-        return pr_authors[service, int(number[1])], "pull_request"
+    author = pr_authors.get((service, pr_number(title)))
+    if author:
+        return author, "pull_request"
 
     return None, None
 
@@ -33,6 +38,10 @@ def collect(db, source):
     db.executemany(
         "INSERT INTO people VALUES (:id, :name, :email, :role, :active, :team, :manager)",
         people,
+    )
+    db.executemany(
+        "INSERT INTO services VALUES (:id, :does, :registered_owner)",
+        read_json(source / "services.json"),
     )
 
     people_by_email = {person["email"]: person["id"] for person in people}
