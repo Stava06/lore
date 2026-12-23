@@ -1,0 +1,49 @@
+import json
+import re
+import subprocess
+
+
+def read_json(path):
+    return json.loads(path.read_text(encoding="utf-8"))
+
+
+def read_commits(repo):
+    output = subprocess.run(
+        ["git", "log", "--reverse", "--date=short", "--format=%h%x1f%ad%x1f%ae%x1f%s"],
+        cwd=repo, check=True, capture_output=True, text=True,
+    ).stdout
+    return [line.split("\x1f") for line in output.splitlines()]
+
+
+def find_person(service, email, title, people_by_email, pr_authors):
+    if email in people_by_email:
+        return people_by_email[email], "hr_email"
+
+    number = re.search(r"\(#(\d+)\)$", title)
+    if number and (service, int(number[1])) in pr_authors:
+        return pr_authors[service, int(number[1])], "pull_request"
+
+    return None, None
+
+
+def collect(db, source):
+    people = read_json(source / "hr.json")
+    pull_requests = read_json(source / "pull_requests.json")
+
+    db.executemany(
+        "INSERT INTO people VALUES (:id, :name, :email, :role, :active, :team, :manager)",
+        people,
+    )
+
+    people_by_email = {person["email"]: person["id"] for person in people}
+    pr_authors = {(pr["service"], pr["number"]): pr["author"] for pr in pull_requests}
+
+    for repo in sorted((source / "repos").iterdir()):
+        for hash_, date, email, title in read_commits(repo):
+            person, linked_by = find_person(
+                repo.name, email, title, people_by_email, pr_authors)
+            db.execute(
+                "INSERT INTO commits VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (repo.name, hash_, date, email, title, person, linked_by),
+            )
+    db.commit()
