@@ -1,0 +1,296 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lore</title>
+<style>
+:root {
+  --wall: #e4eaed; --board: #17443f; --groove: #0f332f; --plate: #fbfcf8;
+  --ink: #14211f; --quiet: #4c5f5c; --on-board: #cfe0dc; --wrong: #a8321a; --fresh: #f4c445;
+}
+* { box-sizing: border-box; margin: 0; }
+body { background: var(--wall); color: var(--ink); min-height: 100vh; display: grid;
+  grid-template-rows: auto 1fr auto; font: 17px/1.45 "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--fresh); outline-offset: 2px; }
+
+header { display: flex; align-items: baseline; gap: 20px; padding: 20px 32px 14px; }
+h1 { font-size: 34px; line-height: 1; font-weight: 700; letter-spacing: -.02em; }
+header p { font-size: 19px; color: var(--quiet); }
+#status { margin-left: auto; font-variant-numeric: tabular-nums; color: var(--quiet); }
+#status.busy { color: var(--ink); font-weight: 600; }
+
+main { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); gap: 32px; padding: 0 32px 20px; align-items: start; }
+
+.board { background: var(--board); color: var(--on-board); border-radius: 6px; padding: 10px 14px 14px; }
+.row { display: grid; grid-template-columns: 1.15fr 1.7fr .8fr; gap: 14px; align-items: center; width: 100%; text-align: left; }
+.head { padding: 4px 12px 8px; font-size: 15px; }
+.service { padding: 6px 12px; min-height: 48px; border-top: 2px solid var(--groove); }
+.service:hover { background: #1c504a; }
+.service[aria-pressed=true] { background: var(--groove); }
+.service b { font-weight: 600; font-size: 18px; color: #fff; }
+.plates { display: flex; align-items: center; gap: 10px; }
+.plate { background: var(--plate); color: var(--ink); padding: 3px 12px; border-radius: 2px; font-weight: 600; white-space: nowrap; }
+.plate.old { background: none; color: var(--on-board); box-shadow: inset 0 0 0 1px #6f9790; text-decoration: line-through; text-decoration-thickness: 2px; font-weight: 500; }
+.plate.placed { animation: place .45s cubic-bezier(.2, .8, .3, 1); }
+.uses.fresh, .changed b { color: var(--fresh); }
+.uses { font-size: 16px; }
+@keyframes place { from { transform: translateY(-14px); opacity: 0; } }
+
+.noticed { padding: 14px 2px 0; }
+h2 { font-size: 18px; font-weight: 700; margin-bottom: 4px; }
+.noticed ul { list-style: none; padding: 0; max-height: 132px; overflow-y: auto; }
+.noticed li button { text-align: left; padding: 3px 0; width: 100%; }
+.noticed li button:hover { text-decoration: underline; }
+.empty { color: var(--quiet); }
+
+#detail h3 { font-size: 30px; line-height: 1.15; letter-spacing: -.01em; }
+#detail section { margin-top: 18px; }
+#detail ul { list-style: none; padding: 0; }
+#detail li + li { margin-top: 6px; }
+.team { font-size: 22px; font-weight: 700; }
+.small { color: var(--quiet); font-size: 16px; }
+.wrong { color: var(--wrong); font-weight: 600; }
+blockquote { border-left: 4px solid var(--board); padding-left: 12px; margin: 4px 0 2px; }
+blockquote.new { animation: found 1.6s ease-out; }
+@keyframes found { from { background: var(--fresh); } }
+
+footer { background: var(--plate); padding: 16px 32px; display: flex; align-items: center; gap: 24px; min-height: 96px; position: sticky; bottom: 0; }
+#next { flex: 1; max-width: 90ch; }
+#next strong { display: block; font-size: 19px; }
+#buttons { display: flex; gap: 10px; margin-left: auto; }
+.do { background: var(--board); color: #fff; font-weight: 600; padding: 11px 22px; border-radius: 4px; white-space: nowrap; }
+.do:hover { background: var(--groove); }
+.do.plain { background: none; color: var(--ink); box-shadow: inset 0 0 0 2px var(--board); }
+.do:active { transform: translateY(1px); }
+.do:disabled { opacity: .5; cursor: default; }
+#restart { color: var(--quiet); text-decoration: underline; white-space: nowrap; }
+
+@media (max-width: 960px) {
+  main { grid-template-columns: minmax(0, 1fr); }
+  header, footer { flex-wrap: wrap; }
+}
+@media (max-width: 560px) {
+  header, main, footer { padding-left: 16px; padding-right: 16px; }
+  .row { grid-template-columns: 1fr; gap: 4px; }
+  .head { display: none; }
+  .plates { flex-wrap: wrap; }
+}
+@media (prefers-reduced-motion: reduce) { * { animation: none !important; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Lore</h1>
+  <p>What the company's records say, and what is true today</p>
+  <div id="status" role="status">Connecting</div>
+</header>
+<main>
+  <div>
+    <div class="board">
+      <div class="row head"><span>Service</span><span>Responsible team</span><span>Sign-in system</span></div>
+      <div id="services"></div>
+    </div>
+    <div class="noticed"><h2>What Lore noticed by itself</h2><ul id="noticed"></ul></div>
+  </div>
+  <div id="detail" aria-live="polite"></div>
+</main>
+<footer>
+  <div id="next"></div>
+  <div id="buttons"></div>
+  <button id="restart">Start over</button>
+</footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const DID = { introduced: "built", extended: "extended", fixed: "fixed", designed: "shaped the design of",
+  reviewed: "gave technical comments on", cleaned_up: "only cleaned up", approved_only: "only approved", unclear: "worked on" };
+const EVIDENCE = { work: "built or extended", failures: "fixed problems in", reviews: "reviewed", tickets: "handled the tickets of" };
+
+let state = null, selected = null, detail = "", busy = false, skipped = false, began = Date.now();
+let marked = new Set(), moved = new Set(), systems = {}, asked = null, updating = 0, seen = null, shownNext = "", quotes = new Set(), broken = "";
+
+function el(tag, attributes = {}, ...children) {
+  const node = document.createElement(tag);
+  for (const [name, value] of Object.entries(attributes)) {
+    if (name === "onclick") node.onclick = value;
+    else if (value !== null && value !== false) node.setAttribute(name, value);
+  }
+  node.append(...children.filter(c => c !== null && c !== undefined && c !== false));
+  return node;
+}
+
+async function send(path, data = {}) {
+  busy = true; draw();
+  try {
+    const reply = await fetch(path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+    broken = reply.ok ? "" : (await reply.json()).problem || "That did not work. Try again.";
+  } catch { broken = "Lore's program is not answering. Start it again in the terminal."; }
+  busy = false;
+  await refresh();
+}
+
+const serviceOf = text => state.services.map(s => s.id).find(id => new RegExp(`^${id}[:/#]`).test(text));
+
+async function refresh() {
+  try { state = await (await fetch("/api/state")).json(); }
+  catch { $("status").textContent = "Lore's program has stopped"; return; }
+  if (state.ready) {
+    const keys = state.noticed.map(n => n.noticed_at + n.change);
+    if (seen) for (const n of state.noticed)
+      if (!seen.has(n.noticed_at + n.change)) marked.add(serviceOf(n.change));
+    seen = new Set(keys);
+    if (!selected) selected = "reports-api";
+    for (const s of state.services) {
+      if (systems[s.id] && systems[s.id] !== s.uses?.name) moved.add(s.id);
+      systems[s.id] = s.uses?.name;
+    }
+    const question = state.merged || skipped ? null : state.questions[0];
+    if (question && question.id !== asked) { asked = question.id; selected = question.service; }
+    updating = state.up_to_date ? 0 : updating || Date.now();
+  }
+  await showDetail();
+  draw();
+}
+
+function draw() {
+  if (!state) return;
+  const seconds = Math.round((Date.now() - began) / 1000);
+  $("status").className = state.up_to_date ? "" : "busy";
+  $("status").textContent = !state.ready ? `Reading everything for the first time, ${seconds} s`
+    : state.up_to_date ? `Up to date since ${state.time.slice(11, 19)}`
+    : updating && Date.now() - updating > 20000 ? "Still updating. Another program may be using the model" : "Something changed. Updating";
+  drawServices(); drawNoticed(); drawNext();
+}
+
+let rows = "";
+function drawServices() {
+  const key = JSON.stringify([state.services, selected, [...marked], [...moved]]);
+  if (key === rows) return;
+  const before = rows ? Object.fromEntries(JSON.parse(rows)[0].map(s => [s.id, s.team])) : {};
+  rows = key;
+  const focused = document.activeElement?.dataset?.id;
+  $("services").replaceChildren(...state.services.map(s => {
+    const wrong = s.team && !s.record_is_a_team;
+    const plates = el("span", { class: "plates" });
+    if (wrong) plates.append(el("span", { class: "plate old", title: "The record names a team that does not exist" }, s.record));
+    plates.append(el("span", { class: "plate" + (wrong && before[s.id] !== s.team ? " placed" : "") }, wrong ? s.team : s.record));
+    return el("button", { class: "row service" + (marked.has(s.id) ? " changed" : ""), "data-id": s.id,
+      "aria-pressed": String(s.id === selected), onclick: () => choose(s.id) },
+      el("b", {}, s.id), plates, el("span", { class: "uses" + (moved.has(s.id) ? " fresh" : "") }, s.uses ? s.uses.name : ""));
+  }));
+  if (focused) document.querySelector(`[data-id="${focused}"]`)?.focus();
+}
+
+let noticedKey = "";
+function drawNoticed() {
+  const key = JSON.stringify([state.ready, state.noticed]);
+  if (key === noticedKey) return;
+  noticedKey = key;
+  $("noticed").replaceChildren(...(state.noticed.length
+    ? state.noticed.map(n => el("li", {}, el("button", { onclick: () => choose(serviceOf(n.change)) },
+        `${n.noticed_at.slice(11, 19)}  ${n.change}`)))
+    : [el("li", { class: "empty" }, "Nothing has changed yet.")]));
+}
+
+function choose(id) { if (id) { selected = id; marked.delete(id); refresh(); } }
+
+const join = list => list.length < 2 ? list.join("") : list.slice(0, -1).join(", ") + " and " + list.at(-1);
+
+function did(person, only) {
+  const kinds = {};
+  for (const d of person.did) if (!only || d.counts) (kinds[DID[d.what] || d.what] ??= []).push("#" + d.pr);
+  return join(Object.entries(kinds).map(([what, prs]) => `${what} ${join(prs)}`));
+}
+
+async function showDetail() {
+  if (!state.ready) {
+    if (detail !== "wait") $("detail").replaceChildren(el("h3", {}, "Until now, only the records"),
+      el("section", {}, "The board shows the team that is written down for each service. Lore is now comparing it with Git, pull requests, tickets, Slack, documents and the HR list."));
+    detail = "wait";
+    return;
+  }
+  let s;
+  try { s = await (await fetch("/api/service/" + selected)).json(); } catch { return; }
+  const key = JSON.stringify(s);
+  if (key === detail || !s.service) return;
+  detail = key;
+  const row = state.services.find(x => x.id === s.service);
+  const teams = {};
+  for (const [kind, found] of Object.entries(s.evidence_by_pull_request))
+    for (const [team, prs] of Object.entries(found))
+      (teams[team] ??= []).push(`${EVIDENCE[kind] || kind} ${join(prs.map(n => "#" + n))}`);
+  const can = s.people.filter(p => p.here && p.did.some(d => d.counts));
+  const not = s.people.filter(p => !can.includes(p));
+
+  $("detail").replaceChildren(
+    el("h3", {}, s.service), el("p", { class: "small" }, row.does),
+    el("section", {}, el("h2", {}, "Responsible team"),
+      el("p", { class: "team" }, s.team || "Not known"),
+      el("p", {}, s.confirmed_by ? `Confirmed by ${s.confirmed_by}` : s.how_we_know[0].toUpperCase() + s.how_we_know.slice(1)),
+      !row.record_is_a_team && el("p", { class: "wrong" }, `The record says "${s.ownership_record_says}", which is not a team here`),
+      el("ul", { class: "small" }, ...Object.entries(teams).map(([team, what]) => el("li", {}, `${team} ${join(what)}`)))),
+    el("section", {}, el("h2", {}, "Who can explain it"),
+      el("ul", {}, ...(can.length ? can.map(p => el("li", {}, el("strong", {}, p.name), ` ${did(p, true)}`))
+        : [el("li", { class: "empty" }, "No one here is known to understand it.")])),
+      not.length > 0 && el("p", { class: "small", style: "margin-top:8px" },
+        "Not suggested: " + not.map(p => `${p.name}, who ${p.here ? "" : "left and "}${did(p) || "did not work on it"}`).join("; "))),
+    s.changes.length > 0 && el("section", {}, el("h2", {}, "What changed, and why"),
+      el("ul", {}, ...s.changes.map(c => {
+        const reason = c.reason, id = `${s.service}#${c.pr}`;
+        const item = el("li", {}, el("strong", {}, `#${c.pr} ${c.title}`));
+        if (reason?.known) {
+          item.append(el("blockquote", { class: quotes.has(id) ? "" : "new" }, reason.quote), el("p", { class: "small" }, `Source: ${reason.source}`));
+          quotes.add(id);
+        } else if (reason) item.append(el("p", { class: "wrong" }, "Reason not known. Lore searched and found nothing written."));
+        return item;
+      }))));
+}
+
+function drawNext() {
+  let title, text = "", buttons = [];
+  const go = (label, action, plain) => [label, action, plain];
+  if (!state.ready) [title, text] = ["Lore is reading the company", "This happens once. Later it reads only what is new."];
+  else if (!state.setup_started && !skipped && !state.merged) {
+    title = "Two records name a team that does not exist";
+    text = "Lore chose a team for each one from the evidence. It can ask a manager to confirm, once.";
+    buttons = [go("Ask the manager", () => send("/api/setup")), go("Skip", () => { skipped = true; draw(); }, true)];
+  } else if (state.questions.length && !skipped && !state.merged) {
+    const q = state.questions[0];
+    title = `${q.ask}, is ${q.team} responsible for ${q.service}?`;
+    text = `The record says "${q.record}".`;
+    const say = answer => () => { send("/api/answer", { id: q.id, text: answer }); };
+    buttons = [go("Yes", say("yes")), go("No", say("no"), true)];
+  } else if (!state.merged) {
+    title = "Two developers finish their work";
+    text = "Omer moves billing-api to Keycloak. Noa adds quiet hours to chat-api and does not write why. No one tells Lore.";
+    buttons = [go("Merge both", () => { selected = "chat-api"; send("/api/merge"); })];
+  } else if (!state.written) {
+    title = "Days later, Daniel writes in Slack";
+    text = `“${state.message}”`;
+    buttons = [go("Post the message", () => { selected = "chat-api"; send("/api/slack"); })];
+  } else if (!state.up_to_date) [title, text] = ["The message is in Slack", "Lore reads it by itself."];
+  else [title, text] = ["Lore is up to date, and keeps watching", "Choose any service to see what Lore knows about it."];
+  if (broken) text = broken;
+  const locked = busy || !state.up_to_date;
+  const key = JSON.stringify([title, text, buttons.map(b => b[0]), locked]);
+  if (key === shownNext) return;
+  shownNext = key;
+  $("next").replaceChildren(el("strong", {}, title), el("span", {}, text));
+  $("buttons").replaceChildren(...buttons.map(([label, action, plain]) =>
+    el("button", { class: "do" + (plain ? " plain" : ""), disabled: locked && "", onclick: action }, label)));
+}
+
+$("restart").onclick = async () => {
+  selected = seen = null; detail = rows = noticedKey = shownNext = ""; skipped = false;
+  marked = new Set(); moved = new Set(); systems = {}; asked = null; updating = 0; quotes = new Set(); began = Date.now();
+  $("restart").disabled = true;
+  await send("/api/restart");
+  $("restart").disabled = false;
+};
+
+(async function loop() { if (!busy) await refresh(); setTimeout(loop, 1000); })();
+</script>
+</body>
+</html>

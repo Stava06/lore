@@ -27,6 +27,32 @@ from lore.pipeline import after_a_correction, prepare
 from lore.setup import answer, open_questions, start
 
 WAIT = "--no-wait" not in sys.argv
+MESSAGE = ("chat-api woke customers up with messages at three in the morning, "
+           "and two of them left us. That is why it is quiet at night now.")
+
+
+def build_company(folder):
+    """Build a new copy of the small company and return where it is."""
+    company.BUILD = Path(folder) / "build"
+    company.REPOS = company.BUILD / "repos"
+    with contextlib.redirect_stdout(io.StringIO()):
+        company.main()
+    return company.BUILD
+
+
+def merge_two(source):
+    merge(source, "billing-api", "omer", "omer@acme.example", "Move billing-api to Keycloak",
+          {"config.yaml": "auth: keycloak\n"}, ticket="IDN-4")
+    merge(source, "chat-api", "noa", "noa@acme.example", "Add quiet hours",
+          {"quiet_hours.py": "def is_quiet(hour):\n    return hour >= 22 or hour < 7\n"})
+
+
+def write_in_slack(source):
+    path = source / "slack.json"
+    threads = json.loads(path.read_text(encoding="utf-8"))
+    threads.append({"date": "2026-12-10", "channel": "help",
+                    "messages": [{"by": "daniel", "text": MESSAGE}]})
+    path.write_text(json.dumps(threads), encoding="utf-8")
 
 
 def step(title):
@@ -95,10 +121,7 @@ def main(source):
     print("  In normal use, lore watch notices them within seconds.\n")
     before = len(recent(db, 100))
     db.close()
-    merge(source, "billing-api", "omer", "omer@acme.example", "Move billing-api to Keycloak",
-          {"config.yaml": "auth: keycloak\n"}, ticket="IDN-4")
-    merge(source, "chat-api", "noa", "noa@acme.example", "Add quiet hours",
-          {"quiet_hours.py": "def is_quiet(hour):\n    return hour >= 22 or hour < 7\n"})
+    merge_two(source)
     db = update(source)
     news(db, before)
     number = db.execute("SELECT number FROM pull_requests WHERE title = 'Add quiet hours'").fetchone()[0]
@@ -106,16 +129,10 @@ def main(source):
     show_reason(db, "chat-api", number)
 
     step("5. Later, someone mentions it in Slack")
-    message = ("chat-api woke customers up with messages at three in the morning, "
-               "and two of them left us. That is why it is quiet at night now.")
-    print(f"  Daniel: {message}\n")
+    print(f"  Daniel: {MESSAGE}\n")
     before = len(recent(db, 100))
     db.close()
-    path = source / "slack.json"
-    threads = json.loads(path.read_text(encoding="utf-8"))
-    threads.append({"date": "2026-12-10", "channel": "help",
-                    "messages": [{"by": "daniel", "text": message}]})
-    path.write_text(json.dumps(threads), encoding="utf-8")
+    write_in_slack(source)
     db = update(source)
     news(db, before)
     show_reason(db, "chat-api", number)
@@ -125,11 +142,7 @@ def main(source):
 
 if __name__ == "__main__":
     with tempfile.TemporaryDirectory() as folder:
-        company.BUILD = Path(folder) / "build"
-        company.REPOS = company.BUILD / "repos"
-        with contextlib.redirect_stdout(io.StringIO()):
-            company.main()
         try:
-            main(company.BUILD)
+            main(build_company(folder))
         except (KeyboardInterrupt, EOFError):
             print("\nStopped.")

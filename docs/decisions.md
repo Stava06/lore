@@ -242,3 +242,14 @@ In the large company the list has 2 questions to settle, about `files-api` and `
 - The 19 optional questions go to 16 people. In a real company it may be better to ask only about the most important features
 - Someone who only reviewed a feature may be asked why it was built, and may not know
 - An answer from the setup is not checked again later, even if it becomes outdated
+
+## 31. A screen for showing Lore, not a dashboard product
+`company/screen.py` shows the story of the demo on one page. It is in `company/` and not in `src/lore/`, because it is a way to show Lore. People are meant to ask Lore from the assistant they already use.
+
+- **Nothing on the screen is prepared.** The buttons change the temporary company, and the real `lore watch` notices
+- **No new dependencies.** One HTML file and the web server that comes with Python
+- **Only this computer can open it.** Requests from other sites are refused
+
+### Limits
+- The screen fits the small company only, and has no sign-in
+- If another program uses the same local model with different settings, both become much slower, because Ollama loads the model again each time. Before a presentation, close other programs that use it

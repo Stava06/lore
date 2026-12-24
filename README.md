@@ -13,10 +13,11 @@ Lore works out the answers from what really happened: Git, pull requests, ticket
 You need [uv](https://docs.astral.sh/uv/), Git, and [Ollama](https://ollama.com) with the `qwen3:8b` model.
 
 ```bash
-uv run python company/demo.py
+uv run python company/screen.py    # in the browser
+uv run python company/demo.py      # the same story in the terminal
 ```
 
-The demo builds a small company in a temporary folder, and then:
+It builds a small company in a temporary folder, and then:
 
 1. Finds the responsible team, although the record names a team that no longer exists
 2. Finds who can explain a feature, and skips the person who only removed old code and left
