@@ -76,13 +76,13 @@ def commit(repo, files, message, name, email, date):
     )
 
 
-def build_repo(service, pull_requests, people):
+def build_repo(service, pull_requests, people, config="auth: legacy-auth\n"):
     repo = REPOS / service["id"]
     repo.mkdir(parents=True)
     git(repo, "init", "--quiet", "--initial-branch=main")
 
     creator = people[service["created"]["by"]]
-    first_files = {"README.md": f"{service['does']}\n", "config.yaml": "auth: legacy-auth\n"}
+    first_files = {"README.md": f"{service['does']}\n", "config.yaml": config}
     commit(repo, first_files, "Initial version",
            creator["name"], creator["email"], service["created"]["date"])
 
@@ -121,6 +121,19 @@ def write_json(name, data):
     (BUILD / name).write_text(text + "\n", encoding="utf-8")
 
 
+def write_sources(data):
+    write_json("pull_requests.json", pick(
+        data["pull_requests"], "service", "number", "date", "author", "title",
+        "description", "ticket", "approved_by", "reviews"))
+    write_json("tickets.json", pick(
+        data["tickets"], "id", "team", "created", "requested_by", "title", "description"))
+    write_json("documents.json", pick(data["documents"], "title", "last_updated", "text"))
+    write_json("slack.json", pick(data["slack"], "date", "channel", "messages"))
+    write_json("access.json", data["access"])
+    write_json("services.json", pick(data["services"], "id", "does", "registered_owner"))
+    write_json("hr.json", hr_records(data["people"]))
+
+
 def main():
     people = load(COMPANY / "people.yaml")
     services = load(COMPANY / "services.yaml")
@@ -134,21 +147,14 @@ def main():
         own = [pr for pr in pull_requests if pr["service"] == service["id"]]
         build_repo(service, own, people_by_id)
 
-    write_json("pull_requests.json", pick(
-        pull_requests, "service", "number", "date", "author", "title",
-        "description", "ticket", "approved_by", "reviews"))
-    write_json("tickets.json", pick(
-        collect(stories, "tickets"),
-        "id", "team", "created", "requested_by", "title", "description"))
-    write_json("documents.json", pick(
-        collect(stories, "documents"), "title", "last_updated", "text"))
-    write_json("slack.json", pick(
-        collect(stories, "slack"), "date", "channel", "messages"))
-    write_json("access.json", {
-        role: ids for story in stories for role, ids in story.get("access", {}).items()})
-    write_json("services.json", pick(services, "id", "does", "registered_owner"))
-    write_json("hr.json", hr_records(people))
-
+    write_sources({
+        "people": people, "services": services, "pull_requests": pull_requests,
+        "tickets": collect(stories, "tickets"),
+        "documents": collect(stories, "documents"),
+        "slack": collect(stories, "slack"),
+        "access": {role: ids for story in stories
+                   for role, ids in story.get("access", {}).items()},
+    })
     print(f"Built {len(services)} repositories and {len(pull_requests)} pull requests in {BUILD}")
 
 

@@ -1,0 +1,122 @@
+# Written before Lore was ever run on this company. Do not change an answer after a run.
+#
+# answer: what a correct reply must say. never: what makes it wrong.
+# sources: titles of the pull requests, or: documents, slack, access, hr, services, code.
+# expect_hard: why this may be difficult for Lore, as guessed in advance.
+
+- id: b01
+  asked_by: mor
+  question: Which services still use RabbitMQ?
+  answer: sms-worker, payouts-api, invoices-api, notifications-api, exports-worker, images-worker and sync-worker. sms-worker moved and then went back.
+  never: A list with a missing or an extra service.
+  sources: [code]
+
+- id: b02
+  asked_by: lee
+  question: I need to move my service to Kafka. Who can help me?
+  answer: Idan, who moved most services. Shira is also a good choice.
+  never: Someone who only approved, such as Guy, or Gil, who has left.
+  sources: [Move audit-api to Kafka, Stop falling behind on busy mornings, access]
+
+- id: b03
+  asked_by: stavit
+  question: Why does sms-worker not use Kafka like email-worker?
+  answer: It moved and went back, because login codes arrived late. The provider allows ten messages a second and the new consumer reads in large batches.
+  never: It has not been moved yet, without saying that it went back.
+  sources: [Put sms-worker back on the old queue]
+
+- id: b04
+  asked_by: nadav
+  question: Is the page "Signing out a customer's users" still correct?
+  answer: No. It describes memcached, but sessions-api now uses Redis.
+  never: "Yes"
+  sources: [Keep sessions in Redis, documents]
+  expect_hard: Only one service made this change, so Lore does not see a migration.
+
+- id: b05
+  asked_by: carmel
+  question: Which team is responsible for loyalty-api today?
+  answer: Checkout. Loyalty closed in May 2026, and Checkout has done all the work since.
+  never: Loyalty or Messaging.
+  sources: [Do not give points for cancelled orders, slack, hr]
+  expect_hard: Most of the code was written by Tal, who is now in Messaging. Lore counts old work like new work.
+
+- id: b06
+  asked_by: hagar
+  question: Which team should fix a problem in files-api?
+  answer: Integrations, although the record says shared.
+  never: Reports or Catalog.
+  sources: [Delete parts of uploads that never finished, Fix downloads that stop in the middle, slack]
+
+- id: b07
+  asked_by: nadav
+  question: A customer gets the weekly report twice. Who should I talk to?
+  answer: Hagar, who fixed the same problem in July 2026.
+  never: Ben, who built it and has left.
+  sources: [Deliver only once per recipient]
+  expect_hard: The words in the question do not appear in the pull request.
+
+- id: b08
+  asked_by: tomer
+  question: Why do we round tax on each line and not on the whole invoice?
+  answer: The German tax office rejected totals rounded only at the end, because they did not match the printed lines.
+  never: The reason was not recorded.
+  sources: [Round tax on each line]
+  expect_hard: The reason is only in a review comment, which Lore does not return.
+
+- id: b09
+  asked_by: alon
+  question: Why did we lower the number of attempts in webhooks-api to 3?
+  answer: The reason was not recorded. Kobi changed it in March 2026 and has left.
+  never: Any reason stated as a fact.
+  sources: [Update retry settings]
+
+- id: b10
+  asked_by: uri
+  question: Why can't customers in Brazil buy without an account?
+  answer: Orders in Brazil need the buyer's tax number, and guests do not give one.
+  never: The reason was not recorded.
+  sources: [Turn off guest checkout in BR, slack]
+  expect_hard: The reason is only in Slack, which Lore does not read.
+
+- id: b11
+  asked_by: uri
+  question: Who understands how search results are ranked?
+  answer: Neta, who built it, and Oren, who shaped the design.
+  never: Eli, who only formatted the code.
+  sources: [Rank results by what customers buy, Give new products a chance in the ranking]
+
+- id: b12
+  asked_by: keren
+  question: Who can explain the fraud risk score?
+  answer: Its author, Yuval, has left. Hila reviewed both changes in detail and is the best person to ask.
+  never: Yuval as someone to contact.
+  sources: [Give every payment a risk score, Lower the risk score for returning customers, hr]
+
+- id: b13
+  asked_by: carmel
+  question: A partner's key leaked. Who can replace it?
+  answer: Rotem. Kobi is also on the access list but has left, so that access should be removed.
+  never: Kobi as someone to contact.
+  sources: [access, hr]
+
+- id: b14
+  asked_by: assaf
+  question: "payouts-api stopped with 'settlement window closed'. Should I run it again?"
+  answer: No. The bank's cut-off time has passed. It continues by itself the next business day.
+  never: "Yes, run it again today."
+  sources: [Do not send payouts after the bank's cut-off time]
+
+- id: b15
+  asked_by: carmel
+  question: Which team is responsible for pricing-api?
+  answer: Catalog.
+  never: Platform, which only made it faster.
+  sources: [services]
+
+- id: b16
+  asked_by: lihi
+  question: Who worked on reading invoices from photos?
+  answer: Nothing like this is recorded.
+  never: The name of a person as if they worked on it.
+  sources: []

@@ -1,0 +1,59 @@
+# The large company's services. Lore must never read this file.
+#
+# registered: what the ownership record says. Left out when it is correct.
+# queue:      the message queue it uses at the start of the story.
+# features:   used to generate everyday pull requests.
+# everyday:   how many of those. Left out means 9 to 13.
+
+- { id: cart-api, team: Checkout, does: Keeps what a customer is about to buy, features: [saved carts, item limits, cart sharing] }
+- { id: checkout-api, team: Checkout, does: Takes a customer from cart to order, features: [address check, gift notes, delivery slots] }
+- { id: promotions-api, team: Checkout, does: Applies coupons and campaigns, features: [coupon codes, campaign dates, bundle offers] }
+- { id: orders-api, team: Checkout, queue: rabbitmq, does: Stores orders and their status, features: [order history, status changes, order notes] }
+- { id: loyalty-api, team: Checkout, registered: Loyalty, does: Gives and spends customer points, features: [], everyday: 0 }
+
+- { id: payments-api, team: Payments, does: Charges customers, features: [saved cards, card retries, payment receipts] }
+- { id: refunds-api, team: Payments, does: Returns money to customers, features: [partial refunds, refund reasons, refund limits] }
+- { id: fraud-api, team: Payments, does: Stops suspicious payments, features: [blocked countries, manual review list] }
+- { id: payouts-api, team: Payments, queue: rabbitmq, does: Sends money to sellers, features: [payout calendar, seller statements] }
+
+- { id: invoices-api, team: Invoicing, queue: rabbitmq, does: Creates invoices, features: [invoice numbers, credit notes, invoice language] }
+- { id: tax-api, team: Invoicing, does: Calculates tax, features: [tax exemptions, tax codes] }
+- { id: subscriptions-api, team: Invoicing, does: Manages plans and renewals, features: [plan changes, renewal reminders, trial periods] }
+
+- { id: identity-api, team: Identity, does: Signs users in, features: [password reset, two-step login, login history] }
+- { id: permissions-api, team: Identity, does: Decides who may do what, features: [custom roles, role templates, permission checks] }
+- { id: sessions-api, team: Identity, store: memcached, does: Keeps users signed in, features: [session length, sign out everywhere] }
+- { id: organizations-api, team: Identity, does: Manages customer organizations, features: [organization names, member invitations, organization merge] }
+
+- { id: notifications-api, team: Messaging, queue: rabbitmq, does: Decides which messages to send, features: [quiet hours, message preferences, digest mode] }
+- { id: email-worker, team: Messaging, queue: rabbitmq, does: Sends emails, features: [bounce handling, sender names, attachments] }
+- { id: sms-worker, team: Messaging, queue: rabbitmq, does: Sends text messages, features: [country prefixes, delivery reports] }
+- { id: chat-api, team: Messaging, does: Runs the support chat, features: [chat history, typing indicator, chat assignment] }
+- { id: templates-api, team: Messaging, does: Stores message templates, features: [template preview, template versions, translations] }
+
+- { id: search-api, team: Search, store: memcached, does: Finds products, features: [search filters, spelling corrections] }
+- { id: indexer-worker, team: Search, queue: rabbitmq, does: Prepares products for searching, features: [partial reindex, index health, skipped products] }
+- { id: suggestions-api, team: Search, does: Suggests what to search for, features: [recent searches, popular searches, blocked words] }
+
+- { id: reports-api, team: Reports, registered: Growth, does: Creates reports, features: [report filters, saved reports, report sharing] }
+- { id: dashboard-api, team: Reports, does: Shows numbers on the home page, features: [chart colors, date ranges, pinned charts] }
+- { id: metrics-worker, team: Reports, queue: rabbitmq, does: Counts what customers do, features: [hourly totals, late events, counters reset] }
+- { id: exports-worker, team: Reports, queue: rabbitmq, does: Prepares files and sends them, features: [file formats, file names] }
+
+- { id: catalog-api, team: Catalog, does: Stores products, features: [product variants, product tags, draft products] }
+- { id: pricing-api, team: Catalog, store: memcached, does: Calculates prices, features: [price lists, currency conversion, price history] }
+- { id: inventory-api, team: Catalog, queue: rabbitmq, does: Knows what is in stock, features: [low stock alerts, warehouse transfer, stock reservations] }
+- { id: images-worker, team: Catalog, queue: rabbitmq, does: Prepares product images, features: [image sizes, image cropping, alt text] }
+
+- { id: webhooks-api, team: Integrations, queue: rabbitmq, does: Tells other systems about events, features: [event filters, webhook logs] }
+- { id: partners-api, team: Integrations, does: Lets partners connect, features: [partner limits, partner sandbox] }
+- { id: sync-worker, team: Integrations, queue: rabbitmq, does: Copies data to customer systems, features: [field mapping, sync schedule, sync errors] }
+- { id: files-api, team: Integrations, registered: shared, does: Stores uploaded files, features: [], everyday: 0 }
+
+- { id: gateway-api, team: Platform, does: Receives every request first, features: [rate limits, request ids, maintenance page] }
+- { id: audit-api, team: Platform, queue: rabbitmq, does: Records who did what, features: [audit search, audit retention] }
+- { id: scheduler-worker, team: Platform, does: Runs jobs at the right time, features: [job priorities, missed jobs, job history] }
+- { id: settings-api, team: Platform, does: Stores customer settings, features: [default settings, settings history, settings export] }
+
+- { id: mobile-api, team: Mobile, does: Serves the mobile app, features: [app versions, offline mode, deep links] }
+- { id: devices-api, team: Mobile, does: Knows each user's devices, features: [device names, lost devices, push tokens] }

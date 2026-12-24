@@ -22,6 +22,7 @@ It will be an MCP server, so people can ask from the AI assistant they already u
 - [x] MCP server with four read-only tools
 - [ ] Correcting a decision from the assistant
 - [x] First comparison with and without Lore: cheaper and faster, [not clearly more correct](docs/comparison.md)
+- [x] A [large company](company/large/README.md): 42 services, 474 pull requests and 16 questions written in advance
 - [ ] Repeating the comparison on a larger company
 
 ## Run it
