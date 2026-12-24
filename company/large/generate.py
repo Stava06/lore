@@ -132,7 +132,9 @@ class Generator:
             self.pull_requests.append({
                 "service": service["id"], "date": day, "author": author, "title": title,
                 "ticket": ticket, "description": pick.choice(WHY), "files": files,
-                "settings": settings, "reviews": [{"by": reviewer, "comment": comment}]})
+                "settings": settings, "reviews": [{"by": reviewer, "comment": comment}],
+                # For checking answers only. The build never writes these two.
+                "feature": None if kind == "timeout" else feature, "kind": kind})
 
     def slack(self, count):
         found = []

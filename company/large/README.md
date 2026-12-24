@@ -8,6 +8,8 @@
 | `services.yaml` | Services, the responsible team, and what the record says |
 | `stories.yaml` | The hand-written events that the questions ask about |
 | `questions.yaml` | 16 questions with answers |
+| `hard_questions.yaml` | 10 questions about the whole company, with answers and grading rules |
+| `truth.py` | Works out those answers from the truth, without Lore |
 | `generate.py` | Everyday work around the stories. The same seed gives the same company |
 | `build.py` | Writes everything Lore may read to `build-large/` |
 
