@@ -1,0 +1,31 @@
+{
+  "id": "b12",
+  "setup": "lore",
+  "model": "claude-opus-5-6",
+  "question": "Who can explain the fraud risk score?",
+  "reply": "**Ask Hila Mor** (Senior Backend Developer, Payments). Hila reviewed both recorded changes to the score and is the only current employee listed as able to explain it. The author, Yuval Adler, no longer works here.\n\n**What the records show**\n- **fraud-api#5 (2025-05-27):** added a 0-100 score, with 50 points for a new card and 40 for \"far away\". Payments above 80 are stopped (PAY-903, stolen cards).\n- **fraud-api#8 (2026-02-10):** subtracts 30 for returning customers, because good customers were being stopped (PAY-914).\n\n**Not sure**\n- Hila reviewed the code but didn't write it, so may not know why these exact weights were chosen. I found no recorded reason for them.\n- The ownership record lists Payments as responsible for fraud-api, but nobody is recorded as having confirmed it.",
+  "seconds": 7.0,
+  "tool_calls": [
+    {
+      "tool": "mcp__lore__who_knows",
+      "input": {
+        "about": "fraud risk score"
+      }
+    },
+    {
+      "tool": "mcp__lore__responsible_team",
+      "input": {
+        "about": "fraud risk score"
+      }
+    },
+    {
+      "tool": "mcp__lore__what_happened",
+      "input": {
+        "about": "fraud risk score"
+      }
+    }
+  ],
+  "input_tokens": 9068,
+  "output_tokens": 524,
+  "refused_tools": 0
+}

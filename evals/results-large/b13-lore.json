@@ -1,0 +1,35 @@
+{
+  "id": "b13",
+  "setup": "lore",
+  "model": "claude-opus-5-6",
+  "question": "A partner's key leaked. Who can replace it?",
+  "reply": "**Contact Rotem Ashkenazi (Team Lead, Integrations) now.** Rotem is the only person recorded with `partner_admin` access. Rotem also reviewed the change that gave each partner its own key.\n\nKeys are replaced from the partner admin page (partners-api#2, August 2025). Integrations owns partners-api according to the ownership record.\n\n**Not sure about:**\n- **Backup:** none is recorded if Rotem is unavailable. The author of the change, Kobi Tzur, has left the company.\n- **Old key:** I found nothing saying whether replacing a key immediately disables the leaked one. Ask Rotem to confirm this and check for misuse.\n- **Scope:** I assumed you mean a key we issued to a partner for partners-api. If it's a different key, tell me which service.",
+  "seconds": 8.5,
+  "tool_calls": [
+    {
+      "tool": "mcp__lore__who_knows",
+      "input": {
+        "about": "partner key"
+      }
+    },
+    {
+      "tool": "mcp__lore__responsible_team",
+      "input": {
+        "about": "partner key"
+      }
+    },
+    {
+      "tool": "mcp__lore__what_happened",
+      "input": {
+        "about": "partner key"
+      }
+    },
+    {
+      "tool": "mcp__lore__current_state",
+      "input": {}
+    }
+  ],
+  "input_tokens": 17513,
+  "output_tokens": 485,
+  "refused_tools": 0
+}

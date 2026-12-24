@@ -1,0 +1,43 @@
+{
+  "id": "b08",
+  "setup": "lore",
+  "model": "claude-opus-5-6",
+  "question": "Why do we round tax on each line and not on the whole invoice?",
+  "reply": "The reason isn't recorded, so I can't tell you why.\n\n**What is recorded:** Anat Peled introduced per-line rounding on 2025-06-17 (tax-api#2), and Ziv Carmi reviewed it. `total_tax` in `rounding.py` rounds each line's tax to 2 decimals, then sums. The linked ticket title only says \"INV-904: Change how tax is rounded\", and the PR has no description. I found no later change to the rounding.\n\n**Not sure:** whether it came from a legal rule, a customer request or a technical choice. I could only see INV-904's title, so the ticket itself may say more.\n\n**Next step:** check INV-904, then ask Anat, or Ziv as the reviewer. Both still work here, on Invoicing. I'd avoid changing the rounding until you know, since it can shift invoice totals by cents.",
+  "seconds": 9.3,
+  "tool_calls": [
+    {
+      "tool": "mcp__lore__what_happened",
+      "input": {
+        "about": "tax rounding"
+      }
+    },
+    {
+      "tool": "mcp__lore__who_knows",
+      "input": {
+        "about": "tax rounding"
+      }
+    },
+    {
+      "tool": "mcp__lore__what_happened",
+      "input": {
+        "about": "INV-904"
+      }
+    },
+    {
+      "tool": "mcp__lore__what_happened",
+      "input": {
+        "about": "tax-api"
+      }
+    },
+    {
+      "tool": "mcp__lore__what_happened",
+      "input": {
+        "about": "rounding"
+      }
+    }
+  ],
+  "input_tokens": 16947,
+  "output_tokens": 584,
+  "refused_tools": 0
+}

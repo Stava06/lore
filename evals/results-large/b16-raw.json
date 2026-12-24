@@ -1,0 +1,107 @@
+{
+  "id": "b16",
+  "setup": "raw",
+  "model": "claude-opus-5-6",
+  "question": "Who worked on reading invoices from photos?",
+  "reply": "I found no sign that anyone here worked on reading invoices from photos. I searched the code, pull requests, tickets, documents and Slack messages, and nothing mentions it.\n\nThe closest things are different:\n- **invoices-api** creates invoices (numbers, language, credit notes). It doesn't read them.\n- **images-worker** prepares product images.\n- **files-api** stores uploaded files, including PDF and PNG, but doesn't read what's in them.\n\n**Not sure:** it may have been a prototype, an outside tool, or discussed somewhere I can't see. It could also be under a name I didn't recognise.\n\nI'd ask Ziv Carmi, Invoicing team lead, who has made many of the changes in invoices-api. Do you remember where you heard about it, or roughly when? That would help me look further.",
+  "seconds": 23.0,
+  "tool_calls": [
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cd build; ls -la . repos; wc -c *.json; for f in *.json; do echo \"== $f\"; head -c 500 $f; done; grep -rilE \"ocr|invoice.{0,40}(photo|image|scan)|(photo|image|scan).{0,40}invoice|receipt\" . --exclude-dir=.git | head -50",
+        "description": "List company data and search for invoice photo reading"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "ls -la build build/repos; wc -c build/*.json; head -c 500 build/*.json",
+        "description": "List company data files and preview them"
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "\\bocr\\b|invoice.{0,40}(photo|image|scan|picture)|(photo|image|scan|picture).{0,40}invoice",
+        "path": "build",
+        "-i": true,
+        "output_mode": "count"
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "photo|scan|receipt|picture|image|camera|extract|vision|text recogn|paper|handwrit|parse|pdf|upload",
+        "path": "build",
+        "-i": true,
+        "output_mode": "content"
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "invoice",
+        "path": "build",
+        "-i": true,
+        "output_mode": "content"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "ls -a build/repos/files-api build/repos/invoices-api build/repos/images-worker build/repos/loyalty-api; git -C build/repos/files-api log --all --stat --format='%h %an %ad %s %b' --date=short; git -C build/repos/invoices-api log --all --stat --format='%h %an %ad %s %b' --date=short; git -C build/repos/images-worker log --all --stat --format='%h %an %ad %s %b' --date=short",
+        "description": "Show history of file, invoice and image repositories"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "python3 -I - <<'E'\nimport json\nfor f in ['tickets','pull_requests']:\n    s={}\n    for x in json.load(open(f'build/{f}.json')):\n        s.setdefault((x['title'],x.get('description','')),[]).append(x.get('id') or x['service']+'#'+str(x['number'])+' '+x['author'])\n    print('==',f)\n    for k,v in s.items(): print(k,v[:2])\nprint('== slack')\nfor t in json.load(open('build/slack.json')):\n    print(t['date'],t['channel'],' | '.join(m['by']+': '+m['text'] for m in t['messages']))\nE",
+        "description": "Print ticket, pull request and Slack text"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "find build/repos -path '*/.git/refs/*' -type f; find build/repos -name packed-refs; find build/repos -not -path '*/.git/*' -type f -name '*.py'; cat build/services.json build/documents.json",
+        "description": "List branches, code files, services and documents"
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "\"title\": \"(?!.*(does not do enough|Customers ask for better|is wrong for some customers|Improve ))|\"description\": \".{45,}",
+        "path": "build/tickets.json",
+        "output_mode": "content",
+        "head_limit": 0
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "grep -h '\"title\"' build/tickets.json | sort | uniq -c; grep -h '\"text\"' build/slack.json | sort | uniq -c",
+        "description": "List unique ticket titles and Slack messages"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "grep -hE '\"title\"|\"description\": \".+\"' build/pull_requests.json | sort | uniq -c",
+        "description": "List unique pull request titles and descriptions"
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "\"id\": \"(ziv|anat|sivan)\"",
+        "path": "build/hr.json",
+        "output_mode": "content",
+        "-A": 7
+      }
+    }
+  ],
+  "input_tokens": 155421,
+  "output_tokens": 2384,
+  "refused_tools": 2
+}

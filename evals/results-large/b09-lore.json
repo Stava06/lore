@@ -1,0 +1,43 @@
+{
+  "id": "b09",
+  "setup": "lore",
+  "model": "claude-opus-5-6",
+  "question": "Why did we lower the number of attempts in webhooks-api to 3?",
+  "reply": "The reason wasn't recorded, so I can't tell you why.\n\n**What is known:** Kobi Tzur changed `max_attempts` from 10 to 3 on 2026-03-03 in webhooks-api#10, \"Update retry settings\". It has no description, ticket or stated reason. Kobi no longer works here. You're listed as the approver, so any notes or messages you have from then may help.\n\n**Not sure:** I found no related incident or ticket, and any motive would be a guess. The value was set under RabbitMQ and kept when the service moved to Kafka (webhooks-api#14), so it may not have been reconsidered.\n\n**Next step:** If 3 is causing problems, review it with Rotem Ashkenazi, team lead of Integrations, which owns the service per the ownership record. Rotem may not know the original reason. Record the reason for whatever you decide.",
+  "seconds": 9.1,
+  "tool_calls": [
+    {
+      "tool": "mcp__lore__what_happened",
+      "input": {
+        "about": "webhooks-api"
+      }
+    },
+    {
+      "tool": "mcp__lore__what_happened",
+      "input": {
+        "about": "webhook retry attempts"
+      }
+    },
+    {
+      "tool": "mcp__lore__who_knows",
+      "input": {
+        "about": "webhooks-api"
+      }
+    },
+    {
+      "tool": "mcp__lore__responsible_team",
+      "input": {
+        "about": "webhooks-api"
+      }
+    },
+    {
+      "tool": "mcp__lore__what_happened",
+      "input": {
+        "about": "max_attempts"
+      }
+    }
+  ],
+  "input_tokens": 24811,
+  "output_tokens": 613,
+  "refused_tools": 0
+}

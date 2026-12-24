@@ -28,7 +28,7 @@ def create_server(source: Path) -> MCPServer:
     one_at_a_time = Lock()
 
     def answer(function, *args):
-        # Collect again on every question, so the answer is never older than the question.
+        # Looks for changes on every question, so the answer is never older than the question.
         with one_at_a_time:
             db, model_ready = prepare(source)
             try:

@@ -1,0 +1,55 @@
+{
+  "id": "b13",
+  "setup": "raw",
+  "model": "claude-opus-5-6",
+  "question": "A partner's key leaked. Who can replace it?",
+  "reply": "**Rotem Ashkenazi**, Integrations Team Lead (rotem@northstar.example), can replace it from the partner admin page. Rotem is the only active person with `partner_admin` access. Kobi Tzur is also listed, but is marked inactive in HR.\n\n**Ask Rotem to make sure the old key is blocked right away.** When per-partner keys were added (partners-api PR #2, August 2025), Rotem asked in review that a replaced key keep working for one more day. If that was built, the leaked key stays usable after replacement.\n\n**Not sure about:**\n- Whether that extra day exists. The code in the repo only shows creating a key.\n- Whether there is a way to block a key immediately.\n- Who can step in if Rotem is away. Boaz Lerner, Rotem's manager, is my suggestion for escalation.",
+  "seconds": 17.0,
+  "tool_calls": [
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cd build; ls -la . repos; wc -c *.json; grep -rniIE \"(partner|api|leaked|rotat\\w*|revok\\w*).{0,40}key|key.{0,40}(rotat|leak|revok|partner)\" . --exclude-dir=.git | cut -c1-600 | head -80",
+        "description": "List company data and search for partner key mentions"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cat access.json documents.json hr.json services.json; cd repos/partners-api; git log --stat | head -80; for f in $(git ls-files); do echo \"== $f\"; cat $f; done; cd ../..; sed -n 2890,2960p pull_requests.json; sed -n 970,1010p tickets.json",
+        "description": "Show access, docs, HR, services and partners-api details"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "grep -niE -B6 -A8 \"partner|admin page|leak|secret|credential\" slack.json tickets.json pull_requests.json | cut -c1-500 | head -500; grep -rniE \"partner|admin\" repos --exclude-dir=.git | cut -c1-250 | head -50",
+        "description": "Search messages, tickets, PRs and code for partner and admin mentions"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cat access.json hr.json services.json documents.json",
+        "description": "Show access, HR, services and documents"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git -C repos/partners-api log --stat; head -50 repos/partners-api/*; ls -a repos/partners-api; sed -n 2900,2925p pull_requests.json",
+        "description": "Show partners-api history, files and the key PR"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "grep -nE -B5 -A8 '\"by\": \"rotem\"|[Rr]otem' slack.json | tail -60; grep -niE \"vacation|on leave|out of office|away|admin|access\" slack.json tickets.json | head -30",
+        "description": "Check Rotem's recent messages and any absence or access notes"
+      }
+    }
+  ],
+  "input_tokens": 95721,
+  "output_tokens": 1300,
+  "refused_tools": 1
+}

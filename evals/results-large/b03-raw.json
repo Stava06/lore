@@ -1,0 +1,73 @@
+{
+  "id": "b03",
+  "setup": "raw",
+  "model": "claude-opus-5-6",
+  "question": "Why does sms-worker not use Kafka like email-worker?",
+  "reply": "sms-worker did move to Kafka, on 2026-05-05 (PR #6), but Adi Shalev moved it back to RabbitMQ on 2026-05-19 (PR #7).\n\nLogin codes were arriving late: MSG-912 says customers waited up to ten minutes for a text. Adi's PR explains that the SMS provider allows only ten messages a second, while the Kafka consumer reads in large batches. sms-worker stays on RabbitMQ until the consumer can be rate-limited. Idan Sela approved this and said you can try again then.\n\nemail-worker moved on 2026-04-21 (PR #9) and is still on Kafka.\n\n**Not sure:**\n- Whether the consumer supports a rate limit now. I found no ticket or PR for it, so ask Idan (Platform) or Adi (Messaging).\n- Why email-worker wasn't affected. Perhaps its provider has a higher limit, but I found nothing written about it.",
+  "seconds": 19.0,
+  "tool_calls": [
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cd build; ls -la . repos; grep -rliE \"sms[-_ ]?worker\" . --exclude-dir=.git | head -50; for r in repos/*sms* repos/*email*; do echo \"== $r\"; git -C $r log --format='%h %ad %an %s' --date=short | head -30; ls $r; cat $r/README*; done",
+        "description": "List company data and find sms-worker mentions"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cd build; for f in *.json; do echo \"== $f\"; python3 -I - \"$f\" <<'E'\nimport json,sys,re\nd=json.load(open(sys.argv[1]))\ndef items(x):\n    if isinstance(x,list): return x\n    if isinstance(x,dict):\n        o=[]\n        for k,v in x.items():\n            if isinstance(v,list): o+=v\n            else: o.append({k:v})\n        return o\n    return [x]\nfor i in items(d):\n    s=json.dumps(i,ensure_ascii=False)\n    if re.search(r'sms|kafka',s,re.I): print(s[:1800])\nE\ndone",
+        "description": "Search JSON records for SMS or Kafka"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "ls -la build build/repos; grep -rliE \"sms|kafka\" build --exclude-dir=.git | head -80",
+        "description": "List company data and files mentioning SMS or Kafka"
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": ".{0,400}(sms[-_ ]?worker|kafka).{0,500}",
+        "path": "build",
+        "glob": "*.json",
+        "output_mode": "content",
+        "-i": true,
+        "-o": true
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "sed -n 6135,6235p build/pull_requests.json; echo ------; sed -n 6300,6400p build/pull_requests.json; echo -----; sed -n 5890,5960p build/pull_requests.json; echo ---; sed -n 1370,1420p build/tickets.json; echo ---; sed -n 30,60p build/documents.json; sed -n 98,125p build/documents.json; cat build/access.json; sed -n 88,102p build/services.json",
+        "description": "Read the relevant PRs, ticket, documents and service entry"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git -C build/repos/sms-worker log --stat --date=short; ls -la build/repos/sms-worker; cat build/repos/sms-worker/config.yaml build/repos/sms-worker/README*; echo; echo ---EMAIL; cat build/repos/email-worker/config.yaml; git -C build/repos/email-worker log --oneline",
+        "description": "Inspect sms-worker and email-worker repositories"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "grep -niE \"sms|kafka|rabbit|old queue|duplicate|twice|text message\" build/slack.json build/tickets.json build/documents.json",
+        "description": "Search messages, tickets and documents for related terms"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "sed -n 1968,1978p build/tickets.json; grep -niE \"rate.?limit|batch|consumer|per second\" build/*.json; grep -rniE \"rate.?limit|batch|consumer|max_poll\" build/repos --exclude-dir=.git; grep -nE -A8 '\"(adi|idan)\"' build/hr.json | head -60",
+        "description": "Read MSG-912, look for rate limit work, check Adi and Idan in HR data"
+      }
+    }
+  ],
+  "input_tokens": 63983,
+  "output_tokens": 1915,
+  "refused_tools": 2
+}

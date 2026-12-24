@@ -1,0 +1,35 @@
+{
+  "id": "b02",
+  "setup": "lore",
+  "model": "claude-opus-5-6",
+  "question": "I need to move my service to Kafka. Who can help me?",
+  "reply": "Ask **Idan Sela** (Platform) first. Idan started the RabbitMQ-to-Kafka move (audit-api#10) and moved most of the services, most recently webhooks-api (webhooks-api#14).\n\n**Shira Golan** (Platform) is a good second choice and moved inventory-api (inventory-api#7). Both have Kafka admin access.\n\nBefore you switch:\n- **Consumer group:** name it after your service, or two services will take each other's messages (audit-api#10).\n- **Rate limits:** sms-worker was moved back because Kafka's large batches made login codes late (sms-worker#7). If your service calls a rate-limited provider, ask Adi Shalev (Messaging) about this.\n\n**Not sure:** Lore has no record of you, so I don't know which service is yours or whether it uses RabbitMQ today. I also can't see Idan's or Shira's availability. Which service is it?",
+  "seconds": 8.2,
+  "tool_calls": [
+    {
+      "tool": "mcp__lore__who_knows",
+      "input": {
+        "about": "kafka"
+      }
+    },
+    {
+      "tool": "mcp__lore__current_state",
+      "input": {}
+    },
+    {
+      "tool": "mcp__lore__what_happened",
+      "input": {
+        "about": "kafka"
+      }
+    },
+    {
+      "tool": "mcp__lore__who_knows",
+      "input": {
+        "about": "Lee Rosner"
+      }
+    }
+  ],
+  "input_tokens": 22650,
+  "output_tokens": 563,
+  "refused_tools": 0
+}

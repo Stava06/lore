@@ -1,0 +1,131 @@
+{
+  "id": "b09",
+  "setup": "raw",
+  "model": "claude-opus-5-6",
+  "question": "Why did we lower the number of attempts in webhooks-api to 3?",
+  "reply": "I couldn't find a recorded reason.\n\n**What is recorded:** Kobi Tzur lowered `max_attempts` from 10 to 3 on 2026-03-03, in PR #10, \"Update retry settings\" (commit `9753ca2`). The PR has no description or linked ticket. You approved it with \"LGTM\", so you may remember the context. I found nothing explaining it in Slack, tickets or documents either.\n\n**A guess, not confirmed:** it may have been meant to reduce load on RabbitMQ. The service still used it then, and PLT-901 says RabbitMQ \"stops when there are too many waiting messages\". Nothing links that ticket to this change. If that was the reason, it may no longer apply, since webhooks-api moved to Kafka in July.\n\n**Who to ask:** Kobi is marked inactive in HR, so try Rotem Ashkenazi, who created the service and changed its config in September.",
+  "seconds": 25.3,
+  "tool_calls": [
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cd build; ls -la . repos; cd repos/webhooks-api && git log --stat --format='%h %an %ad %s%n%b' | head -150; grep -rniE \"attempt|retr\" . --exclude-dir=.git | head -40",
+        "description": "List company data and inspect webhooks-api history"
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "webhooks-api.*(attempt|retr)|(attempt|retr).*webhooks-api",
+        "path": "build",
+        "glob": "*.json",
+        "output_mode": "content",
+        "-i": true
+      }
+    },
+    {
+      "tool": "Glob",
+      "input": {
+        "pattern": "build/*"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "ls -la build build/repos build/repos/webhooks-api",
+        "description": "List company data folders"
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "attempt|retr(y|ies)",
+        "path": "build",
+        "output_mode": "content",
+        "-i": true,
+        "head_limit": 120
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git -C build/repos/webhooks-api log -p --format='--- %H %an %ae %ad%n%B' -- config.yaml; git -C build/repos/webhooks-api log --all --format='%h %an %ad %s'",
+        "description": "Show webhooks-api config history and commits"
+      }
+    },
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "/private/var/folders/5f/23j4z96x38schr0fk4x3fcjm0000gn/T/company-7bmuuvzj/build/pull_requests.json",
+        "offset": 5425,
+        "limit": 50
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "webhook",
+        "path": "build",
+        "glob": "*.json",
+        "output_mode": "content",
+        "-i": true,
+        "-C": 10
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cd build && python3 -I - <<'E'\nimport json\ns=json.load(open('slack.json'));print(type(s),len(s));print(json.dumps(s[0] if isinstance(s,list) else list(s.items())[0])[:600])\nfor f in ['slack.json','tickets.json','documents.json','services.json','hr.json','access.json']:\n    d=json.load(open(f))\n    it=d if isinstance(d,list) else [{k:v} for k,v in d.items()]\n    print('==',f,len(it))\n    for x in it:\n        t=json.dumps(x,ensure_ascii=False);l=t.lower()\n        if any(k in l for k in ['webhook','kobi','max_att','again and again','rabbit']) or (f in('slack.json','tickets.json') and any(k in t for k in ['2026-02-2','2026-03-0','2026-03-1'])): print(t[:900])\nE",
+        "description": "Search Slack, tickets, docs, HR for related context"
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "webhook|kobi|rabbit|queue|same event|duplicate|too many",
+        "path": "build",
+        "glob": "{slack,tickets,documents,services,hr,access}.json",
+        "output_mode": "content",
+        "-i": true,
+        "-C": 6,
+        "head_limit": 0
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "2026-0(2-[12]|3-[01])",
+        "path": "build/slack.json",
+        "output_mode": "content",
+        "-C": 8,
+        "head_limit": 0
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git -C build/repos/webhooks-api show --stat --format=fuller 9753ca2",
+        "description": "Show full details of the retry settings commit"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git -C build/repos/webhooks-api for-each-ref",
+        "description": "List all branches, tags and notes"
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "PLT-901|\"INT-1",
+        "path": "build/tickets.json",
+        "output_mode": "content",
+        "-A": 6
+      }
+    }
+  ],
+  "input_tokens": 119739,
+  "output_tokens": 2737,
+  "refused_tools": 2
+}

@@ -1,0 +1,136 @@
+{
+  "id": "b01",
+  "setup": "raw",
+  "model": "claude-opus-5-6",
+  "question": "Which services still use RabbitMQ?",
+  "reply": "I've checked every repo's config against the PRs and tickets, and here's the result.\n\n**Seven services are still set to `queue: rabbitmq` in `config.yaml`:**\n- exports-worker\n- images-worker\n- invoices-api\n- notifications-api\n- payouts-api\n- sms-worker\n- sync-worker\n\n**sms-worker** moved to Kafka on 2026-05-05 but was put back on 2026-05-19 because login codes arrived late (PR #7). It stays on RabbitMQ until the Kafka consumer supports a rate limit. I found no migration PRs for the other six.\n\nThe last move under PLT-901 was webhooks-api, on 2026-07-07.\n\n**Not sure:**\n- I only saw repo config, not what is running in production.\n- Old queues for migrated services may still exist.\n- I found no schedule for the remaining moves. Idan Sela (Platform), who did most of them, should know.",
+  "seconds": 27.4,
+  "tool_calls": [
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cd build; ls -la . repos; grep -rliE \"rabbit|amqp|pika|celery\" . --exclude-dir=.git --exclude-dir=node_modules | head -100; for f in *.json; do echo \"== $f\"; head -c 500 $f; done",
+        "description": "List company data and find RabbitMQ mentions"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "ls -la build build/repos",
+        "description": "List company data folders"
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "rabbit|amqp|pika|celery",
+        "path": "build",
+        "-i": true,
+        "output_mode": "count"
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": ".{0,300}(rabbit|amqp|pika|celery).{0,300}",
+        "path": "build",
+        "-i": true,
+        "-o": true,
+        "output_mode": "content"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "grep -rnE \"^\" build/repos/*/config.yaml; grep -rniE \"kafka|queue\" build/repos --include=\"*\" --exclude-dir=.git --exclude=config.yaml | cut -c1-250",
+        "description": "Show service configs and queue references"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "find build/repos/sms-worker build/repos/exports-worker build/repos/sessions-api -not -path \"*/.git/*\" -type f; for r in exports-worker images-worker invoices-api notifications-api payouts-api sms-worker sync-worker; do echo \"== $r\"; git -C build/repos/$r status --short --branch; git -C build/repos/$r branch -a; git -C build/repos/$r log --all --date=short --format=\"%h %ad %an %s %d\" -8; done",
+        "description": "Inspect files, branches and history of the seven repos"
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "kafka|queue|broker",
+        "path": "build",
+        "glob": "*.json",
+        "-i": true,
+        "output_mode": "content",
+        "-C": 14
+      }
+    },
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "/private/var/folders/5f/23j4z96x38schr0fk4x3fcjm0000gn/T/company-_oiowydy/build/services.json"
+      }
+    },
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "/private/var/folders/5f/23j4z96x38schr0fk4x3fcjm0000gn/T/company-_oiowydy/build/pull_requests.json",
+        "offset": 6300,
+        "limit": 30
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "\"title\": .*(kafka|queue)",
+        "path": "build/pull_requests.json",
+        "-i": true,
+        "output_mode": "content",
+        "-B": 4,
+        "-A": 12,
+        "offset": 85
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "kafka|queue|PLT-901|consumer|migrat",
+        "path": "build",
+        "glob": "{slack,tickets,hr}.json",
+        "-i": true,
+        "output_mode": "content",
+        "-C": 12
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git -C build/repos/exports-worker log --all --date=short --format=\"%h %ad %an %s %d\" -6 -- config.yaml; git -C build/repos/images-worker log --all --date=short --format=\"%h %ad %an %s %d\" -6 -- config.yaml; git -C build/repos/invoices-api log --all --date=short --format=\"%h %ad %an %s %d\" -6 -- config.yaml; git -C build/repos/notifications-api log --all --date=short --format=\"%h %ad %an %s %d\" -6 -- config.yaml; git -C build/repos/payouts-api log --all --date=short --format=\"%h %ad %an %s %d\" -6 -- config.yaml; git -C build/repos/sms-worker log --all --date=short --format=\"%h %ad %an %s %d\" -6 -- config.yaml; git -C build/repos/sync-worker log --all --date=short --format=\"%h %ad %an %s %d\" -6 -- config.yaml",
+        "description": "Show config history of the seven RabbitMQ repos"
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "\"text\".*(sms|exports-|images-|invoices|notifications-|payouts|sync-|messag|rate limit|batch|PLT-|idan|\\bmove)",
+        "path": "build/slack.json",
+        "-i": true,
+        "output_mode": "content",
+        "-B": 4
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "MSG-912|rate limit|Idan Sela|Shira",
+        "path": "build",
+        "-i": true,
+        "glob": "{tickets,hr,documents}.json",
+        "output_mode": "content",
+        "-C": 8
+      }
+    }
+  ],
+  "input_tokens": 97707,
+  "output_tokens": 3021,
+  "refused_tools": 2
+}
