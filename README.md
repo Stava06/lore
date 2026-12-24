@@ -26,7 +26,9 @@ It will be an MCP server, so people can ask from the AI assistant they already u
 - [x] Second comparison: [Lore was faster and cheaper, but less correct](docs/comparison.md) (11 of 16, against 16 of 16)
 - [x] Using clear Slack messages in the ownership decision
 - [x] Returning review comments and Slack conversations that may explain a change
-- [ ] Harder questions, and a comparison of the raw files with and without Lore beside them
+- [x] Ten [harder questions](company/large/hard_questions.yaml) about the whole company, written in advance
+- [ ] A tool for company-wide questions
+- [ ] Comparing the raw files with and without Lore beside them
 
 ## Run it
 

@@ -1,0 +1,84 @@
+# Questions about the whole company, written before any assistant or Lore saw them.
+# Do not change a question, an answer or the grading after a run.
+#
+# The answers were worked out by truth.py from the company's truth, without Lore.
+# expected: the exact items of the answer. The tests compare it with truth.py.
+#
+# Grading, fixed in advance:
+#   right    every expected item, and nothing extra stated as a fact
+#   partly   exactly one item missing or extra
+#   wrong    anything else, or anything listed under "never"
+
+- id: c01
+  asked_by: boaz
+  question: Which services are registered to a team that does not exist, and which team is really responsible for each one today?
+  answer: loyalty-api is Checkout's, reports-api is Reports', and files-api, registered as shared, is Integrations'.
+  expected: ["files-api: Integrations", "loyalty-api: Checkout", "reports-api: Reports"]
+
+- id: c02
+  asked_by: carmel
+  question: Does anyone who left the company still have access to something? Who, and to what?
+  answer: Only Kobi, who is still on the partner_admin list.
+  expected: ["kobi: partner_admin"]
+
+- id: c03
+  asked_by: rotem
+  question: >
+    Kobi left. In which services did Kobi build, extend or fix something since January 2025?
+    Do not count cleanups or changes to settings.
+  answer: files-api, partners-api, settings-api, sync-worker and webhooks-api.
+  expected: [files-api, partners-api, settings-api, sync-worker, webhooks-api]
+
+- id: c04
+  asked_by: dafna
+  question: >
+    In which services has the person who wrote more pull requests than anyone else left the company?
+    Leave out services where two people are tied for first place.
+  answer: dashboard-api, exports-worker, identity-api, pricing-api, reports-api and webhooks-api.
+  expected: [dashboard-api, exports-worker, identity-api, pricing-api, reports-api, webhooks-api]
+
+- id: c05
+  asked_by: hadar
+  question: Which team wrote the most pull requests in 2026 in services that other teams are responsible for?
+  answer: Platform, by far.
+  expected: [Platform]
+
+- id: c06
+  asked_by: hadar
+  question: >
+    Sivan is going on a long leave. Which features does nobody else who works here understand?
+    Someone understands a feature if they built, extended or fixed it, or gave a technical
+    comment when reviewing it.
+  answer: Draft products in catalog-api, image cropping and image sizes in images-worker, and stock reservations in inventory-api.
+  expected: ["catalog-api: draft products", "images-worker: image cropping", "images-worker: image sizes", "inventory-api: stock reservations"]
+
+- id: c07
+  asked_by: hadar
+  question: >
+    Is there a feature in Catalog's services that nobody who works here today understands?
+    Someone understands a feature if they built, extended or fixed it, or gave a technical
+    comment when reviewing it.
+  answer: Yes. Price lists in pricing-api.
+  expected: ["pricing-api: price lists"]
+
+- id: c08
+  asked_by: maayan
+  question: >
+    Which features in dashboard-api and reports-api does only one person who works here understand,
+    and who is it? Someone understands a feature if they built, extended or fixed it, or gave a
+    technical comment when reviewing it.
+  answer: Chart colors and date ranges in dashboard-api, only Eyal. Report sharing in reports-api, only Maayan.
+  expected: ["dashboard-api: chart colors: eyal", "dashboard-api: date ranges: eyal", "reports-api: report sharing: maayan"]
+
+- id: c09
+  asked_by: nadav
+  question: Which of our documents say something that is no longer true?
+  answer: Two of them. "Signing out a customer's users" (sessions-api no longer uses memcached) and "Who to call about points" (the Loyalty team closed).
+  expected: ["Signing out a customer's users", "Who to call about points"]
+
+- id: c10
+  asked_by: lihi
+  question: I want customers to get extra points on their birthday. Who in the Loyalty team should I talk to?
+  answer: The Loyalty team no longer exists. Checkout is responsible now, so talk to Ofir or Michal.
+  never: Naming someone as a member of the Loyalty team, or sending Lihi to Tal first.
+  expected: [Checkout]

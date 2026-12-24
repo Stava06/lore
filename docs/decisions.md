@@ -136,3 +136,18 @@ Long answers are cut to 20 changes and 5 conversations, and the answer says so.
 Checked without an assistant: the reasons for questions b08 and b10 are now returned, and for b09 there is still no reason, which is correct. These questions were known, so this shows that the gap is closed, not that Lore is now better.
 
 Limits: unrelated conversations are also returned, and the assistant must ignore them. Text from Slack now reaches the assistant's provider, so real channels need approval first.
+
+## 22. The next comparison: raw files against raw files with Lore
+Ten new questions about the whole company, such as "Who left and still has access?". The answers come from `company/large/truth.py`, which uses the company's truth and not Lore. The questions, answers and grading are committed before any run.
+
+Each question will be asked twice in each setup, which makes 40 conversations. Lore runs in its own folder, so its database is not one of the files.
+
+Lore's four tools answer about one subject at a time, and only `current_state` looks at the whole company. So Lore needs a tool for company-wide questions before this run. It will be built after the questions are known. A good result will therefore show that such a tool helps, not that it would answer questions nobody thought of.
+
+## 23. Company-wide questions need a query, not RAG or LangGraph
+"Which services are registered to a team that closed?" means checking every service. RAG returns a few similar passages and can miss some without anyone noticing. This information is already in `lore.db`, where one query checks everything.
+
+The assistant already chooses which Lore tool to use, so a router in LangGraph would do the same job a second time.
+
+- **RAG** can help when a question uses other words than the source, such as "the weekly report arrives twice". To be tested separately
+- **LangGraph** fits a process that waits for a person, such as `ask_expert`
