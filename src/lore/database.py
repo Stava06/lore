@@ -158,6 +158,23 @@ CREATE TABLE IF NOT EXISTS corrections (
     date TEXT
 );
 
+-- Kept between runs. The setup happens once.
+CREATE TABLE IF NOT EXISTS setup (
+    started TEXT
+);
+
+CREATE TABLE IF NOT EXISTS questions (
+    id INTEGER PRIMARY KEY,
+    kind TEXT,        -- team or reason
+    service TEXT,
+    pr INTEGER,
+    about TEXT,
+    result TEXT,      -- answered or skipped; empty while it is open
+    answer TEXT,
+    person_id TEXT,
+    date TEXT
+);
+
 -- Kept between runs, so the model is not asked the same thing twice.
 CREATE TABLE IF NOT EXISTS model_answers (
     key TEXT PRIMARY KEY,

@@ -31,7 +31,7 @@ It will be an MCP server, so people can ask from the AI assistant they already u
 - [x] Third comparison: with Lore beside the raw files, [as correct, faster and cheaper](docs/comparison.md)
 - [x] Updating automatically after every merge to a local copy of the repositories
 - [x] Searching for missing reasons, and saying "not known" when nothing is written
-- [ ] A short setup, where a person settles only what Lore could not
+- [x] A setup that asks once, and only what Lore could not settle alone
 - [ ] Starting the update from a real GitHub webhook
 
 ## Run it
@@ -45,6 +45,8 @@ uv run lore history reports-api             # what happened in one service
 uv run lore people reports-api              # what each person did in it
 uv run lore owners                          # which team is responsible for each service
 uv run lore not-ours reports-api --as michal   # a team corrects a decision (also: confirm, assign)
+uv run lore setup                           # once: what Lore could not settle, and who can answer
+uv run lore setup --as tamar                # answer the questions for one person
 uv run lore gaps                            # important changes, and why they were made if it is written
 uv run lore watch                           # update after every merge, and print what changed
 uv run python -m unittest discover tests    # run the checks

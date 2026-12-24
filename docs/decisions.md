@@ -225,3 +225,20 @@ The first plan was a model that decides again and again where to look. In 25 cas
 
 ## 29. An older Lore must not sign its work with a new version
 A server that was started before an update kept running the old code, but marked the database with the version of the files on disk. The new version then trusted a database without the new table. The version is now read once, at the start, and `lore watch` stops when the code changes.
+
+## 30. People are asked once, during the setup
+`lore setup` lists what Lore could not settle alone. `lore setup --as <id>` asks one person their questions.
+
+- **The list is written once.** What comes up later is never asked. Lore decides alone, or says "not known"
+- **Every question goes to someone who can answer:** a team question to a manager, and a reason to someone here who worked on the feature. If nobody here worked on it, nobody is asked
+- **A skipped question is closed**
+- **Lore works without the answers.** It already uses its own decision about the team, marked as not confirmed
+- **Answers are kept** with the name and date, and survive updates. If the reason is later found in writing, Lore shows the written one
+
+In the large company the list has 2 questions to settle, about `files-api` and `reports-api`, and 19 optional ones about reasons.
+
+### Limits
+- `--as` is not a real sign-in. Anyone who can run the command can answer for someone else. A real product needs the company's sign-in
+- The 19 optional questions go to 16 people. In a real company it may be better to ask only about the most important features
+- Someone who only reviewed a feature may be asked why it was built, and may not know
+- An answer from the setup is not checked again later, even if it becomes outdated
