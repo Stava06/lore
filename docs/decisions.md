@@ -68,3 +68,13 @@ Someone who migrates every service does not own them all, so migration work neve
 The AI does not make the final choice. It explains what people did, and fixed rules weigh it. This makes a decision repeatable and easy to explain. The AI is still needed: without it, Lore does not have enough evidence to decide on `reports-api`.
 
 Limits: the thresholds are a starting point. Old evidence counts as much as new. One pull request can give two kinds of evidence, for example a fix and its ticket.
+
+## 14. People win over Lore
+- **Confirm** or **not ours**: only a member of the named team, or its manager
+- **Assign**: only the manager of the chosen team
+
+An answer takes effect immediately and is kept between runs. After "not ours", Lore decides again without that team. It does not simply hand the service to the next team when the evidence is thin; it asks the manager. A confirmation stops counting when the team closes, which is how the original record became wrong.
+
+Every answer is kept with who gave it and when, including answers that were later replaced.
+
+Limits: on the command line, `--as` is only a claim. In the MCP server the identity must come from the connection. The answers are stored in `build/lore.db`, so deleting `build/` deletes them.

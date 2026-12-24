@@ -5,6 +5,7 @@ from collections import Counter, defaultdict
 
 from lore.classify import load_migrations
 from lore.collect import pr_number, read_json
+from lore.corrections import what_people_said
 
 # Which kind of evidence each involvement gives.
 # Cleaning up and approving without comments are not here, so they never count.
@@ -91,14 +92,27 @@ def manager_to_ask(db, team):
     return row[0] if row else None
 
 
+def without_teams(evidence, refused):
+    return {kind: {team: prs for team, prs in teams.items() if team not in refused}
+            for kind, teams in evidence.items()}
+
+
 def decide_all(db, source):
     teams = active_teams(db)
     every, without = gather(db, source)
+    db.execute("DELETE FROM ownership")
     for service, registered in db.execute("SELECT id, registered_owner FROM services").fetchall():
-        team, status = decide(registered, teams, every[service], without[service])
+        settled, refused = what_people_said(db, service)
+        confirmed_by = None
+        if settled and settled[0] in teams:
+            (team, confirmed_by), status = settled, "confirmed"
+        else:
+            team, status = decide(registered, teams - refused,
+                                  without_teams(every[service], refused),
+                                  without_teams(without[service], refused))
         evidence = {kind: {name: sorted(prs) for name, prs in found.items()}
                     for kind, found in sorted(every[service].items())}
         ask = manager_to_ask(db, team) if status == "needs_manager" else None
-        db.execute("INSERT INTO ownership VALUES (?, ?, ?, ?, ?)",
-                   (service, team, status, json.dumps(evidence), ask))
+        db.execute("INSERT INTO ownership VALUES (?, ?, ?, ?, ?, ?)",
+                   (service, team, status, json.dumps(evidence), ask, confirmed_by))
     db.commit()
