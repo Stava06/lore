@@ -16,14 +16,14 @@ It will be an MCP server, so people can ask from the AI assistant they already u
 - [x] Reading Git history and linking each commit to a person
 - [x] Noticing migrations in Git and checking in the code how far they are
 - [x] Classifying what each person did: clear cases, without AI
-- [ ] Classifying the unclear cases with a local model
+- [x] Classifying the unclear cases with a local model
 - [ ] Deciding which team owns a topic
 - [ ] MCP server
 - [ ] Comparing the same assistant with and without Lore
 
 ## Run it
 
-You need [uv](https://docs.astral.sh/uv/) and Git.
+You need [uv](https://docs.astral.sh/uv/), Git, and [Ollama](https://ollama.com) with the `qwen3:8b` model. Without the model Lore still works, and the unclear cases stay unclear.
 
 ```bash
 uv run python company/build.py              # create the fictional company in build/
@@ -41,6 +41,7 @@ uv run python -m unittest discover tests    # run the checks
 | `company/` | The fictional company and the correct answers. **Lore never reads this folder** |
 | `build/` | What Lore is allowed to read. Generated, not in Git |
 | `tests/` | Automated checks |
+| `evals/` | Cases for comparing models |
 | `docs/SPEC.md` | The full specification |
 | `docs/decisions.md` | What was decided and why |
 | `docs/archive/` | Earlier ideas that led here |
