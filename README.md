@@ -19,7 +19,7 @@ It will be an MCP server, so people can ask from the AI assistant they already u
 - [x] Classifying the unclear cases with a local model
 - [x] Deciding which team is responsible for each service
 - [x] Letting a team correct a decision, and remembering it
-- [x] MCP server with four read-only tools
+- [x] MCP server with read-only tools
 - [ ] Correcting a decision from the assistant
 - [x] First comparison with and without Lore: cheaper and faster, [not clearly more correct](docs/comparison.md)
 - [x] A [large company](company/large/README.md): 42 services, 474 pull requests and 16 questions written in advance
@@ -27,7 +27,7 @@ It will be an MCP server, so people can ask from the AI assistant they already u
 - [x] Using clear Slack messages in the ownership decision
 - [x] Returning review comments and Slack conversations that may explain a change
 - [x] Ten [harder questions](company/large/hard_questions.yaml) about the whole company, written in advance
-- [ ] A tool for company-wide questions
+- [x] A tool for questions about the whole company
 - [ ] Comparing the raw files with and without Lore beside them
 
 ## Run it
@@ -57,6 +57,7 @@ uv run python -m unittest discover tests    # run the checks
 | `who_knows` | Who can explain this, and who has access |
 | `responsible_team` | Which team is responsible, and how we know |
 | `current_state` | Which services have moved, and which documents are out of date |
+| `company_overview` | What needs attention: ownership, access, knowledge at risk, old documents |
 | `what_happened` | What changed, who did what, and what may explain why |
 
 ## Where things are

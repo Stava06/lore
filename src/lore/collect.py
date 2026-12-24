@@ -58,7 +58,20 @@ def collect(db, source):
                 (repo.name, hash_, date, email, title, person, linked_by),
             )
     collect_pull_requests(db, source, pull_requests)
+    collect_changed_files(db, source)
     db.commit()
+
+
+def collect_changed_files(db, source):
+    for repo in sorted((source / "repos").iterdir()):
+        number = None
+        log = git(repo, "-c", "core.quotepath=off", "log", "--no-renames", "--name-only",
+                  "--format=%x1f%s") or ""
+        for line in log.splitlines():
+            if line.startswith("\x1f"):
+                number = pr_number(line)
+            elif line and number:
+                db.execute("INSERT INTO changed_files VALUES (?, ?, ?)", (repo.name, number, line))
 
 
 def collect_pull_requests(db, source, pull_requests):

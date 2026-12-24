@@ -44,7 +44,7 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
     async def test_all_tools_are_read_only(self):
         async with Client(create_server(self.source)) as client:
             tools = (await client.list_tools()).tools
-        self.assertEqual(len(tools), 4)
+        self.assertEqual(len(tools), 5)
         self.assertTrue(all(tool.annotations.read_only_hint for tool in tools))
 
     async def test_who_knows_keycloak(self):
@@ -80,6 +80,16 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([s["service"] for s in migration["not_moved"]],
                          ["billing-api", "payments-api", "reports-api"])
         self.assertEqual([d["title"] for d in migration["outdated_documents"]],
+                         ["Creating a new organization"])
+
+    async def test_company_overview(self):
+        answer = await self.ask("company_overview")
+        self.assertEqual({s["service"]: s["responsible_today"]
+                          for s in answer["services_without_a_valid_team_on_record"]},
+                         {"organizations-api": "Identity", "reports-api": "Reports"})
+        self.assertEqual(answer["files_only_one_person_here_understands"],
+                         {"Maya Levin": ["organizations-api/startup.py"]})
+        self.assertEqual([d["title"] for d in answer["documents_that_are_out_of_date"]],
                          ["Creating a new organization"])
 
     async def test_an_unknown_subject_is_not_guessed(self):

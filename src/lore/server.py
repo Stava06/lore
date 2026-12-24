@@ -8,6 +8,7 @@ from mcp.server import MCPServer
 from mcp.types import ToolAnnotations
 
 from lore import answers
+from lore.overview import company_overview as look_at_everything
 from lore.pipeline import prepare
 
 INSTRUCTIONS = """Lore knows who understands, who is responsible and what is true today
@@ -72,5 +73,13 @@ def create_server(source: Path) -> MCPServer:
         about: a service name, or one to three key words from the feature or error message.
         """
         return answer(lambda db, ready: answers.what_happened(db, source, about, ready))
+
+    @server.tool(annotations=READ_ONLY)
+    def company_overview() -> dict[str, Any]:
+        """Look at the whole company at once. Use it for questions that are not about one subject:
+        services without a valid responsible team, people who left but still have access,
+        code that only one person or nobody here understands, and documents that are out of date.
+        """
+        return answer(lambda db, ready: look_at_everything(db, source))
 
     return server
