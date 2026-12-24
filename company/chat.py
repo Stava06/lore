@@ -147,12 +147,15 @@ def about_people(db, source, service, words):
         can = sorted((p for p in can if p[2]), key=lambda p: -len(p[2]))
         left = [(name, did) for (name, _, active), did in people.items() if not active]
     if not can:
-        return {"title": "Nobody here", "text": "Nobody who works here today is known to understand this."}
+        team = responsible_team(db, service)["services"][0]["team"]
+        return {"title": "Nobody is known to understand it",
+                "text": f"This is about {service}. I found no one here who built, fixed or reviewed it."
+                + (f" Start with the {team} team, which is responsible for it." if team else "")}
 
     def say(did):
         return join(dict.fromkeys(DID[kind] for kind, _ in did))
     name, team, did = can[0]
-    answer = {"title": name, "text": f"{name.split()[0]} {say(did)}, and works in the {team} team.",
+    answer = {"title": name, "text": (f"This is about {service}. " if service else "") + f"{name.split()[0]} {say(did)}, and works in the {team} team.",
               "proof": [f"{who}: " + ", ".join(f"{DID[kind]} ({where})" for kind, where in what)
                         for who, _, what in can]}
     if len(can) > 1:

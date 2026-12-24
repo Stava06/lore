@@ -80,6 +80,10 @@ class ChatTest(unittest.TestCase):
         self.assertIn("Amir Katz", person["record"])
         self.assertNotIn("Amir Katz", person["text"])
 
+        nobody = self.ask("explain", "billing-api")
+        self.assertIn("This is about billing-api.", nobody["text"])
+        self.assertIn("the Billing team", nobody["text"])
+
         self.assertIn("Growth", " ".join(self.ask("attention")["list"]))
         self.assertEqual(self.ask("changes")["list"], [])
 
