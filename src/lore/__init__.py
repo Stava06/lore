@@ -1,9 +1,11 @@
 import argparse
 import json
+import sys
 from pathlib import Path
 
 from lore.classify import classify_all
 from lore.collect import collect
+from lore.corrections import NotAllowed, record, what_people_said
 from lore.database import create
 from lore.detect import detect_topics
 from lore.ownership import decide_all
@@ -53,20 +55,24 @@ def show_people(db, service):
 
 def show_owners(db):
     labels = {"registered": "registered", "decided": "decided by Lore",
-              "needs_manager": "not settled"}
+              "needs_manager": "not settled", "confirmed": "confirmed"}
     rows = db.execute("""
-        SELECT service, team, status, evidence, ask, registered_owner
+        SELECT service, team, status, evidence, ask, confirmed_by, registered_owner
         FROM ownership JOIN services ON services.id = ownership.service
         ORDER BY status, service
     """)
-    for service, team, status, evidence, ask, registered in rows:
+    for service, team, status, evidence, ask, confirmed_by, registered in rows:
         print(f"{service}: {team or 'nobody'}  [{labels[status]}]")
-        if status == "registered":
+        if confirmed_by:
+            print(f"  by: {confirmed_by}")
+        if status in ("registered", "confirmed"):
             continue
         print(f"  the record says: {registered}")
         for kind, teams in json.loads(evidence).items():
             found = ", ".join(f"{name} (#{', #'.join(map(str, prs))})" for name, prs in teams.items())
             print(f"  {kind}: {found}")
+        for refused in sorted(what_people_said(db, service)[1]):
+            print(f"  {refused} said: not ours")
         if ask:
             print(f"  ask to settle it: {ask}")
 
@@ -80,6 +86,14 @@ def main() -> None:
     people = commands.add_parser("people", help="what each person did in one service")
     people.add_argument("service")
     commands.add_parser("owners", help="which team is responsible for each service")
+    for name, text in (("confirm", "say that the named team is responsible"),
+                       ("not-ours", "say that the named team is not responsible"),
+                       ("assign", "for managers: choose the responsible team")):
+        command = commands.add_parser(name, help=text)
+        command.add_argument("service")
+        if name == "assign":
+            command.add_argument("team")
+        command.add_argument("--as", dest="person", required=True, help="your id")
     args = parser.parse_args()
 
     db = create(SOURCE / "lore.db")
@@ -99,4 +113,11 @@ def main() -> None:
             show_people(db, args.service)
         else:
             decide_all(db, SOURCE)
+            if args.command != "owners":
+                try:
+                    record(db, args.service, args.command.replace("-", "_"),
+                           args.person, getattr(args, "team", None))
+                except NotAllowed as problem:
+                    sys.exit(str(problem))
+                decide_all(db, SOURCE)
             show_owners(db)

@@ -65,9 +65,20 @@ CREATE TABLE involvement (
 CREATE TABLE ownership (
     service TEXT PRIMARY KEY,
     team TEXT,        -- with needs_manager: who to start with, if anyone
-    status TEXT,      -- registered, decided or needs_manager
+    status TEXT,      -- registered, decided, needs_manager or confirmed
     evidence TEXT,    -- JSON: kind of evidence, team, pull requests
-    ask TEXT          -- the manager who should settle it
+    ask TEXT,         -- the manager who should settle it
+    confirmed_by TEXT -- who settled it, and when
+);
+
+-- Kept between runs. What people said about ownership decisions.
+CREATE TABLE IF NOT EXISTS corrections (
+    id INTEGER PRIMARY KEY,
+    service TEXT,
+    action TEXT,      -- confirm, not_ours or assign
+    team TEXT,
+    person_id TEXT,
+    date TEXT
 );
 
 -- Kept between runs, so the model is not asked the same thing twice.
