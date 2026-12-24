@@ -12,6 +12,7 @@ DROP TABLE IF EXISTS state;
 DROP TABLE IF EXISTS involvement;
 DROP TABLE IF EXISTS ownership;
 DROP TABLE IF EXISTS statements;
+DROP TABLE IF EXISTS reasons;
 DROP TABLE IF EXISTS collected;
 
 CREATE TABLE people (
@@ -112,6 +113,16 @@ CREATE TABLE statements (
     channel TEXT,
     quote TEXT,
     counts INTEGER    -- 1 when it may change the decision
+);
+
+CREATE TABLE reasons (
+    service TEXT,
+    pr INTEGER,
+    about TEXT,       -- the setting or file that made Lore look for a reason
+    source TEXT,      -- where the reason is written, or empty when it was not found
+    date TEXT,
+    quote TEXT,
+    steps TEXT        -- JSON: how Lore searched
 );
 
 -- Written last. If the sources still have these fingerprints, nothing is collected again.
