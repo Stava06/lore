@@ -4,6 +4,7 @@ SCHEMA = """
 DROP TABLE IF EXISTS people;
 DROP TABLE IF EXISTS commits;
 DROP TABLE IF EXISTS services;
+DROP TABLE IF EXISTS pull_requests;
 DROP TABLE IF EXISTS topics;
 DROP TABLE IF EXISTS state;
 DROP TABLE IF EXISTS involvement;
@@ -33,6 +34,18 @@ CREATE TABLE services (
     id TEXT PRIMARY KEY,
     does TEXT,
     registered_owner TEXT
+);
+
+CREATE TABLE pull_requests (
+    service TEXT,
+    number INTEGER,
+    date TEXT,
+    title TEXT,
+    description TEXT,
+    ticket TEXT,
+    ticket_title TEXT,
+    change TEXT,      -- the code change
+    text TEXT         -- everything above, for searching
 );
 
 CREATE TABLE topics (

@@ -2,6 +2,8 @@ import json
 import re
 import subprocess
 
+from lore.repos import git
+
 
 def read_json(path):
     return json.loads(path.read_text(encoding="utf-8"))
@@ -55,4 +57,20 @@ def collect(db, source):
                 "INSERT INTO commits VALUES (?, ?, ?, ?, ?, ?, ?)",
                 (repo.name, hash_, date, email, title, person, linked_by),
             )
+    collect_pull_requests(db, source, pull_requests)
     db.commit()
+
+
+def collect_pull_requests(db, source, pull_requests):
+    tickets = {ticket["id"]: ticket["title"] for ticket in read_json(source / "tickets.json")}
+    commits = {(service, pr_number(title)): commit for service, title, commit in
+               db.execute("SELECT service, title, hash FROM commits")}
+    for pr in pull_requests:
+        key = (pr["service"], pr["number"])
+        change = ""
+        if key in commits:
+            change = git(source / "repos" / pr["service"], "show", "-w", "--format=", commits[key]) or ""
+        row = [*key, pr.get("date"), pr.get("title", ""), pr.get("description", ""),
+               pr["ticket"], tickets.get(pr["ticket"]), change]
+        text = " ".join(str(value) for value in row if value).lower()
+        db.execute("INSERT INTO pull_requests VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", (*row, text))

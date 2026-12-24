@@ -1,0 +1,82 @@
+import shutil
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+from unittest.mock import patch
+
+from mcp import Client
+
+from lore.server import create_server
+
+ROOT = Path(__file__).parent.parent
+
+
+def fake_model(model, part, case):
+    """Fixed answers, so these tests check the server and not the model."""
+    if part == "reviewer":
+        return ("designed" if case["title"] == "Add report export" else "reviewed"), "test"
+    return ("extended" if "currency" in case["title"] else "fixed"), "test"
+
+
+class ServerTest(unittest.IsolatedAsyncioTestCase):
+    @classmethod
+    def setUpClass(cls):
+        subprocess.run(["uv", "run", "python", "company/build.py"], cwd=ROOT,
+                       check=True, capture_output=True)
+        # A copy, so real answers saved in build/lore.db are neither used nor changed.
+        folder = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(folder.cleanup)
+        cls.source = Path(folder.name) / "build"
+        shutil.copytree(ROOT / "build", cls.source, ignore=shutil.ignore_patterns("lore.db"))
+
+    async def ask(self, tool, **arguments):
+        with patch("lore.understand.understand", side_effect=fake_model):
+            async with Client(create_server(self.source)) as client:
+                result = await client.call_tool(tool, arguments)
+        self.assertFalse(result.is_error, result.content)
+        return result.structured_content
+
+    async def test_all_tools_are_read_only(self):
+        async with Client(create_server(self.source)) as client:
+            tools = (await client.list_tools()).tools
+        self.assertEqual(len(tools), 4)
+        self.assertTrue(all(tool.annotations.read_only_hint for tool in tools))
+
+    async def test_who_knows_keycloak(self):
+        answer = await self.ask("who_knows", about="keycloak")
+        self.assertEqual([p["name"] for p in answer["can_explain"]], ["Maya Levin"])
+        self.assertEqual(answer["has_access"], {"keycloak_admin": ["Maya Levin"]})
+        self.assertTrue(answer["only_one_person_knows"])
+
+    async def test_the_person_who_removed_the_flag_is_not_suggested(self):
+        answer = await self.ask("who_knows", about="report export")
+        self.assertEqual([p["name"] for p in answer["can_explain"]][:2],
+                         ["Dana Cohen", "Michal Arbel"])
+        self.assertEqual([p["name"] for p in answer["no_longer_here"]], ["Amir Katz"])
+
+    async def test_responsible_team(self):
+        for about, team in (("organizations-api", "Identity"), ("report export", "Reports")):
+            service = (await self.ask("responsible_team", about=about))["services"][0]
+            self.assertEqual(service["team"], team)
+            self.assertIn("decided by Lore", service["how_we_know"])
+
+    async def test_a_missing_reason_is_reported_as_missing(self):
+        events = (await self.ask("what_happened", about="new-export flag"))["events"]
+        self.assertEqual((events[-1]["source"], events[-1]["reason"]),
+                         ("reports-api#2", "not recorded"))
+        self.assertIn('-    if flag_enabled("new-export"):', events[-1]["code_change"])
+
+    async def test_current_state_and_outdated_document(self):
+        migration = (await self.ask("current_state"))["migrations"][0]
+        self.assertEqual([s["service"] for s in migration["not_moved"]],
+                         ["billing-api", "payments-api", "reports-api"])
+        self.assertEqual([d["title"] for d in migration["outdated_documents"]],
+                         ["Creating a new organization"])
+
+    async def test_an_unknown_subject_is_not_guessed(self):
+        self.assertFalse((await self.ask("who_knows", about="kubernetes"))["found"])
+
+
+if __name__ == "__main__":
+    unittest.main()
