@@ -1,7 +1,7 @@
 """The MCP server: lets an AI assistant ask Lore."""
 
 from pathlib import Path
-from threading import Lock
+from threading import Lock, Thread
 from typing import Any
 
 from mcp.server import MCPServer
@@ -9,7 +9,8 @@ from mcp.types import ToolAnnotations
 
 from lore import answers
 from lore.overview import company_overview as look_at_everything
-from lore.pipeline import prepare
+from lore.changes import recent
+from lore.pipeline import now, prepare, watch
 
 INSTRUCTIONS = """Lore knows who understands, who is responsible and what is true today
 in this company. Use it instead of guessing from git blame or old documents.
@@ -39,7 +40,9 @@ def create_server(source: Path) -> MCPServer:
         with one_at_a_time:
             db, model_ready = prepare(source)
             try:
-                return function(db, model_ready, *args)
+                time, = db.execute("SELECT time FROM collected").fetchone() or (None,)
+                return {**function(db, model_ready, *args),
+                        "true_as_of": now(), "last_change_in_the_sources_seen_at": time}
             finally:
                 db.close()
 
@@ -75,6 +78,12 @@ def create_server(source: Path) -> MCPServer:
         return answer(lambda db, ready: answers.what_happened(db, source, about, ready))
 
     @server.tool(annotations=READ_ONLY)
+    def recent_changes() -> dict[str, Any]:
+        """See what Lore noticed lately, newest first: a responsible team that changed, a service
+        that moved, knowledge left with one person, old access, documents that became outdated."""
+        return answer(lambda db, ready: {"changes": recent(db)})
+
+    @server.tool(annotations=READ_ONLY)
     def company_overview() -> dict[str, Any]:
         """Look at the whole company at once. Use it for questions that are not about one subject:
         services without a valid responsible team, people who left but still have access,
@@ -83,3 +92,10 @@ def create_server(source: Path) -> MCPServer:
         return answer(lambda db, ready: look_at_everything(db, source))
 
     return server
+
+
+def serve(source: Path) -> None:
+    """Answer questions, and keep up to date in the background after every merge."""
+    # Nothing may be printed here: the assistant reads this program's output.
+    Thread(target=watch, args=(source, lambda time, text: None), daemon=True).start()
+    create_server(source).run()

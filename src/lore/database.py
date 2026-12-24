@@ -114,8 +114,28 @@ CREATE TABLE statements (
     counts INTEGER    -- 1 when it may change the decision
 );
 
--- Written last. If the sources still have this fingerprint, nothing is collected again.
-CREATE TABLE collected (fingerprint TEXT);
+-- Written last. If the sources still have these fingerprints, nothing is collected again.
+CREATE TABLE collected (
+    sources TEXT,     -- fingerprint of the sources
+    code TEXT,        -- fingerprint of Lore's own code
+    snapshot TEXT,    -- JSON: the main conclusions, to compare with the next update
+    time TEXT
+);
+
+-- Kept between runs. What changed from one update to the next.
+CREATE TABLE IF NOT EXISTS noticed (
+    id INTEGER PRIMARY KEY,
+    time TEXT,
+    text TEXT
+);
+
+-- Kept between runs. What Git said about commits, which never change.
+CREATE TABLE IF NOT EXISTS git_answers (
+    repo TEXT,
+    args TEXT,
+    output TEXT,
+    PRIMARY KEY (repo, args)
+);
 
 -- Kept between runs. What people said about ownership decisions.
 CREATE TABLE IF NOT EXISTS corrections (

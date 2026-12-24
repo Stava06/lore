@@ -45,6 +45,11 @@ class DetectTest(unittest.TestCase):
             self.change(service, "old", "new")
         self.assertEqual(self.topics(), [("queue: old -> new", "queue", "old", "new")])
 
+    def test_changing_a_number_in_many_services_is_not_a_topic(self):
+        for service in ["a-api", "b-api", "c-api"]:
+            self.change(service, "30", "40", "OPS-1")
+        self.assertEqual(self.topics(), [])
+
     def test_one_service_is_not_a_topic(self):
         self.change("a-api", "old", "new", "OPS-1")
         self.assertEqual(self.topics(), [])

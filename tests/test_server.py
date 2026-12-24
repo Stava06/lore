@@ -44,7 +44,7 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
     async def test_all_tools_are_read_only(self):
         async with Client(create_server(self.source)) as client:
             tools = (await client.list_tools()).tools
-        self.assertEqual(len(tools), 5)
+        self.assertEqual(len(tools), 6)
         self.assertTrue(all(tool.annotations.read_only_hint for tool in tools))
 
     async def test_who_knows_keycloak(self):

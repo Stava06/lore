@@ -1,13 +1,14 @@
-from lore.repos import git, read_settings
+from lore.repos import git, merged, read_settings
 
 
 def check_service(repo, file, key, old, new):
     """Return (result, source). Anything unexpected is "unknown"."""
-    settings = read_settings(repo, "HEAD", file)
+    newest = merged(repo)
+    settings = read_settings(repo, newest, file)
     if settings is None:
         return "unknown", None
 
-    commit = git(repo, "rev-parse", "--short", "HEAD").strip()
+    commit = git(repo, "rev-parse", "--short", newest).strip()
     result = {new: "moved", old: "not_moved"}.get(settings.get(key), "unknown")
     return result, f"{repo.name}/{file}@{commit}"
 

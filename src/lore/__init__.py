@@ -5,8 +5,7 @@ from pathlib import Path
 
 from lore.corrections import NotAllowed, record, what_people_said
 from lore.overview import company_overview
-from lore.ownership import decide_all
-from lore.pipeline import prepare
+from lore.pipeline import after_a_correction, only_one_writer, prepare, update, watch
 from lore.statements import shown
 
 SOURCE = Path("build")
@@ -96,12 +95,23 @@ def main() -> None:
             command.add_argument("team")
         command.add_argument("--as", dest="person", required=True, help="your id")
     commands.add_parser("overview", help="what needs attention in the whole company")
+    commands.add_parser("watch", help="update after every merge and print what changed")
     commands.add_parser("serve", help="start the MCP server for an AI assistant")
     args = parser.parse_args()
 
     if args.command == "serve":
-        from lore.server import create_server
-        create_server(SOURCE).run()
+        from lore.server import serve
+        serve(SOURCE)
+        return
+    if args.command == "watch":
+        print("Watching for merges. Press Ctrl+C to stop.", flush=True)
+        try:
+            watch(SOURCE, lambda time, text: print(f"{time[11:19]}  {text}", flush=True))
+        except KeyboardInterrupt:
+            pass
+        return
+    if args.command in ("confirm", "not-ours", "assign"):
+        correct(args)
         return
 
     db, model_ready = prepare(SOURCE)
@@ -117,11 +127,17 @@ def main() -> None:
     elif args.command == "people":
         show_people(db, args.service)
     else:
-        if args.command != "owners":
-            try:
-                record(db, args.service, args.command.replace("-", "_"),
-                       args.person, getattr(args, "team", None))
-            except NotAllowed as problem:
-                sys.exit(str(problem))
-            decide_all(db, SOURCE)
+        show_owners(db)
+
+
+def correct(args):
+    """Save what a person said. No update may replace the database in the meantime."""
+    with only_one_writer(SOURCE):
+        db, _ = update(SOURCE)
+        try:
+            record(db, args.service, args.command.replace("-", "_"),
+                   args.person, getattr(args, "team", None))
+        except NotAllowed as problem:
+            sys.exit(str(problem))
+        after_a_correction(db, SOURCE)
         show_owners(db)
