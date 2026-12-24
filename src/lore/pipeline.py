@@ -11,6 +11,7 @@ from lore.detect import detect_topics
 from lore.ownership import decide_all
 from lore.repos import git
 from lore.state import check_all
+from lore.statements import read_statements
 from lore.understand import understand_all
 
 
@@ -51,7 +52,7 @@ def prepare(source):
     detect_topics(db, source)
     check_all(db, source / "repos")
     classify_all(db, source)
-    model_ready = understand_all(db, source)
+    model_ready = understand_all(db, source) and read_statements(db, source)
     decide_all(db, source)
     if model_ready:  # otherwise try again next time
         db.execute("INSERT INTO collected VALUES (?)", (version,))

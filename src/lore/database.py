@@ -9,6 +9,7 @@ DROP TABLE IF EXISTS topics;
 DROP TABLE IF EXISTS state;
 DROP TABLE IF EXISTS involvement;
 DROP TABLE IF EXISTS ownership;
+DROP TABLE IF EXISTS statements;
 DROP TABLE IF EXISTS collected;
 
 CREATE TABLE people (
@@ -79,10 +80,21 @@ CREATE TABLE involvement (
 CREATE TABLE ownership (
     service TEXT PRIMARY KEY,
     team TEXT,        -- with needs_manager: who to start with, if anyone
-    status TEXT,      -- registered, decided, needs_manager or confirmed
+    status TEXT,      -- registered, decided, stated, needs_manager or confirmed
     evidence TEXT,    -- JSON: kind of evidence, team, pull requests
     ask TEXT,         -- the manager who should settle it
     confirmed_by TEXT -- who settled it, and when
+);
+
+CREATE TABLE statements (
+    service TEXT,
+    team TEXT,
+    kind TEXT,        -- states, suggests or denies
+    person_id TEXT,
+    date TEXT,
+    channel TEXT,
+    quote TEXT,
+    counts INTEGER    -- 1 when it may change the decision
 );
 
 -- Written last. If the sources still have this fingerprint, nothing is collected again.

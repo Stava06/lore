@@ -12,6 +12,9 @@ from lore.server import create_server
 ROOT = Path(__file__).parent.parent
 
 
+NOTHING_SAID = {"quote": "", "kind": "none", "service": "none", "team": "none"}
+
+
 def fake_model(model, part, case):
     """Fixed answers, so these tests check the server and not the model."""
     if part == "reviewer":
@@ -31,7 +34,8 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
         shutil.copytree(ROOT / "build", cls.source, ignore=shutil.ignore_patterns("lore.db"))
 
     async def ask(self, tool, **arguments):
-        with patch("lore.understand.understand", side_effect=fake_model):
+        with patch("lore.understand.understand", side_effect=fake_model), \
+             patch("lore.statements.read_thread", return_value=NOTHING_SAID):
             async with Client(create_server(self.source)) as client:
                 result = await client.call_tool(tool, arguments)
         self.assertFalse(result.is_error, result.content)

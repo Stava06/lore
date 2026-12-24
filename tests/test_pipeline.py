@@ -14,7 +14,7 @@ class PipelineTest(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.source = Path(folder.name)
-        for name in ("hr", "services", "pull_requests", "tickets", "documents", "access"):
+        for name in ("hr", "services", "pull_requests", "tickets", "documents", "access", "slack"):
             (self.source / f"{name}.json").write_text("[]", encoding="utf-8")
         (self.source / "repos").mkdir()
 

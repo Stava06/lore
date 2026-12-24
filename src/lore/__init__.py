@@ -6,6 +6,7 @@ from pathlib import Path
 from lore.corrections import NotAllowed, record, what_people_said
 from lore.ownership import decide_all
 from lore.pipeline import prepare
+from lore.statements import shown
 
 SOURCE = Path("build")
 
@@ -50,7 +51,8 @@ def show_people(db, service):
 
 def show_owners(db):
     labels = {"registered": "registered", "decided": "decided by Lore",
-              "needs_manager": "not settled", "confirmed": "confirmed"}
+              "needs_manager": "not settled", "confirmed": "confirmed",
+              "stated": "said in Slack"}
     rows = db.execute("""
         SELECT service, team, status, evidence, ask, confirmed_by, registered_owner
         FROM ownership JOIN services ON services.id = ownership.service
@@ -66,6 +68,9 @@ def show_owners(db):
         for kind, teams in json.loads(evidence).items():
             found = ", ".join(f"{name} (#{', #'.join(map(str, prs))})" for name, prs in teams.items())
             print(f"  {kind}: {found}")
+        for said in shown(db, service):
+            note = "" if said["can_change_the_decision"] else " (does not change the decision)"
+            print(f"  {said['by']}, {said['date']}, #{said['channel']}: \"{said['quote']}\"{note}")
         for refused in sorted(what_people_said(db, service)[1]):
             print(f"  {refused} said: not ours")
         if ask:
