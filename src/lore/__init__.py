@@ -1,10 +1,12 @@
 import argparse
+import json
 from pathlib import Path
 
 from lore.classify import classify_all
 from lore.collect import collect
 from lore.database import create
 from lore.detect import detect_topics
+from lore.ownership import decide_all
 from lore.state import check_all
 from lore.understand import understand_all
 
@@ -49,6 +51,26 @@ def show_people(db, service):
         print(f"#{pr}  {(name or 'unknown') + status:<20} {part:<9} {kind:<14} [{decided_by}] {reason or ''}")
 
 
+def show_owners(db):
+    labels = {"registered": "registered", "decided": "decided by Lore",
+              "needs_manager": "not settled"}
+    rows = db.execute("""
+        SELECT service, team, status, evidence, ask, registered_owner
+        FROM ownership JOIN services ON services.id = ownership.service
+        ORDER BY status, service
+    """)
+    for service, team, status, evidence, ask, registered in rows:
+        print(f"{service}: {team or 'nobody'}  [{labels[status]}]")
+        if status == "registered":
+            continue
+        print(f"  the record says: {registered}")
+        for kind, teams in json.loads(evidence).items():
+            found = ", ".join(f"{name} (#{', #'.join(map(str, prs))})" for name, prs in teams.items())
+            print(f"  {kind}: {found}")
+        if ask:
+            print(f"  ask to settle it: {ask}")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(prog="lore")
     commands = parser.add_subparsers(dest="command", required=True)
@@ -57,6 +79,7 @@ def main() -> None:
     history.add_argument("service")
     people = commands.add_parser("people", help="what each person did in one service")
     people.add_argument("service")
+    commands.add_parser("owners", help="which team is responsible for each service")
     args = parser.parse_args()
 
     db = create(SOURCE / "lore.db")
@@ -72,4 +95,8 @@ def main() -> None:
     else:
         if not understand_all(db, SOURCE):
             print("The local model is not running, so some cases stay unclear.\n")
-        show_people(db, args.service)
+        if args.command == "people":
+            show_people(db, args.service)
+        else:
+            decide_all(db, SOURCE)
+            show_owners(db)
