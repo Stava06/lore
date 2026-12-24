@@ -65,10 +65,14 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
             self.assertEqual(service["team"], team)
             self.assertIn("decided by Lore", service["how_we_know"])
 
-    async def test_a_missing_reason_is_reported_as_missing(self):
-        events = (await self.ask("what_happened", about="new-export flag"))["events"]
-        self.assertEqual((events[-1]["source"], events[-1]["reason"]),
-                         ("reports-api#2", "not recorded"))
+    async def test_a_missing_reason_is_shown_as_missing_with_where_lore_searched(self):
+        answer = await self.ask("what_happened", about="new-export flag")
+        events = answer["events"]
+        last = events[-1]
+        self.assertEqual((last["source"], last["description"], last["ticket"]),
+                         ("reports-api#2", None, None))
+        self.assertEqual(answer["slack_conversations_that_may_explain"], [])
+        self.assertIn("review comments", answer["searched_in"])
         self.assertIn('-    if flag_enabled("new-export"):', events[-1]["code_change"])
 
     async def test_current_state_and_outdated_document(self):

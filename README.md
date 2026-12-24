@@ -25,7 +25,8 @@ It will be an MCP server, so people can ask from the AI assistant they already u
 - [x] A [large company](company/large/README.md): 42 services, 474 pull requests and 16 questions written in advance
 - [x] Second comparison: [Lore was faster and cheaper, but less correct](docs/comparison.md) (11 of 16, against 16 of 16)
 - [x] Using clear Slack messages in the ownership decision
-- [ ] Returning review comments and Slack reasons, so that "not recorded" is true
+- [x] Returning review comments and Slack conversations that may explain a change
+- [ ] Harder questions, and a comparison of the raw files with and without Lore beside them
 
 ## Run it
 
@@ -54,7 +55,7 @@ uv run python -m unittest discover tests    # run the checks
 | `who_knows` | Who can explain this, and who has access |
 | `responsible_team` | Which team is responsible, and how we know |
 | `current_state` | Which services have moved, and which documents are out of date |
-| `what_happened` | What changed, who did what, and the recorded reason |
+| `what_happened` | What changed, who did what, and what may explain why |
 
 ## Where things are
 

@@ -4,12 +4,15 @@ import json
 import re
 
 from lore.collect import read_json
+from lore.conversations import about_the_words, around_the_change, show
 from lore.corrections import what_people_said
 from lore.statements import shown
 
 SKIP = {"the", "and", "for", "how", "who", "what", "why", "with", "does", "was", "are"}
 MAX_CHANGE = 2000  # characters
+MAX_EVENTS = 20
 KNOWS = ("introduced", "designed", "fixed", "extended", "reviewed")
+SEARCHED = ["pull requests", "review comments", "tickets", "Slack channels that Lore receives"]
 STATUS = {
     "registered": "from the company's ownership record",
     "decided": "decided by Lore, not confirmed by people",
@@ -149,12 +152,24 @@ def current_state(db, source):
             "not_known": ["Lore sees only migrations that change a setting in a YAML file."]}
 
 
-def what_happened(db, about, model_ready=True):
+def what_happened(db, source, about, model_ready=True):
     found, exact = find_pull_requests(db, about)
-    if not found:
+    threads = read_json(source / "slack.json")
+    names = dict(db.execute("SELECT id, name FROM people"))
+    pull_requests = {(pr["service"], pr["number"]): pr
+                     for pr in read_json(source / "pull_requests.json")}
+    tickets = {ticket["id"]: ticket for ticket in read_json(source / "tickets.json")}
+
+    talked = about_the_words(threads, key_words(about))
+    if not found and not talked:
         return nothing(about)
-    events = []
-    for service, number, date, title, description, ticket, ticket_title, change, _ in found:
+
+    events, close = [], []
+    for service, number, date, title, description, ticket, ticket_title, change, _ in found[-MAX_EVENTS:]:
+        pr = pull_requests[service, number]
+        involved = {pr["author"], *pr["approved_by"]}
+        close += around_the_change(
+            threads, date, involved, f"{title} {description} {ticket_title or ''}")
         people = [
             {"name": name, "part": part, "did": kind, "still_works_here": bool(active)}
             for name, active, part, kind in db.execute("""
@@ -165,9 +180,25 @@ def what_happened(db, about, model_ready=True):
             "date": date,
             "source": f"{service}#{number}",
             "title": title,
-            "description": description or "not recorded",
-            "reason": f"{ticket}: {ticket_title}" if ticket else "not recorded",
+            "description": description or None,
+            "ticket": {key: tickets[ticket][key] for key in ("id", "title", "description")}
+                      if ticket in tickets else None,
+            "review_comments": [{"by": names.get(review["by"], review["by"]),
+                                 "comment": review["comment"]} for review in pr["reviews"]],
             "people": people,
             "code_change": change[:MAX_CHANGE],
         })
-    return {"found": True, "events": events, "not_known": note(exact, model_ready)}
+    conversations, all_shown = show(close, talked, names)
+    not_known = note(exact, model_ready) if found else [
+        "No pull request matched. Only Slack conversations were found."]
+    if len(found) > MAX_EVENTS:
+        not_known.append(f"Only the newest {MAX_EVENTS} of {len(found)} changes are shown.")
+    if not all_shown:
+        not_known.append("More Slack conversations matched and are not shown.")
+    return {
+        "found": True,
+        "events": events,
+        "slack_conversations_that_may_explain": conversations,
+        "searched_in": SEARCHED,
+        "not_known": not_known,
+    }

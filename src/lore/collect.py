@@ -62,7 +62,7 @@ def collect(db, source):
 
 
 def collect_pull_requests(db, source, pull_requests):
-    tickets = {ticket["id"]: ticket["title"] for ticket in read_json(source / "tickets.json")}
+    tickets = {ticket["id"]: ticket for ticket in read_json(source / "tickets.json")}
     commits = {(service, pr_number(title)): commit for service, title, commit in
                db.execute("SELECT service, title, hash FROM commits")}
     for pr in pull_requests:
@@ -70,7 +70,10 @@ def collect_pull_requests(db, source, pull_requests):
         change = ""
         if key in commits:
             change = git(source / "repos" / pr["service"], "show", "-w", "--format=", commits[key]) or ""
+        ticket = tickets.get(pr["ticket"], {})
         row = [*key, pr.get("date"), pr.get("title", ""), pr.get("description", ""),
-               pr["ticket"], tickets.get(pr["ticket"]), change]
-        text = " ".join(str(value) for value in row if value).lower()
+               pr["ticket"], ticket.get("title"), change]
+        comments = [review["comment"] for review in pr.get("reviews", [])]
+        text = " ".join(str(value) for value in [*row, ticket.get("description"), *comments]
+                        if value).lower()
         db.execute("INSERT INTO pull_requests VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", (*row, text))

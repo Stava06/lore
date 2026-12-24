@@ -47,7 +47,7 @@ CREATE TABLE pull_requests (
     ticket TEXT,
     ticket_title TEXT,
     change TEXT,      -- the code change
-    text TEXT         -- everything above, for searching
+    text TEXT         -- everything above, the ticket and the review comments, for searching
 );
 
 CREATE TABLE topics (
