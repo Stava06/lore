@@ -9,7 +9,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from test_server import NOTHING_SAID, fake_model
+from test_server import NOTHING_SAID, fake_model, no_reason
 
 from lore import pipeline, repos
 
@@ -19,7 +19,7 @@ sys.path.insert(0, str(ROOT / "company"))
 from merge import merge  # noqa: E402
 
 DERIVED = ("people", "commits", "services", "pull_requests", "changed_files", "setting_changes",
-           "topics", "state", "involvement", "ownership", "statements")
+           "topics", "state", "involvement", "ownership", "statements", "reasons")
 
 
 class UpdateTest(unittest.TestCase):
@@ -33,7 +33,8 @@ class UpdateTest(unittest.TestCase):
         self.source = Path(folder.name) / "build"
         shutil.copytree(ROOT / "build", self.source, ignore=shutil.ignore_patterns("lore.*"))
         for target, options in (("lore.understand.understand", {"side_effect": fake_model}),
-                                ("lore.statements.read_thread", {"return_value": NOTHING_SAID})):
+                                ("lore.statements.read_thread", {"return_value": NOTHING_SAID}),
+                                ("lore.gaps.ask", {"side_effect": no_reason})):
             patcher = patch(target, **options)
             patcher.start()
             self.addCleanup(patcher.stop)
@@ -122,6 +123,14 @@ class UpdateTest(unittest.TestCase):
         self.assertEqual(len(heard), 2, heard)
         self.assertIn("billing-api: moved", heard[0])
         self.assertIn("will try again", heard[1])
+
+    def test_an_older_lore_stops_updating_when_the_code_changes(self):
+        heard = []
+        with patch.object(pipeline, "code_version", return_value="newer"), \
+             patch.object(pipeline, "prepare") as prepare:
+            pipeline.watch(self.source, lambda time, text: heard.append(text), 0)
+        prepare.assert_not_called()
+        self.assertEqual(len(heard), 1)
 
     def break_tickets(self):
         self.tickets = (self.source / "tickets.json").read_text(encoding="utf-8")

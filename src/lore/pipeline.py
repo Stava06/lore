@@ -16,6 +16,7 @@ from lore.classify import classify_all
 from lore.collect import collect
 from lore.database import create
 from lore.detect import detect_topics
+from lore.gaps import fill_gaps
 from lore.ownership import decide_all
 from lore.repos import merged, remember_commits
 from lore.state import check_all
@@ -39,10 +40,15 @@ def sources_version(source):
 
 def code_version():
     """Change when Lore itself changes."""
-    found = hashlib.sha256()
+    found = hashlib.sha256(b"the code that is running")
     for file in sorted(Path(__file__).parent.glob("*.py")):
         found.update(f"{file.name}\n".encode() + file.read_bytes())
     return found.hexdigest()
+
+
+# Read once, at the start. The files may change while an older Lore is still running,
+# and it must not sign its work with the name of the new version.
+RUNNING = code_version()
 
 
 def last_update(path):
@@ -69,7 +75,7 @@ def only_one_writer(source):
 def prepare(source):
     """Return (db, model_ready). Without the model, some cases stay unclear."""
     saved = last_update(source / "lore.db")
-    if saved and saved[:2] == (sources_version(source), code_version()):
+    if saved and saved[:2] == (sources_version(source), RUNNING):
         return sqlite3.connect(source / "lore.db"), True
     with only_one_writer(source):
         return update(source)
@@ -77,7 +83,7 @@ def prepare(source):
 
 def update(source):
     """Bring the database up to date. Call it only inside only_one_writer."""
-    path, version = source / "lore.db", (sources_version(source), code_version())
+    path, version = source / "lore.db", (sources_version(source), RUNNING)
     saved = last_update(path)
     if saved and saved[:2] == version:  # someone else updated it while we waited
         return sqlite3.connect(path), True
@@ -125,7 +131,8 @@ def analyze(db, source):
     detect_topics(db, source)
     check_all(db, source / "repos")
     classify_all(db, source)
-    model_ready = understand_all(db, source) and read_statements(db, source)
+    model_ready = (understand_all(db, source) and read_statements(db, source)
+                   and fill_gaps(db, source))
     decide_all(db, source)
     return model_ready
 
@@ -138,6 +145,9 @@ def watch(source, notice, every=5, keep_going=lambda: True):
     last = None
     while keep_going():
         wait = every
+        if code_version() != RUNNING:
+            notice(now(), "Lore itself was updated. Start it again to continue.")
+            return
         try:
             db, model_ready = prepare(source)
             if not model_ready:

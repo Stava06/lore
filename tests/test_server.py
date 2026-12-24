@@ -22,6 +22,10 @@ def fake_model(model, part, case):
     return ("extended" if "currency" in case["title"] else "fixed"), "test"
 
 
+def no_reason(model, system, case, schema):
+    return {"number": 0}
+
+
 class ServerTest(unittest.IsolatedAsyncioTestCase):
     @classmethod
     def setUpClass(cls):
@@ -35,7 +39,8 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
 
     async def ask(self, tool, **arguments):
         with patch("lore.understand.understand", side_effect=fake_model), \
-             patch("lore.statements.read_thread", return_value=NOTHING_SAID):
+             patch("lore.statements.read_thread", return_value=NOTHING_SAID), \
+             patch("lore.gaps.ask", side_effect=no_reason):
             async with Client(create_server(self.source)) as client:
                 result = await client.call_tool(tool, arguments)
         self.assertFalse(result.is_error, result.content)
@@ -72,6 +77,7 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual((last["source"], last["description"], last["ticket"]),
                          ("reports-api#2", None, None))
         self.assertEqual(answer["slack_conversations_that_may_explain"], [])
+        self.assertIn(last["reason"]["known"], (None, False))
         self.assertIn("review comments", answer["searched_in"])
         self.assertIn('-    if flag_enabled("new-export"):', events[-1]["code_change"])
 

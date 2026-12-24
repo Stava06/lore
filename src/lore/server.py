@@ -10,6 +10,7 @@ from mcp.types import ToolAnnotations
 from lore import answers
 from lore.overview import company_overview as look_at_everything
 from lore.changes import recent
+from lore.gaps import changes_without_a_reason
 from lore.pipeline import now, prepare, watch
 
 INSTRUCTIONS = """Lore knows who understands, who is responsible and what is true today
@@ -20,6 +21,8 @@ When you answer:
 - The reason for a change may be in its description, ticket, review comments or a Slack
   conversation. Read all of them before you answer why. A conversation listed as one that
   may explain a change can also be unrelated.
+- A "reason" that Lore found was chosen by a small model and can be wrong. Check that the
+  quote really explains the change before you repeat it.
 - If you find no reason, say that you did not find one and where Lore searched. Do not say
   that it was never recorded, and do not guess.
 - If something is listed under not_known, say so.
@@ -89,7 +92,9 @@ def create_server(source: Path) -> MCPServer:
         services without a valid responsible team, people who left but still have access,
         code that only one person or nobody here understands, and documents that are out of date.
         """
-        return answer(lambda db, ready: look_at_everything(db, source))
+        return answer(lambda db, ready: {
+            **look_at_everything(db, source),
+            "important_changes_without_a_written_reason": changes_without_a_reason(db)})
 
     return server
 

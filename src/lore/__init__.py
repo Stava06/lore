@@ -95,6 +95,7 @@ def main() -> None:
             command.add_argument("team")
         command.add_argument("--as", dest="person", required=True, help="your id")
     commands.add_parser("overview", help="what needs attention in the whole company")
+    commands.add_parser("gaps", help="important changes, and why they were made if it is known")
     commands.add_parser("watch", help="update after every merge and print what changed")
     commands.add_parser("serve", help="start the MCP server for an AI assistant")
     args = parser.parse_args()
@@ -124,10 +125,19 @@ def main() -> None:
         print(json.dumps(company_overview(db, SOURCE), indent=2, ensure_ascii=False))
     elif args.command == "history":
         show_history(db, args.service)
+    elif args.command == "gaps":
+        show_gaps(db)
     elif args.command == "people":
         show_people(db, args.service)
     else:
         show_owners(db)
+
+
+def show_gaps(db):
+    for service, number, about, source, quote in db.execute(
+            "SELECT service, pr, about, source, quote FROM reasons ORDER BY source IS NULL, service, pr"):
+        print(f"{service}#{number} ({about})")
+        print(f"    \"{quote}\" ({source})" if source else "    reason not known")
 
 
 def correct(args):

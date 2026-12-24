@@ -191,3 +191,37 @@ The first measurement also found a mistake: changing a timeout in several servic
 - Lore watches local repositories and does not fetch from GitHub. A webhook can replace the check by calling `prepare()`
 - Nothing is watched while neither `lore watch` nor the server is running. The next run catches up, and reports everything as noticed at that time
 - Changes are printed and saved, not sent to anyone
+
+## 28. Lore works alone, and searches for missing reasons itself
+People are asked only during setup. After that Lore never waits for an answer. A correction is always possible and never needed.
+
+When an important change has no known reason, Lore searches for one. Important means a move to another system, or a feature that at most one person here understands.
+
+- **Code collects and filters.** It reads linked sources first, then conversations from that time, then a search. It removes questions, guesses, titles, sentences repeated in many changes, texts of other changes, and texts that give orders to an assistant
+- **The local model only chooses a numbered sentence.** Two more questions check it. The quote is always the original text
+- **Without a result the answer is "not known".** Lore searches again when the sources change, so one later message can fill the gap
+
+### Results
+Two groups of cases were written before the search was built. Each was added to a copy of the large company.
+
+| | Development (used to improve) | Final (first run after the code was committed) |
+|---|---|---|
+| Written reasons found | 8 of 8 | 5 of 5 |
+| "Not known" when nothing is written | 7 of 7 | 4 of 5 |
+
+- The first version had 11 wrong or invented reasons in 15 cases. The model even obeyed an order that was planted in a document
+- After that run the grading changed: repeated sentences were no longer accepted, and two cases accept a second sentence
+- The mistake in the final group is a later plan ("move it to its own page, because the menu is too long") taken as the original reason. It was not fixed, so the result stays honest
+- **Without the added cases** Lore found 16 reasons in the large company and 5 in the small one. Two of the 21 are wrong: one describes how a feature works, and one repeats the title of the ticket
+
+### Why there is no agent that searches in rounds
+The first plan was a model that decides again and again where to look. In 25 cases the extra rounds found nothing new and more than doubled the time. They were removed. Following links and filtering in code did the work.
+
+### Limits
+- Claude wrote both the cases and the search, and had seen the final cases while building. 25 cases are few
+- Outside linked sources, a text counts only when it names the service, or when someone involved wrote about the same subject in the week before the change
+- The filter for orders is a list of words, not real protection. An order in other words may pass
+- Lore finds only what someone wrote down
+
+## 29. An older Lore must not sign its work with a new version
+A server that was started before an update kept running the old code, but marked the database with the version of the files on disk. The new version then trusted a database without the new table. The version is now read once, at the start, and `lore watch` stops when the code changes.

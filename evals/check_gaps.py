@@ -1,6 +1,6 @@
 """Check whether the search finds written reasons, and says "not known" when there are none.
 
-    uv run python evals/check_gaps.py development [--one-round]
+    uv run python evals/check_gaps.py development
     uv run python evals/check_gaps.py final
 """
 
@@ -14,7 +14,7 @@ from pathlib import Path
 import yaml
 
 from lore.database import create
-from lore.gaps import ROUNDS, find_gaps, investigate, open_library
+from lore.gaps import find_gaps, investigate, open_library
 from lore.pipeline import prepare
 from lore.understand import MODEL
 
@@ -52,7 +52,6 @@ def grade(case, quote):
 
 def main():
     cases = yaml.safe_load((ROOT / "evals/gaps.yaml").read_text(encoding="utf-8"))[sys.argv[1]]
-    rounds = 0 if "--one-round" in sys.argv else ROUNDS
     db, _ = prepare(ROOT / "build-large")
     gaps = {}
     for service, number, about in find_gaps(db, ROOT / "build-large"):
@@ -79,7 +78,7 @@ def main():
             began = time.time()
             id_, quote, steps = investigate(
                 answers, library, change, [f"{service}#{number}", *([ticket] if ticket else [])],
-                MODEL, rounds)
+                MODEL)
             result = grade(case, quote)
             results.append((case, result))
             print(f"{result:13}{time.time() - began:5.1f}s  {case['gap']} ({case['kind']})\n"

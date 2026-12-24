@@ -14,6 +14,8 @@ def snapshot(db, source):
         "alone": {file: person for person, files in alone.items() for file in files},
         "nobody": nobody,
         "access": [f"{found['person']}|{found['access']}" for found in left_with_access(db, source)],
+        "reasons": {f"{service}#{number}": where for service, number, where in db.execute(
+            "SELECT service, pr, source FROM reasons WHERE source IS NOT NULL")},
         "documents": {found["title"]: found["why"] for found in outdated_documents(db, source)},
     }
 
@@ -46,6 +48,9 @@ def differences(before, after):
     for key in sorted(set(after["access"]) - set(before["access"])):
         person, role = key.split("|")
         found.append(f"{person} does not work here but still has access: {role}")
+    for change, where in after["reasons"].items():
+        if change not in before["reasons"]:
+            found.append(f"{change}: found why it was done, in {where}")
     for title in sorted(set(after["documents"]) - set(before["documents"])):
         found.append(f'Document "{title}" is out of date: {", ".join(after["documents"][title])}')
     return found
