@@ -1,0 +1,148 @@
+{
+  "id": "c04",
+  "setup": "raw",
+  "model": "claude-opus-5-6",
+  "question": "In which services has the person who wrote more pull requests than anyone else left the company? Leave out services where two people are tied for first place.\n",
+  "reply": "In six services, the person with the most pull requests has left the company:\n\n| Service | Top author | PRs | Next highest |\n|---|---|---|---|\n| exports-worker | Ben Avital | 7 | 4 |\n| reports-api | Ben Avital | 6 | 2 |\n| dashboard-api | Ben Avital | 3 | 2 |\n| webhooks-api | Kobi Tzur | 5 | 4 |\n| pricing-api | Shai Elbaz | 4 | 2 |\n| identity-api | Dor Malka | 3 | 2 |\n\nI left out permissions-api, where Dor Malka and Noga Weiss (still here) tie at 3, and files-api, a five-way tie that includes Kobi.\n\n**Not sure about:**\n- HR data only marks people as inactive, with no leaving date or reason. I read inactive as \"left\".\n- The pull request data covers 2025-01-06 to 2026-11-30, so earlier work isn't counted.\n- dashboard-api, webhooks-api and identity-api are each decided by one pull request.",
+  "seconds": 37.2,
+  "tool_calls": [
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cd build; ls -la . repos; for f in $(find . -name \"*.json\" -not -path \"./repos/*\"); do echo \"== $f\"; head -c 900 $f; echo; done",
+        "description": "List company data and preview JSON files"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "ls -la build build/*",
+        "description": "List company data files"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "find build -name \"*.json\" -not -path \"build/repos/*\" -size -20000k -exec head -c 900 {} +",
+        "description": "Preview JSON files"
+      }
+    },
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "/private/var/folders/5f/23j4z96x38schr0fk4x3fcjm0000gn/T/company-eh2miyrc/build/hr.json"
+      }
+    },
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "/private/var/folders/5f/23j4z96x38schr0fk4x3fcjm0000gn/T/company-eh2miyrc/build/services.json"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "head -c 2500 build/pull_requests.json; echo; cat build/access.json",
+        "description": "Preview pull requests and access data"
+      }
+    },
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "/private/var/folders/5f/23j4z96x38schr0fk4x3fcjm0000gn/T/company-eh2miyrc/build/documents.json"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "python3 -I - <<'E'\nimport json\nfrom collections import Counter,defaultdict\nP=json.load(open('build/pull_requests.json'));H={h['id']:h for h in json.load(open('build/hr.json'))}\nd=defaultdict(Counter)\nfor p in P:d[p['service']][p['author']]+=1\nprint(len(P),len({(p['service'],p['number']) for p in P}),Counter(k for p in P for k in p),max(p['date'] for p in P))\nprint('unknown',{p['author'] for p in P}-set(H))\nfor s,c in sorted(d.items()):\n  m=c.most_common();t=[a for a,n in m if n==m[0][1]]\n  print(s,'TIE' if len(t)>1 else 'LEFT' if not H.get(t[0],{}).get('active') else '',[(a+('' if H.get(a,{}).get('active') else '*'),n) for a,n in m])\nfor p in P:\n  if p['description'] and Counter(q['description'] for q in P)[p['description']]<3: print(p['service'],p['number'],p['author'],p['title'],'|',p['description'])\nE",
+        "description": "Count pull requests per author and service"
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "\\b(left|leaving|last day|leave|farewell|goodbye|joined|on behalf|wrote|paired|account|back from)\\b",
+        "path": "build/slack.json",
+        "output_mode": "content",
+        "-i": true,
+        "-C": 4
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "ls -la build/repos/loyalty-api build/repos/audit-api; git -C build/repos/loyalty-api log --format='%an %ae %ad %s' | head -30",
+        "description": "Inspect sample repositories and history"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "jq -r --slurpfile h build/hr.json '([$h[0][]|select(.active|not)|.id]) as $gone | group_by(.service)[] | .[0].service as $s | (group_by(.author)|map([.[0].author,length])|sort_by(-.[1])) as $c | [$s, (if ($c|length)>1 and $c[0][1]==$c[1][1] then \"TIE\" elif ($gone|index($c[0][0])) then \"LEFT\" else \"-\" end), ($c|map(.[0]+(if (.[0] as $a|$gone|index($a)) then \"*\" else \"\" end)+\"=\"+(.[1]|tostring))|join(\" \"))]|@tsv' build/pull_requests.json",
+        "description": "Count pull requests per author in each service"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "jq -r 'length, (map(.date)|min,max), (group_by([.service,.number])|length), (group_by(.title)[]|select(length>1)|map(.service+\"#\"+(.number|tostring)+\" \"+.author+\" \"+.title)|join(\" ; \")), (map(.description)|group_by(.)[]|\"\\(length) \\(.[0])\")' build/pull_requests.json",
+        "description": "Check pull request data for duplicates and notable descriptions"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "for r in build/repos/*; do echo \"== $r\"; git -C \"$r\" log --format='%an' --grep='(#' | sort | uniq -c | sort -rn; done",
+        "description": "Count merged pull request commits per author in each repository"
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "gil|dor\\b|kobi|nir\\b|yuval|\\bran\\b|\\bben\\b|shai",
+        "path": "build/slack.json",
+        "output_mode": "content",
+        "-i": true
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "jq -r 'group_by(.service)[] | .[0].service + \": \" + (group_by(.author) | map([.[0].author, length]) | sort_by(-.[1]) | map(.[0] + \"=\" + (.[1]|tostring)) | join(\" \"))' build/pull_requests.json",
+        "description": "Count pull requests per author in each service"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "ls build/repos | xargs -I@ git -C build/repos/@ log --format='@ %an | %s' | grep '(#' | cut -d'|' -f1 | sort | uniq -c | sort -k2,2 -k1,1rn",
+        "description": "Count merged pull request commits per author in each repository"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "jq -r '.[] | select(.active|not) | .id + \" \" + .name' build/hr.json; jq -r 'group_by(.author)[] | .[0].author + \" \" + (map(.date)|max)' build/pull_requests.json",
+        "description": "List inactive employees and each author's latest pull request date"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git -C build/repos/dashboard-api shortlog -sn HEAD; git -C build/repos/exports-worker shortlog -sn HEAD; git -C build/repos/identity-api shortlog -sn HEAD; git -C build/repos/pricing-api shortlog -sn HEAD; git -C build/repos/reports-api shortlog -sn HEAD; git -C build/repos/webhooks-api shortlog -sn HEAD; git -C build/repos/permissions-api shortlog -sn HEAD",
+        "description": "Compare commit authors in the relevant repositories"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git -C build/repos/webhooks-api log --format='%an | %s'; git -C build/repos/dashboard-api log --format='%an | %s'; git -C build/repos/identity-api log --format='%an | %s'",
+        "description": "Show commit history of the closest-margin services"
+      }
+    }
+  ],
+  "input_tokens": 169536,
+  "output_tokens": 3830,
+  "refused_tools": 6
+}

@@ -1,0 +1,61 @@
+{
+  "id": "c10",
+  "setup": "both",
+  "model": "claude-opus-5-6",
+  "question": "I want customers to get extra points on their birthday. Who in the Loyalty team should I talk to?",
+  "reply": "The Loyalty team no longer exists. Talk to **Ofir Navon** (Backend Developer, Checkout).\n\n- Dafna Regev (Engineering Manager) wrote in Slack on 2026-05-04 that Loyalty had closed and Checkout now looks after points. Ofir replied: \"I moved with it, so ask me.\"\n- Ofir has worked on points since then (loyalty-api#5, #7).\n- To get the work planned, include **Michal Engel**, Checkout's Team Lead.\n- **Tal Zohar**, now in Messaging, built the original points, levels and expiry features (loyalty-api#1–4) and can explain the early design.\n\nThe service record and the \"Who to call about points\" document still say Loyalty; both are out of date.\n\n**Not sure:** I found no earlier birthday-points work. I also didn't check whether we store customers' birthdays, so ask Ofir that first.",
+  "seconds": 11.2,
+  "tool_calls": [
+    {
+      "tool": "mcp__lore__responsible_team",
+      "input": {
+        "about": "loyalty points"
+      }
+    },
+    {
+      "tool": "mcp__lore__who_knows",
+      "input": {
+        "about": "loyalty points"
+      }
+    },
+    {
+      "tool": "mcp__lore__what_happened",
+      "input": {
+        "about": "birthday"
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "(?i)birthday|loyalty",
+        "path": "build",
+        "output_mode": "content",
+        "head_limit": 120
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cd build; ls; grep -nE -B6 -A12 'Michal Engel|Tal Zohar|Ofir Navon|Dafna Regev|\"team\": \"Checkout\"' hr*.json people*.json 2>/dev/null | head -230; sed -n 2010,2060p slack.json; sed -n 205,222p documents.json"
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "(?i)points",
+        "path": "build",
+        "output_mode": "content",
+        "glob": "*.json"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "head -c 600 hr.json; grep -niE -B3 -A14 'ofir|michal|\"tal|dafna' hr.json | head -150; grep -n -i -C6 'points' tickets.json | tail -90"
+      }
+    }
+  ],
+  "input_tokens": 43812,
+  "output_tokens": 1054,
+  "refused_tools": 0
+}

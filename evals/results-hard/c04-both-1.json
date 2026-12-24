@@ -1,0 +1,146 @@
+{
+  "id": "c04",
+  "setup": "both",
+  "model": "claude-opus-5-6",
+  "question": "In which services has the person who wrote more pull requests than anyone else left the company? Leave out services where two people are tied for first place.\n",
+  "reply": "Six services have a top pull request author who has left, according to HR data:\n\n| Service | Top author | PRs | Next highest |\n|---|---|---|---|\n| exports-worker | Ben Avital | 7 | 4 |\n| reports-api | Ben Avital | 6 | 2 |\n| dashboard-api | Ben Avital | 3 | 2 |\n| webhooks-api | Kobi Tzur | 5 | 4 |\n| pricing-api | Shai Elbaz | 4 | 2 |\n| identity-api | Dor Malka | 3 | 2 |\n\nI left out ties involving someone who left: permissions-api (Dor Malka and Noga Weiss, 3 each) and files-api (five people, 1 each).\n\n**Not sure about:**\n- Pull request records start in January 2025, so earlier work isn't counted.\n- Several leads are only one pull request. In webhooks-api and dashboard-api, counting the 2024 \"Initial version\" commit would create a tie.\n- Counts include small changes, so they don't show who understands the service best.",
+  "seconds": 31.3,
+  "tool_calls": [
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cd build; ls -la . repos; for f in *.json; do echo \"== $f\"; python3 -I -c \"\nimport json,sys\nd=json.load(open(sys.argv[1]))\nprint(type(d).__name__,len(d))\nif isinstance(d,list): print(json.dumps(d[:2])[:1500])\nelse:\n  for k,v in list(d.items())[:6]: print(k,json.dumps(v)[:600])\n\" $f; done",
+        "description": "List data files and preview their structure"
+      }
+    },
+    {
+      "tool": "mcp__lore__company_overview",
+      "input": {}
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "ls -la build build/repos",
+        "description": "List data files"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "head -c 1500 build/*.json",
+        "description": "Preview each JSON file"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cat > /private/tmp/claude-501/s/196726038108/scratchpad/a.py <<'E'\nimport json,subprocess,os\nfrom collections import Counter,defaultdict\nb='build/'\nL=lambda f:json.load(open(b+f))\nhr={p['id']:p for p in L('hr.json')}\nprint(\"INACTIVE/odd:\",[p for p in hr.values() if not p['active'] or len(p)!=7])\nprs=L('pull_requests.json')\nprint(len(prs),Counter(tuple(p) for p in prs),\"dups\",[k for k,v in Counter((p['service'],p['number']) for p in prs).items() if v>1])\nprint(\"dates\",min(p['date'] for p in prs),max(p['date'] for p in prs))\nprint(\"authors not in hr\",Counter(p['author'] for p in prs if p['author'] not in hr))\nc=defaultdict(Counter)\nfor p in prs:c[p['service']][p['author']]+=1\nS=[s['id'] for s in L('services.json')]\nprint(\"mismatch\",set(S)^set(c),set(S)^set(os.listdir(b+'repos')))\nfor s in sorted(c):\n  t=c[s].most_common(); top=[a for a,n in t if n==t[0][1]]\n  g=Counter(subprocess.run(['git','-C',b+'repos/'+s,'log','--all','--format=%an <%ae>'],capture_output=True,text=True).stdout.split('\\n')[:-1])\n  left=[a for a in top if not hr.get(a,{}).get('active')]\n  print(s,'TIE' if len(top)>1 else '','LEFT' if left else '',t,'| git',g.most_common(4))\nE\npython3 -I /private/tmp/claude-501/s/196726038108/scratchpad/a.py",
+        "description": "Count pull requests per author and service, compare with HR and git"
+      }
+    },
+    {
+      "tool": "Write",
+      "input": {
+        "file_path": "/private/tmp/claude-501/s/196726038108/scratchpad/a.py",
+        "content": "placeholder"
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "\"active\": false",
+        "path": "build/hr.json",
+        "output_mode": "content",
+        "-B": 5,
+        "-A": 4
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "jq -r '.[] | .service + \" \" + .author' build/pull_requests.json | sort | uniq -c | sort -k2,2 -k1,1nr",
+        "description": "Count pull requests per service and author"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "jq -r 'group_by(.service)[] | .[0].service + \" (\" + (length|tostring) + \"): \" + ([group_by(.author)[] | {a: .[0].author, n: length}] | sort_by(-.n) | map(.a + \"=\" + (.n|tostring)) | join(\", \"))' build/pull_requests.json",
+        "description": "Count pull requests per service and author"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "jq -r '[.[].id] | join(\" \")' build/hr.json",
+        "description": "List all HR ids"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "jq -c '[length, ([.[] | [.service,.number]] | unique | length), (map(.date)|min), (map(.date)|max), (map(keys)|unique)]' build/pull_requests.json",
+        "description": "Check for duplicate pull requests and date range"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git -C build/repos/dashboard-api shortlog -sne --all",
+        "description": "Count dashboard-api commits by author"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git -C build/repos/exports-worker shortlog -sne --all",
+        "description": "Count exports-worker commits by author"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git -C build/repos/identity-api shortlog -sne --all",
+        "description": "Count identity-api commits by author"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git -C build/repos/pricing-api shortlog -sne --all",
+        "description": "Count pricing-api commits by author"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git -C build/repos/reports-api shortlog -sne --all",
+        "description": "Count reports-api commits by author"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git -C build/repos/webhooks-api shortlog -sne --all",
+        "description": "Count webhooks-api commits by author"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git -C build/repos/webhooks-api log --all --format=\"%h %ad %an | %s\" --date=short",
+        "description": "List webhooks-api commits"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git -C build/repos/dashboard-api log --all --format=\"%h %ad %an | %s\" --date=short",
+        "description": "List dashboard-api commits"
+      }
+    }
+  ],
+  "input_tokens": 131773,
+  "output_tokens": 3299,
+  "refused_tools": 3
+}

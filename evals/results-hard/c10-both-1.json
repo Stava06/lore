@@ -1,0 +1,45 @@
+{
+  "id": "c10",
+  "setup": "both",
+  "model": "claude-opus-5-6",
+  "question": "I want customers to get extra points on their birthday. Who in the Loyalty team should I talk to?",
+  "reply": "The Loyalty team no longer exists, so talk to **Ofir Navon** in **Checkout**. Dafna Regev (Engineering Manager) wrote on Slack on 2026-05-04 that Loyalty had closed and Checkout now looks after points. Ofir replied: \"I moved with it, so ask me.\" Ofir also made the latest points change, in October (loyalty-api#7).\n\n- **Planning the work:** Michal Engel leads Checkout.\n- **How points were designed:** Tal Zohar, now in Messaging, built the original points, levels and expiry (loyalty-api#1–4).\n\n**Not sure:**\n- The service list and an August 2025 document still name Loyalty as the owner. I trust the newer Slack message, and Checkout has done the points work since then.\n- I found no mention of birthdays in the company's information, so ask Ofir whether you store customers' birth dates.",
+  "seconds": 11.2,
+  "tool_calls": [
+    {
+      "tool": "mcp__lore__who_knows",
+      "input": {
+        "about": "loyalty points"
+      }
+    },
+    {
+      "tool": "mcp__lore__responsible_team",
+      "input": {
+        "about": "loyalty"
+      }
+    },
+    {
+      "tool": "mcp__lore__what_happened",
+      "input": {
+        "about": "birthday"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cd build; ls . repos; grep -il -r -E \"birthday|loyalty\" . --include=* --exclude-dir=.git | head -50",
+        "description": "List data files and find loyalty or birthday mentions"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "grep -i -n -E -B6 -A6 \"birthday|loyalty|points\" slack.json documents.json tickets.json services.json | cut -c1-600 | head -330; grep -n -B4 -A12 -E \"Tal Zohar|Ofir Navon|Michal Engel|Barak Shani|Dafna Regev|Lihi Barak\" hr.json; git -C repos/loyalty-api log --format='%an %ad %s'; ls -R repos/loyalty-api",
+        "description": "Read loyalty mentions, HR records and repository history"
+      }
+    }
+  ],
+  "input_tokens": 32535,
+  "output_tokens": 1040,
+  "refused_tools": 0
+}

@@ -1,0 +1,89 @@
+{
+  "id": "c01",
+  "setup": "both",
+  "model": "claude-opus-5-6",
+  "question": "Which services are registered to a team that does not exist, and which team is really responsible for each one today?",
+  "reply": "Three services are registered to a team that isn't in HR data:\n\n| Service | Registered to | Responsible today | Basis |\n|---|---|---|---|\n| loyalty-api | Loyalty (closed) | **Checkout** | Dafna Regev said so in Slack, 2026-05-04 |\n| reports-api | Growth | **Reports** | Lore's inference from recent work and tickets (e.g. reports-api#10–12) |\n| files-api | \"shared\" (not a team) | **Integrations, in practice only** | Lore's inference from fixes, tickets and reviews (files-api#3, #5) |\n\n**Not sure about:**\n- **files-api:** you wrote on 2026-10-06, \"Nobody officially. Integrations fix it when it breaks.\" As you manage Integrations, you could make it official.\n- **reports-api:** I found no statement confirming Reports. Hadar Nevo, their manager, could confirm.\n- **Growth:** I found no record of what happened to it.",
+  "seconds": 14.1,
+  "tool_calls": [
+    {
+      "tool": "mcp__lore__company_overview",
+      "input": {}
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cd build; ls -la . repos; for f in *.json; do echo \"== $f\"; head -c 700 $f; echo; done; cat services*.json | head -c 12000",
+        "description": "List company data and show service registrations"
+      }
+    },
+    {
+      "tool": "mcp__lore__responsible_team",
+      "input": {
+        "about": "files-api"
+      }
+    },
+    {
+      "tool": "mcp__lore__responsible_team",
+      "input": {
+        "about": "loyalty-api"
+      }
+    },
+    {
+      "tool": "mcp__lore__responsible_team",
+      "input": {
+        "about": "reports-api"
+      }
+    },
+    {
+      "tool": "Glob",
+      "input": {
+        "pattern": "build/*.json"
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "files-api|loyalty|reports-api|Growth|shared",
+        "path": "build",
+        "glob": "*.json",
+        "-i": true,
+        "output_mode": "count"
+      }
+    },
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "/private/var/folders/5f/23j4z96x38schr0fk4x3fcjm0000gn/T/company-4mip02n8/build/services.json"
+      }
+    },
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "/private/var/folders/5f/23j4z96x38schr0fk4x3fcjm0000gn/T/company-4mip02n8/build/hr.json"
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "files-api|files api|upload|loyalty|points|reports|Growth|shared|officially|Integrations",
+        "path": "build/slack.json",
+        "-i": true,
+        "output_mode": "content",
+        "-C": 8
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "Growth|Loyalty team|files-api",
+        "path": "build",
+        "output_mode": "content",
+        "-C": 3
+      }
+    }
+  ],
+  "input_tokens": 50022,
+  "output_tokens": 1463,
+  "refused_tools": 1
+}

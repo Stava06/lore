@@ -1,0 +1,61 @@
+{
+  "id": "c08",
+  "setup": "raw",
+  "model": "claude-opus-5-6",
+  "question": "Which features in dashboard-api and reports-api does only one person who works here understand, and who is it? Someone understands a feature if they built, extended or fixed it, or gave a technical comment when reviewing it.\n",
+  "reply": "Three features depend on one current employee, because Ben Avital, who worked on all three, has left:\n\n- **Date ranges** (dashboard-api): Eyal Friedman, who extended it (#3).\n- **Report sharing** (reports-api): you, Maayan. You built it (#8).\n- **Chart colors** (dashboard-api): probably Eyal, but only through a review comment on #1 that the name was confusing. If that isn't technical, nobody here understands it.\n\n**Not sure about**\n- Yael Stern edited chart colors in \"Remove unused code\" (#9). I didn't count this cleanup. It removed the undo call Ben had added eight days earlier, so check that was intended.\n- Knowledge shared outside PRs wouldn't show up.\n\n**Close to the limit:** saved reports has two people, Hagar Lavi and Ziv Carmi, but Ziv is now in Invoicing.",
+  "seconds": 17.2,
+  "tool_calls": [
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cd build; ls -laR . -I .git 2>/dev/null | head -5; find . -path '*/.git' -prune -o -type f -print | grep -v '^./repos' | xargs ls -la; ls repos; for r in dashboard-api reports-api; do git -C repos/$r log --all --format='%h %an <%ae> %ad %s' --date=short --name-only; git -C repos/$r branch -a; git -C repos/$r ls-files; done; for f in *.json; do echo \"== $f\"; head -c 900 $f; done"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "ls -laR build | grep -v '^d' | head -80; ls build/repos"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git -C build/repos/dashboard-api log --all --format='%h %an <%ae> %ad %s' --date=short --name-only; git -C build/repos/dashboard-api ls-files"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git -C build/repos/reports-api log --all --format='%h %an <%ae> %ad %s' --date=short --name-only; git -C build/repos/reports-api ls-files"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "head -c 1200 build/*.json"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "jq -c '.[]|select(.service==\"dashboard-api\" or .service==\"reports-api\")|[.service,.number,.date,.author,.title,.description,.ticket,.approved_by,.reviews]' build/pull_requests.json"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "jq -c '.[]|[.id,.name,.role,.active,.team]+[del(.id,.name,.role,.active,.team,.email,.manager)]' build/hr.json; jq -c '.[]|select(tostring|test(\"dashboard|reports-api|chart|date range|report (filter|sharing)|saved report|pinned\";\"i\"))' build/slack.json build/tickets.json build/documents.json build/services.json"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git -C build/repos/dashboard-api log -p --format='--- %h %an %ad %s%n%b' --date=short -- '*.py'; git -C build/repos/reports-api log -p --format='--- %h %an %ad %s%n%b' --date=short -- '*.py'"
+      }
+    }
+  ],
+  "input_tokens": 51875,
+  "output_tokens": 1603,
+  "refused_tools": 1
+}

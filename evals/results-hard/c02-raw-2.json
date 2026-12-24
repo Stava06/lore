@@ -1,0 +1,108 @@
+{
+  "id": "c02",
+  "setup": "raw",
+  "model": "claude-opus-5-6",
+  "question": "Does anyone who left the company still have access to something? Who, and to what?",
+  "reply": "I've finished checking the access list against HR, and here's the result.\n\n**Yes, one person: Kobi Tzur** (former Senior Backend Developer). HR marks Kobi as inactive, but `access.json` still lists them under **`partner_admin`**.\n\nThat probably matters: a 2025 change by Kobi says partner API keys are replaced from the partner admin page. I'd ask Rotem Ashkenazi, Integrations lead and the other `partner_admin`, to confirm and get it removed.\n\nThe other seven inactive people aren't in any listed group.\n\n**Not sure about:**\n- `access.json` covers only three groups (partner, Kafka and fraud admin). I can't see GitHub, Slack, cloud or database access.\n- The file is undated, so the live system may differ.\n- HR gives no leaving dates. Kobi's last Slack message I found was 2026-06-13.\n- I found no evidence of misuse, but there are no access logs to check.",
+  "seconds": 23.6,
+  "tool_calls": [
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cd build; ls -la . repos; wc -c *.json; for f in *.json; do echo \"== $f\"; head -c 1200 $f; echo; done",
+        "description": "List company data and preview each JSON file"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "ls -la build build/repos; wc -c build/*.json; head -c 1500 build/*.json",
+        "description": "List company data and preview each JSON file"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "grep -n -B5 -A4 '\"active\": false' build/hr.json; grep -nE '\"id\": \"(rotem|kobi|idan|shira|assaf)\"' -A7 build/hr.json; ls -a build/repos/audit-api build/repos/loyalty-api build/repos/pricing-api build/repos/checkout-api build/repos/files-api build/repos/metrics-worker",
+        "description": "Show inactive employees, access holders and repo layouts"
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "partner_admin|kafka_admin|fraud_admin|\\b(access|admin|offboard\\w*|revoke\\w*|left the company|last day|leaving|credential\\w*|token|on-?call|CODEOWNERS|kobi)\\b",
+        "path": "build",
+        "-i": true,
+        "output_mode": "content"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "sed -n 2895,2925p build/pull_requests.json; sed -n 6405,6480p build/pull_requests.json; for l in 347 413 1481 1789 1813 2139; do sed -n \"$((l-10)),$((l+10))p\" build/slack.json; echo ----; done",
+        "description": "Show Kobi's PRs and Slack messages"
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "partner.{0,40}(key|admin|page)|keys? (are|is)|rotat|replace.{0,20}key|\\b(gil|dor|nir|yuval|ran|ben|shai|kobi)('s)?\\b.{0,60}(left|leav|gone|access)|goodbye|farewell|new job|departed|former",
+        "path": "build",
+        "-i": true,
+        "output_mode": "content"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cat build/repos/partners-api/*; tail -n 5 build/repos/*/config.yaml; grep -rniE \"kobi|yuval|shai|gil@|nir@|dor@|ran@|ben@|allow|admins?|users:|secret|password\" build/repos --include=*.py --include=*.yaml --include=*.md",
+        "description": "Inspect partners code, configs and references to former staff"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "python3 -I -c \"\nimport json\nP=json.load(open('build/pull_requests.json'));S=json.load(open('build/slack.json'))\nfor u in 'gil dor kobi nir yuval ran ben shai'.split():\n  a=[p['date'] for p in P if p['author']==u or u in p['approved_by']]\n  s=[t['date'] for t in S for m in t['messages'] if m['by']==u]\n  print(u,max(a,default=None),max(s,default=None))\n\"",
+        "description": "Find last recorded activity of each former employee"
+      }
+    },
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "/private/var/folders/5f/23j4z96x38schr0fk4x3fcjm0000gn/T/company-xk4fxjm9/build/pull_requests.json",
+        "offset": 2898,
+        "limit": 22
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "\"All partners share one key\"",
+        "path": "build/tickets.json",
+        "output_mode": "content",
+        "context": 6
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "\"(by|author)\": \"kobi\"",
+        "path": "build/slack.json",
+        "output_mode": "content",
+        "context": 10
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "\"author\": \"kobi\"",
+        "path": "build/pull_requests.json",
+        "output_mode": "content",
+        "context": 3
+      }
+    }
+  ],
+  "input_tokens": 86858,
+  "output_tokens": 2450,
+  "refused_tools": 3
+}

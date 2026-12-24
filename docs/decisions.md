@@ -163,3 +163,13 @@ The tool was built after the hard questions were known. It has nothing for c03, 
 
 ## 25. A search agent for what is missing: later, if the comparison supports it
 When Lore has no answer, an agent could search one specific source, such as Slack or documents, and save what it finds only with a quote that code has checked. The next comparison tests a simple form of this: the assistant has Lore and the raw files, and can look for the rest itself. If that helps, the agent is worth building. If it needs several rounds of searching or has to wait for a person, LangGraph may fit.
+
+## 26. Change of direction: from answering questions to noticing changes
+Three comparisons show that an assistant with free access to every source does not need Lore to answer correctly. Even questions about the whole company were answered 19 times out of 20 without it.
+
+Lore therefore should not compete with search. What a search cannot do:
+- notice a change when nobody asks, such as a service left without a team or knowledge left with one person
+- remember what people decided and explained, which is not written in any source
+- give everyone the same decision, with a person's correction included
+
+These are reasons to continue, not proven advantages. The next step is to update after every merge and say what changed. Details in [comparison.md](comparison.md).

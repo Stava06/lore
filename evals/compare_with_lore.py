@@ -103,7 +103,9 @@ def ask(job):
         "output_tokens": usage["output_tokens"],
         "refused_tools": len(final.get("permission_denials", [])),
     }
-    path.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    text = json.dumps(result, indent=2, ensure_ascii=False) + "\n"
+    # The assistant may open its own saved output, whose path holds the user's name.
+    path.write_text(text.replace(str(Path.home()), "~"), encoding="utf-8")
     return path.stem, f"{seconds}s, {len(calls)} tool calls"
 
 

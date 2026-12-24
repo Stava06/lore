@@ -1,0 +1,123 @@
+{
+  "id": "c05",
+  "setup": "raw",
+  "model": "claude-opus-5-6",
+  "question": "Which team wrote the most pull requests in 2026 in services that other teams are responsible for?",
+  "reply": "**Platform**, with 14 pull requests in other teams' services from January 1 to November 30, 2026. Catalog is next with 6, then Mobile with 4.\n\n- **Kafka:** 7 of Platform's 14 moved services from RabbitMQ to Kafka. Without them, Platform leads Catalog only 7 to 6.\n- **The rest:** 3 were in pricing-api, 2 in webhooks-api, and 1 each in metrics-worker, notifications-api and search-api. That makes 15 only if webhooks-api's Kafka move is counted twice; it has 1 non-Kafka.\n\n**Not sure about:**\n- **Ownership:** the service list is outdated. I counted loyalty-api as Checkout's (per Slack) and reports-api as Reports'.\n- **files-api:** it has no official owner. Without it, Catalog has 5.\n- **Teams:** HR shows only current teams, so I inferred those of people who left. Earlier moves could be missed.",
+  "seconds": 40.5,
+  "tool_calls": [
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cd build; ls -laR . -I .git 2>/dev/null | head -60; ls -la; ls repos; for f in $(find . -name \"*.json\" -not -path \"./repos/*\"); do echo \"== $f\"; python3 -I -c \"\nimport json,sys\nd=json.load(open('$f'))\nprint(type(d).__name__,len(d))\nif isinstance(d,dict):\n  for k,v in d.items(): print(k,json.dumps(v)[:500])\nelse:\n  for x in d[:2]: print(json.dumps(x)[:900])\n\"; done",
+        "description": "Survey the company data files"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "ls -la build build/repos; find build -name \"*.json\" -not -path \"build/repos/*\" -size -2000k -exec sh -c 'echo; echo \"== $1\"; head -c 1500 \"$1\"' _ {} \\;",
+        "description": "List data files and preview each"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "ls -la build build/repos build/*/ | head -120; head -c 1500 build/*.json",
+        "description": "List data files and preview each"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cd build\npython3 -I - <<'E'\nimport json\nL=lambda f:json.load(open(f+'.json'))\nfor h in L('hr'): print({k:v for k,v in h.items() if k not in('email','name')})\nfor s in L('services'): print(s)\nimport re\nfor d in L('documents'):\n  if 'Customers can change' not in d['text']: print(d)\nE",
+        "description": "Print people, services and unusual documents"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "ls -a build/repos/loyalty-api build/repos/pricing-api build/repos/audit-api build/repos/checkout-api; cat build/repos/loyalty-api/README* build/repos/pricing-api/README*; grep -rniE \"own|team|maintain|moved|responsib\" build/repos --include=* --exclude-dir=.git | head -150",
+        "description": "Look for ownership information in repositories"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "python3 -I - <<'E'\nimport json,re\nR=re.compile(r'\\b(own|owns|owner|owners|ownership|team|teams|moved?|moving|responsib\\w*|hand\\w*|took|take|takes|taking|transfer\\w*|belongs?|ours|joined|joining|reorg|maintain\\w*|Checkout|Loyalty|Payments|Invoicing|Identity|Platform|Messaging|Integrations)\\b',re.I)\nfor s in json.load(open('build/slack.json')):\n  t=' | '.join(m['by']+': '+m['text'] for m in s['messages'])\n  if R.search(t): print(s['date'],s['channel'],t)\nprint('---tickets')\nfor t in json.load(open('build/tickets.json')):\n  x=t['title']+' '+t['description']\n  if R.search(x): print(t)\nprint('---prs')\nfor p in json.load(open('build/pull_requests.json')):\n  x=p['title']+' '+p['description']+' '.join(r['comment'] for r in p['reviews'])\n  if R.search(x): print(p)\nE",
+        "description": "Search messages, tickets and PRs for ownership changes"
+      }
+    },
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "/private/var/folders/5f/23j4z96x38schr0fk4x3fcjm0000gn/T/company-hkjmihyf/build/hr.json"
+      }
+    },
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "/private/var/folders/5f/23j4z96x38schr0fk4x3fcjm0000gn/T/company-hkjmihyf/build/services.json"
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "\"text\": ",
+        "path": "build/documents.json",
+        "output_mode": "content",
+        "-B": 2
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "\\b(own|owns|owner|owners|ownership|teams?|moved?|moving|responsib\\w*|hand\\w*|took|takes?|taking|transfer\\w*|belongs?|ours|join\\w*|maintain\\w*|Checkout|Loyalty|Payments|Invoicing|Identity|Platform|Messaging|Integrations|looks? after|from now on)\\b",
+        "path": "build/slack.json",
+        "-i": true,
+        "output_mode": "content",
+        "-C": 8
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "own|team|maintain|moved|responsib",
+        "path": "build/repos",
+        "-i": true,
+        "output_mode": "content"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "jq -r '.[] | select(.date >= \"2026\") | \"\\(.service) \\(.author)\"' build/pull_requests.json | sort | uniq -c",
+        "description": "Count 2026 pull requests by service and author"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "jq -r '.[] | select(.date >= \"2026\") | select(.author|IN(\"idan\",\"shira\",\"eli\",\"mor\",\"gil\",\"matan\",\"sivan\",\"inbal\",\"shai\",\"ofir\",\"barak\",\"yuval\",\"ben\",\"kobi\",\"nir\",\"dor\",\"ran\")) | \"\\(.date) \\(.service) #\\(.number) \\(.author) | \\(.title) | \\(.description) | \\(.ticket) | \\(.approved_by|join(\",\"))\"' build/pull_requests.json",
+        "description": "List 2026 pull requests by key authors"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "jq -r '.[] | \"\\(.date) \\(.channel): \" + ([.messages[]|\"\\(.by): \\(.text)\"]|join(\" | \"))' build/slack.json | grep -vE \"look after lunch|README is up to date|there is a ticket|It was a deployment|Sure, it is ready\"",
+        "description": "Show Slack threads that are not routine chatter"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "jq -r '.[] | select(.service|IN(\"loyalty-api\",\"reports-api\",\"files-api\")) | \"\\(.date) \\(.service) #\\(.number) \\(.author) | \\(.title) | \\(.description) | \\(.ticket) | \\(.approved_by|join(\",\"))\"' build/pull_requests.json; jq -r '.[] | select(.date < \"2026\") | \"\\(.author) \\(.service)\"' build/pull_requests.json | grep -E \"^(gil|dor|kobi|nir|yuval|ran|ben|shai) \" | sort | uniq -c; jq -r '.[]|select(.date>=\"2026\")|.date' build/pull_requests.json | sort | tail -1; jq -r '.[]|.title+\" | \"+.description' build/tickets.json | grep -iE \"own|team|move|respons|loyalty|points\"",
+        "description": "Check disputed services, departed authors and ticket hints"
+      }
+    }
+  ],
+  "input_tokens": 128650,
+  "output_tokens": 4194,
+  "refused_tools": 4
+}

@@ -1,0 +1,79 @@
+{
+  "id": "c02",
+  "setup": "raw",
+  "model": "claude-opus-5-6",
+  "question": "Does anyone who left the company still have access to something? Who, and to what?",
+  "reply": "I've checked the access list against HR and the repos, so here is the answer.\n\n**Yes, one person: Kobi Tzur** (former Senior Backend Developer) is marked inactive in HR but is still listed under `partner_admin`.\n\nThis probably matters because the partner admin page is where partners' keys are replaced, according to Kobi's own PR (partners-api #2). I'd ask Rotem Ashkenazi, Integrations lead and the other `partner_admin`, to confirm and get Kobi removed.\n\n**Not sure about:**\n- Whether Kobi can still log in; the list shows the permission, not whether the account works.\n- When Kobi left. HR has no dates; their last recorded activity is 2026-06-13.\n- Other access. The file covers only `partner_admin`, `kafka_admin` and `fraud_admin`, not GitHub, cloud, databases or Slack. Seven other people are also inactive in HR, but none are on these lists.",
+  "seconds": 21.3,
+  "tool_calls": [
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cd build; ls -la . repos; for f in $(find . -name \"*.json\" -not -path \"./repos/*\"); do echo \"== $f\"; head -c 700 $f; echo; done",
+        "description": "List company data and preview JSON files"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "ls -la build build/repos; head -c 900 build/*.json",
+        "description": "List company data and preview JSON files"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "jq -c '.[] | select(.active!=true)' build/hr.json; echo; jq -c '.[] | select(.id|IN(\"rotem\",\"kobi\",\"idan\",\"shira\",\"assaf\"))' build/hr.json; jq -r '.[].id' build/hr.json | tr '\\n' ' '",
+        "description": "Show inactive staff and access holders"
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "_admin|\\baccess\\b|\\bleft\\b|leaving|last day|offboard|credential|\\btoken|revoke|rotate|permission to|kobi|Kobi",
+        "path": "build",
+        "glob": "{slack,documents,tickets,services}.json",
+        "output_mode": "content",
+        "-C": 2
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "ls -A build/repos/loyalty-api build/repos/pricing-api build/repos/partners-api build/repos/webhooks-api build/repos/audit-api; grep -rnIiE \"_admin|codeowner|northstar\\.example|allowlist|allowed_users|admins\" build/repos --exclude-dir=.git | head -80",
+        "description": "Search repositories for access lists"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "grep -rnIiwE \"gil|dor|kobi|nir|yuval|ran|ben|shai\" build/repos build/documents.json build/services.json build/tickets.json --exclude-dir=.git | head -60; echo ---; cat build/repos/partners-api/*; echo ---; grep -niE \"partner\" build/slack.json build/documents.json build/services.json build/tickets.json | head -60; echo; cat build/repos/*/config.yaml | sort | uniq -c | sort -rn | head -40",
+        "description": "Find mentions of former staff and partner admin details"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "jq -r '.[] | select(.author==\"kobi\" or (.approved_by|index(\"kobi\")) or any(.reviews[]; .by==\"kobi\")) | \"\\(.date) \\(.service) #\\(.number) author=\\(.author) \\(.title)\"' build/pull_requests.json | sort | tail -6; echo ---; jq -r '.[] | .date as $d | .messages[] | select(.by==\"kobi\") | \"\\($d) \\(.text)\"' build/slack.json | sort | tail -4; echo ---; for r in build/repos/*; do git -C $r log --all --author=kobi --format=\"%ad $r %s\" --date=short; done | sort | tail -5",
+        "description": "Find Kobi's most recent activity"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "jq -r '.[] | select(.author==\"kobi\" or (.approved_by|index(\"kobi\")) or any(.reviews[]; .by==\"kobi\")) | \"\\(.date) \\(.service) #\\(.number) author=\\(.author) \\(.title)\"' build/pull_requests.json | sort | tail -6; echo ---; jq -r '.[] | .date as $d | .messages[] | select(.by==\"kobi\") | \"\\($d) \\(.text)\"' build/slack.json | sort | tail -4; echo ---; jq -c '.[] | select(.title|test(\"share one key\"))' build/tickets.json; jq -r '.[] | .date' build/pull_requests.json | sort | tail -1; jq -c '.[] | select(.service==\"partners-api\") | [.date,.author,.title,.description]' build/pull_requests.json",
+        "description": "Find Kobi's most recent activity and partner key history"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git -C build/repos/partners-api log --all --date=short --format=\"%ad %an %ae %s\"; git -C build/repos/webhooks-api log --all --date=short --format=\"%ad %an %s\" | head -20",
+        "description": "Show commit history for partner and webhook services"
+      }
+    }
+  ],
+  "input_tokens": 75408,
+  "output_tokens": 2294,
+  "refused_tools": 2
+}
