@@ -1,0 +1,77 @@
+{
+  "id": "b07",
+  "setup": "lore",
+  "model": "claude-opus-5-6",
+  "question": "A customer gets the weekly report twice. Who should I talk to?",
+  "reply": "Start with **Maayan Cohen**, Reports Team Lead. Maayan built report sharing (reports-api#8) and extended report filters (reports-api#11).\n\n**What I'm not sure about**\n- Lore has nothing about a \"weekly\" report or this duplicate problem, so `reports-api` is my best guess.\n- Lore chose Reports as the owner from recent work; nobody has confirmed it. The ownership record still says Growth.\n- I don't know the cause. If the report is generated once but sent twice, Maayan may need one of these people:\n  - **Scheduling:** Idan Sela, who worked on missed jobs in `scheduler-worker` (Platform), most recently in scheduler-worker#10\n  - **Email:** Guy Ben-Ami, who works on `email-worker` (Messaging), for example email-worker#10\n\nSend Maayan the customer's name, both delivery times, and whether the two reports are identical.",
+  "seconds": 11.9,
+  "tool_calls": [
+    {
+      "tool": "mcp__lore__responsible_team",
+      "input": {
+        "about": "weekly report"
+      }
+    },
+    {
+      "tool": "mcp__lore__what_happened",
+      "input": {
+        "about": "weekly report"
+      }
+    },
+    {
+      "tool": "mcp__lore__who_knows",
+      "input": {
+        "about": "weekly report"
+      }
+    },
+    {
+      "tool": "mcp__lore__current_state",
+      "input": {}
+    },
+    {
+      "tool": "mcp__lore__what_happened",
+      "input": {
+        "about": "scheduler-worker"
+      }
+    },
+    {
+      "tool": "mcp__lore__what_happened",
+      "input": {
+        "about": "email-worker"
+      }
+    },
+    {
+      "tool": "mcp__lore__what_happened",
+      "input": {
+        "about": "twice"
+      }
+    },
+    {
+      "tool": "mcp__lore__what_happened",
+      "input": {
+        "about": "weekly"
+      }
+    },
+    {
+      "tool": "mcp__lore__responsible_team",
+      "input": {
+        "about": "scheduler-worker"
+      }
+    },
+    {
+      "tool": "mcp__lore__responsible_team",
+      "input": {
+        "about": "email-worker"
+      }
+    },
+    {
+      "tool": "mcp__lore__who_knows",
+      "input": {
+        "about": "scheduled reports"
+      }
+    }
+  ],
+  "input_tokens": 53522,
+  "output_tokens": 979,
+  "refused_tools": 0
+}

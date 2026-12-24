@@ -23,7 +23,8 @@ It will be an MCP server, so people can ask from the AI assistant they already u
 - [ ] Correcting a decision from the assistant
 - [x] First comparison with and without Lore: cheaper and faster, [not clearly more correct](docs/comparison.md)
 - [x] A [large company](company/large/README.md): 42 services, 474 pull requests and 16 questions written in advance
-- [ ] Repeating the comparison on a larger company
+- [x] Second comparison: [Lore was faster and cheaper, but less correct](docs/comparison.md) (11 of 16, against 16 of 16)
+- [ ] Using Slack in the ownership decision
 
 ## Run it
 

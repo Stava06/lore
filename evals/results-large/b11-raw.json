@@ -1,0 +1,138 @@
+{
+  "id": "b11",
+  "setup": "raw",
+  "model": "claude-opus-5-6",
+  "question": "Who understands how search results are ranked?",
+  "reply": "**Neta Kaplan and Oren Dahan (Search team); either is a good first contact.**\n\n- **Neta** (Senior Backend Developer) wrote both real ranking changes: ordering by sales (March 2025) and a bonus for new products (November 2025). Both came from tickets you opened.\n- **Oren** (Team Lead) reviewed both. Oren first suggested the bonus, shrinking over a product's first month, and later asked for a cap so new products never beat best sellers.\n\nEli Mansour made the latest change to the ranking code, but it was only formatting.\n\n**How it works:** results are sorted by sales plus a bonus based on product age.\n\n**Not sure:**\n- I couldn't find the bonus calculation in the repositories, so I can't confirm that the shrinking or the cap was built.\n- I infer their knowledge from code and reviews; I found no ranking document.",
+  "seconds": 21.1,
+  "tool_calls": [
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cd build; ls -la . repos; wc -c *.json; grep -rliE \"rank|relevance|bm25\" . --exclude-dir=.git | head -50; for r in repos/*; do echo \"== $r\"; git -C $r log --all -i -E --grep='rank|relevance|search|boost|scor' --format='%h %ad %an %s' --date=short | head -40; done",
+        "description": "Survey company data and search for ranking mentions"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cd build; python3 - <<'E'\nimport json,glob,re\ndef walk(f,x):\n    if isinstance(x,list):\n        for i in x: walk(f,i)\n    elif isinstance(x,dict):\n        subs=[v for v in x.values() if isinstance(v,list) and v and isinstance(v[0],dict)]\n        s=json.dumps(x,ensure_ascii=False)\n        if re.search(r'rank|relevance|bm25|search',s,re.I):\n            if len(s)>4000 and subs:\n                for v in x.values(): walk(f,v)\n            else: print(f,s[:1800])\nfor f in glob.glob('*.json'): walk(f,json.load(open(f)))\nE",
+        "description": "Print JSON records mentioning search or ranking"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "ls -la build build/repos"
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "ranking|ranked|\\brank|relevance|bm25",
+        "-i": true,
+        "path": "build",
+        "output_mode": "content"
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "search",
+        "-i": true,
+        "path": "build",
+        "output_mode": "count"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git -C build/repos/search-api log --all --stat --format='%h %ad %an <%ae> %s%n%b' --date=short"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git -C build/repos/search-api log --all -p --format='%h %ad %an %s' --date=short -- ranking.py"
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "Rank results by what|new products a chance|Format ranking code",
+        "path": "build/pull_requests.json",
+        "output_mode": "content",
+        "-B": 6,
+        "-A": 45
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "search",
+        "-i": true,
+        "path": "build",
+        "glob": "{documents,services,slack,tickets}.json",
+        "output_mode": "content",
+        "-C": 8,
+        "head_limit": 0
+      }
+    },
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "/private/var/folders/5f/23j4z96x38schr0fk4x3fcjm0000gn/T/company-8mmsm_c3/build/hr.json"
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "search|neta|oren\\b|results|new products|best seller|on leave|parental|vacation",
+        "-i": true,
+        "path": "build/slack.json",
+        "output_mode": "content",
+        "-C": 4,
+        "head_limit": 0
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "SRC-902\"|SRC-911\"|new product|sales|order of",
+        "-i": true,
+        "path": "build/tickets.json",
+        "output_mode": "content",
+        "-C": 10
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "search",
+        "path": "build/services.json",
+        "output_mode": "content",
+        "-C": 6
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "\"(neta|oren)\"",
+        "path": "build/pull_requests.json",
+        "output_mode": "content",
+        "-B": 3,
+        "-A": 2,
+        "head_limit": 0
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "grep -rn \"bonus\" build --include=*.py --include=*.json --include=*.md --include=*.yaml"
+      }
+    }
+  ],
+  "input_tokens": 77180,
+  "output_tokens": 2506,
+  "refused_tools": 2
+}

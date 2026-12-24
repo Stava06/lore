@@ -1,6 +1,6 @@
 """Ask the same assistant the same questions, with the raw files and with Lore.
 
-    uv run python evals/compare_with_lore.py [QUESTION_ID ...]
+    uv run python evals/compare_with_lore.py [--large] [QUESTION_ID ...]
 
 Each run is a new Claude Code conversation in its own temporary folder, which holds
 only what Lore itself collects from. The answer key in company/ is never copied.
@@ -18,10 +18,15 @@ from pathlib import Path
 
 import yaml
 
+from lore.ownership import decide_all
 from lore.pipeline import prepare
 
 ROOT = Path(__file__).parent.parent
-RESULTS = ROOT / "evals" / "results"
+COMPANIES = {  # name: (what Lore may read, questions, results)
+    "small": (ROOT / "build", ROOT / "company/questions.yaml", ROOT / "evals/results"),
+    "large": (ROOT / "build-large", ROOT / "company/large/questions.yaml",
+              ROOT / "evals/results-large"),
+}
 MODEL, EFFORT = "claude-opus-5-6", "medium"
 AT_ONCE = 4
 
@@ -52,7 +57,7 @@ SETUPS = {
 
 
 def ask(job):
-    question, person, setup, clean = job
+    question, person, setup, clean, results = job
     with tempfile.TemporaryDirectory(prefix="company-") as folder:
         shutil.copytree(clean, Path(folder) / "build")
         if setup == "raw":
@@ -88,27 +93,35 @@ def ask(job):
         "output_tokens": usage["output_tokens"],
         "refused_tools": len(final.get("permission_denials", [])),
     }
-    path = RESULTS / f"{question['id']}-{setup}.json"
+    path = results / f"{question['id']}-{setup}.json"
     path.write_text(json.dumps(result, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
     return question["id"], setup, f"{seconds}s, {len(calls)} tool calls"
 
 
 def main():
-    questions = yaml.safe_load((ROOT / "company/questions.yaml").read_text(encoding="utf-8"))
-    wanted = sys.argv[1:]
-    RESULTS.mkdir(exist_ok=True)
+    wanted = [word for word in sys.argv[1:] if word != "--large"]
+    source, questions, results = COMPANIES["large" if "--large" in sys.argv else "small"]
+    questions = yaml.safe_load(questions.read_text(encoding="utf-8"))
+    results.mkdir(exist_ok=True)
+
+    db, model_ready = prepare(source)
+    db.close()
+    if not model_ready:
+        sys.exit("The local model is not running.")
+
     with tempfile.TemporaryDirectory() as folder:
-        # A copy without lore.db, so earlier corrections do not help Lore.
         clean = Path(folder) / "build"
-        shutil.copytree(ROOT / "build", clean, ignore=shutil.ignore_patterns("lore.db"))
-        db, model_ready = prepare(clean)
+        shutil.copytree(source, clean)
+        # Earlier corrections must not help Lore.
+        db, _ = prepare(clean)
+        db.execute("DELETE FROM corrections")
+        decide_all(db, clean)
         db.close()
-        if not model_ready:
-            sys.exit("The local model is not running.")
+
         people = {p["id"]: p for p in json.loads((clean / "hr.json").read_text())}
-        jobs = [(q, people[q["asked_by"]], setup, clean)
+        jobs = [(q, people[q["asked_by"]], setup, clean, results)
                 for q in questions if not wanted or q["id"] in wanted for setup in SETUPS
-                if not (RESULTS / f"{q['id']}-{setup}.json").exists()]
+                if not (results / f"{q['id']}-{setup}.json").exists()]
         with ThreadPoolExecutor(AT_ONCE) as pool:
             for result in pool.map(ask, jobs):
                 print(*result, flush=True)

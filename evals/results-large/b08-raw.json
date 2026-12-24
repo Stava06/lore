@@ -1,0 +1,48 @@
+{
+  "id": "b08",
+  "setup": "raw",
+  "model": "claude-opus-5-6",
+  "question": "Why do we round tax on each line and not on the whole invoice?",
+  "reply": "We round per line because the German tax office rejected totals that were rounded only at the end: they didn't match the printed lines.\n\nThat comes from Ziv Carmi's review comment on tax-api PR #2, \"Round tax on each line\" (Anat Peled, 2025-06-17, ticket INV-904). The code is `total_tax` in `repos/tax-api/rounding.py`, which rounds each line to 2 decimals, then sums.\n\n**Not sure about:**\n- That comment is the only source I found. The PR and ticket descriptions are empty, and I found no letter or rule from the tax office.\n- I don't know whether other countries require this. The code applies it to every invoice, with no country check.\n\nBefore changing it, ask Ziv, who leads Invoicing and requested the ticket.",
+  "seconds": 12.0,
+  "tool_calls": [
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cd build; ls -la . repos; grep -rliE \"round\" . --exclude-dir=.git --exclude-dir=node_modules | head -50; for r in repos/*; do echo \"== $r\"; git -C $r log --all --oneline -i --grep=round --grep=tax | head -20; done",
+        "description": "List company data and search for rounding mentions"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cd build; grep -rniE \"round(ing|ed|s)?\\b.{0,200}(tax|line|vat|invoice)|(tax|vat|line).{0,200}round\" . --exclude-dir=.git --exclude-dir=node_modules | cut -c1-900 | head -50",
+        "description": "Search for tax rounding text"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "sed -n 2155,2190p pull_requests.json; sed -n 755,790p tickets.json; cat repos/tax-api/rounding.py; ls -a repos/tax-api; git -C repos/tax-api log --all -p -- rounding.py",
+        "description": "Read the pull request, ticket, code and history"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "ls -la . repos; grep -niE \"\\btax|german|finanzamt|\\bvat\\b\" *.json | cut -c1-500 | head -60",
+        "description": "List data files and search tax mentions"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "grep -n -B3 -A10 -E '\"(ziv|anat)\"' hr.json; grep -n -A12 '\"tax-api\"' services.json; cat repos/tax-api/README.md repos/tax-api/config.yaml",
+        "description": "Check who the people are and service details"
+      }
+    }
+  ],
+  "input_tokens": 40211,
+  "output_tokens": 1053,
+  "refused_tools": 1
+}

@@ -1,0 +1,151 @@
+{
+  "id": "b02",
+  "setup": "raw",
+  "model": "claude-opus-5-6",
+  "question": "I need to move my service to Kafka. Who can help me?",
+  "reply": "I've checked the Kafka pull requests, access list, HR data and service configs, so here's the answer.\n\n**Ask Idan Sela** (Platform). Idan did 7 of the 8 Kafka moves, including your team's orders-api, and has Kafka admin access.\n\n**Backup: Shira Golan** (Platform), also a Kafka admin. Shira moved inventory-api and fixed a slow-message problem in metrics-worker after its move.\n\n**Before you start:**\n- Read the document \"Moving a service to Kafka\": name the consumer group after the service, and keep the old queue running for a day.\n- If your service calls a rate-limited provider, tell Idan first. sms-worker went back to RabbitMQ because the consumer couldn't limit its speed.\n\n**Not sure about:**\n- Which service you mean. No Checkout service's config lists RabbitMQ, and orders-api is already on Kafka.\n- Whether Idan or Shira is free now.\n- Whether rate limiting has since been added.",
+  "seconds": 26.7,
+  "tool_calls": [
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cd build; ls -la . repos; wc -c *.json; for f in *.json; do echo \"== $f\"; head -c 500 $f; echo; done; grep -il kafka -r . --include=* --exclude-dir=.git | head -50",
+        "description": "Survey company data and Kafka mentions"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "ls -la build build/repos; wc -c build/*.json; head -c 500 build/*.json",
+        "description": "List company data files and preview them"
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "kafka",
+        "-i": true,
+        "path": "build",
+        "output_mode": "count"
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "Rosner",
+        "path": "build",
+        "output_mode": "count"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cat build/hr.json | tr -d '\\n' | sed 's/},/},\\n/g' | tr -s ' '; cat build/repos/*/config.yaml | sort | uniq -c | sort -rn | head -60; ls -a build/repos/audit-api build/repos/orders-api build/repos/loyalty-api",
+        "description": "Show HR records and service config values"
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "kafka|rabbit|event bus|message queue|broker|consumer|topics?\\b",
+        "-i": true,
+        "path": "build",
+        "glob": "*.json",
+        "output_mode": "content",
+        "-C": 14
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "\"lee\"",
+        "path": "build",
+        "output_mode": "content",
+        "-C": 9
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "for r in audit-api email-worker indexer-worker inventory-api metrics-worker orders-api webhooks-api; do echo \"== $r\"; git -C build/repos/$r log --format='%h %ad %an | %s' --date=short -- config.yaml; git -C build/repos/$r log -i -G'kafka' --format='KAFKA %h %ad %an | %s' --date=short; done",
+        "description": "Show who changed Kafka config in each repo"
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "\"id\": \"(idan|shira|mor)\"|\"active\": false|on leave|leave",
+        "path": "build/hr.json",
+        "output_mode": "content",
+        "-C": 8
+      }
+    },
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "/private/var/folders/5f/23j4z96x38schr0fk4x3fcjm0000gn/T/company-883z6h88/build/pull_requests.json",
+        "offset": 6138,
+        "limit": 900
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "idan|shira|kafka|queue|PLT-9\\d\\d",
+        "-i": true,
+        "path": "build",
+        "glob": "{slack,tickets}.json",
+        "output_mode": "content",
+        "-C": 6
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "queue|kafka|group",
+        "-i": true,
+        "path": "build/repos",
+        "output_mode": "content"
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "PLT-9\\d\\d|kafka|rate limit|MSG-912",
+        "-i": true,
+        "path": "build/tickets.json",
+        "output_mode": "content",
+        "-C": 6
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "\"date\": \"2026-(0[7-9]|1\\d)-\\d\\d\",\\n\\s*\"author\": \"(idan|shira|lee)\",\\n\\s*\"title\": .*\\n\\s*\"description\": .*",
+        "multiline": true,
+        "path": "build/pull_requests.json",
+        "output_mode": "content",
+        "-B": 2
+      }
+    },
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "/private/var/folders/5f/23j4z96x38schr0fk4x3fcjm0000gn/T/company-883z6h88/build/services.json"
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "vacation|parental|holiday|away|moving to|on-call|last day|ask me|handover|PLT-901|consumer|sms-worker",
+        "-i": true,
+        "path": "build/slack.json",
+        "output_mode": "content",
+        "-C": 8
+      }
+    }
+  ],
+  "input_tokens": 138393,
+  "output_tokens": 3030,
+  "refused_tools": 3
+}

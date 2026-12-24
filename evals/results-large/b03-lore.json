@@ -1,0 +1,35 @@
+{
+  "id": "b03",
+  "setup": "lore",
+  "model": "claude-opus-5-6",
+  "question": "Why does sms-worker not use Kafka like email-worker?",
+  "reply": "sms-worker did use Kafka for two weeks, then was deliberately moved back to RabbitMQ.\n\n- **2026-05-05:** Idan Sela moved it to Kafka (sms-worker#6, PLT-901).\n- **2026-05-19:** Adi Shalev reverted it (sms-worker#7, MSG-912). Login codes were arriving late: the SMS provider allows ten messages a second, and the Kafka consumer reads in large batches. The note says to stay on the old queue \"until we can limit it\".\n\nThe latest config still says RabbitMQ. email-worker moved on 2026-04-21 (email-worker#9) and stayed.\n\n**Not sure about:**\n- Whether anyone has started on limiting the consumer; I found no record of it.\n- Why email-worker had no such problem; no reason is recorded.\n\nDon't switch sms-worker to Kafka before that limit exists. Adi, your Team Lead, is the best person to ask.",
+  "seconds": 6.8,
+  "tool_calls": [
+    {
+      "tool": "mcp__lore__current_state",
+      "input": {}
+    },
+    {
+      "tool": "mcp__lore__what_happened",
+      "input": {
+        "about": "sms-worker"
+      }
+    },
+    {
+      "tool": "mcp__lore__what_happened",
+      "input": {
+        "about": "email-worker"
+      }
+    },
+    {
+      "tool": "mcp__lore__who_knows",
+      "input": {
+        "about": "sms-worker"
+      }
+    }
+  ],
+  "input_tokens": 24481,
+  "output_tokens": 516,
+  "refused_tools": 0
+}

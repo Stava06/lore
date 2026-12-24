@@ -1,0 +1,69 @@
+{
+  "id": "b07",
+  "setup": "raw",
+  "model": "claude-opus-5-6",
+  "question": "A customer gets the weekly report twice. Who should I talk to?",
+  "reply": "Talk to **Hagar Lavi** (Reports team). If Hagar isn't available, ask **Maayan Cohen**, the team lead.\n\nThe Monday 08:00 summary is sent by `exports-worker`. In July, Hagar fixed duplicate sends there, for people subscribed both alone and through a group (PR #13, from your ticket REP-921). Maayan reviewed it and asked to ignore upper/lower case in addresses, but the current code doesn't. `Dana@x.com` and `dana@x.com` would still get two emails.\n\n**Check first:** is the customer subscribed twice with different capitalization? Send Hagar both addresses exactly as written.\n\n**Not sure:**\n- I'm assuming \"weekly report\" means this Monday summary.\n- Capitalization is a likely cause, not confirmed. Two different addresses or a job running twice are also possible.\n- I can't see whether the July fix is deployed.",
+  "seconds": 17.9,
+  "tool_calls": [
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cd build; ls -la . repos; wc -c *.json; grep -rniIE \"weekly|duplicate|twice\" . --exclude-dir=.git | cut -c1-600 | head -80",
+        "description": "List company data and search for weekly report mentions"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cat services.json hr.json documents.json access.json | tr -s ' \\n' ' '; grep -niE \"report|schedul|digest\" slack.json tickets.json pull_requests.json | cut -c1-400",
+        "description": "Show services, HR, documents and report mentions"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cd repos; for r in reports-api scheduler-worker email-worker exports-worker; do echo \"=== $r\"; git -C $r log --format='%h %ad %an %s' --date=short | head -20; find $r -type f -not -path '*/.git/*' | while read f; do echo \"--- $f\"; head -c 3000 \"$f\"; done; done",
+        "description": "Show history and files of the report-related repositories"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "sed -n 1638,1660p pull_requests.json; jq -c '.[]|select(.service|IN(\"exports-worker\",\"reports-api\",\"scheduler-worker\",\"email-worker\"))|del(.files)' pull_requests.json | cut -c1-600; for t in summary subscribers reports-api exports-worker; do echo \"== $t\"; grep -n \"$t\" slack.json tickets.json; done",
+        "description": "Show the scheduled summary pull request and related ones"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git -C repos/exports-worker log --format='%h %ad %an %s' --date=short --stat; git -C repos/reports-api log --format='%h %ad %an %s' --date=short; git -C repos/scheduler-worker log --format='%h %ad %an %s' --date=short; grep -rn \"\" repos/exports-worker repos/reports-api repos/scheduler-worker --exclude-dir=.git | cut -c1-300 | head -300",
+        "description": "Show history and contents of exports, reports and scheduler repositories"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git -C repos/exports-worker show a333193 b938095; grep -n -B3 -A16 -E \"Deliver only once|Send a summary to subscribers\" pull_requests.json; head -30 slack.json; head -12 tickets.json",
+        "description": "Show the delivery changes, their pull requests and data formats"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "grep -n -iE -B4 -A3 \"hagar|maayan|eyal|exports|summary|leave|vacation|away|Growth|two copies|same email|again\" slack.json | cut -c1-300 | head -420",
+        "description": "Search Slack for the Reports team and related topics"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "grep -n -B5 -A3 -iE \"title.*(digest|saved reports|report sharing|file formats|file names|summary|email|export|copies|same)\" tickets.json | head -300",
+        "description": "Search tickets for related reports"
+      }
+    }
+  ],
+  "input_tokens": 93190,
+  "output_tokens": 1835,
+  "refused_tools": 2
+}

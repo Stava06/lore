@@ -1,0 +1,37 @@
+{
+  "id": "b10",
+  "setup": "lore",
+  "model": "claude-opus-5-6",
+  "question": "Why can't customers in Brazil buy without an account?",
+  "reply": "Guest checkout was deliberately turned off for Brazil on 2026-08-04, but **the reason was not recorded**.\n\n- **Before:** Barak Shani introduced guest checkout for every country in April 2025, because customers left when asked to register (CHK-902, checkout-api#2).\n- **Change:** Lee Rosner's \"Turn off guest checkout in BR\" blocks it for Brazil only (checkout-api#9). It has no description or ticket reason.\n\n**Not sure about:** why it was done, whether it was meant to be temporary, and who asked for it. I found no later change that reverses it.\n\n**Next step:** ask Lee Rosner, who made the change and still works here. The Checkout team owns checkout-api, according to the company's ownership record. Ask why before requesting that it be turned back on, as there may be a constraint nobody wrote down.",
+  "seconds": 7.3,
+  "tool_calls": [
+    {
+      "tool": "mcp__lore__what_happened",
+      "input": {
+        "about": "guest checkout"
+      }
+    },
+    {
+      "tool": "mcp__lore__what_happened",
+      "input": {
+        "about": "Brazil"
+      }
+    },
+    {
+      "tool": "mcp__lore__responsible_team",
+      "input": {
+        "about": "guest checkout"
+      }
+    },
+    {
+      "tool": "mcp__lore__who_knows",
+      "input": {
+        "about": "guest checkout"
+      }
+    }
+  ],
+  "input_tokens": 9072,
+  "output_tokens": 508,
+  "refused_tools": 0
+}

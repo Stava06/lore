@@ -1,0 +1,23 @@
+{
+  "id": "b01",
+  "setup": "lore",
+  "model": "claude-opus-5-6",
+  "question": "Which services still use RabbitMQ?",
+  "reply": "Seven services are still set to RabbitMQ in the `config.yaml` that Lore checked in the latest code (Kafka migration, PLT-901):\n\n- `exports-worker`\n- `images-worker`\n- `invoices-api`\n- `notifications-api`\n- `payouts-api`\n- `sms-worker`\n- `sync-worker`\n\n`sms-worker` was moved to Kafka, then deliberately moved back because login codes arrived late (sms-worker#7, MSG-912). It stays on RabbitMQ until the consumer's rate can be limited. I found no later change that adds a limit.\n\n**Not sure about:**\n- Lore lists 28 other services as \"unknown\", including `payments-api` and `scheduler-worker`. It couldn't tell whether they use RabbitMQ.\n- Lore only sees YAML settings, so it would miss RabbitMQ use set up in code or environment variables. It also doesn't confirm what is running in production.",
+  "seconds": 6.7,
+  "tool_calls": [
+    {
+      "tool": "mcp__lore__current_state",
+      "input": {}
+    },
+    {
+      "tool": "mcp__lore__what_happened",
+      "input": {
+        "about": "rabbitmq"
+      }
+    }
+  ],
+  "input_tokens": 26117,
+  "output_tokens": 403,
+  "refused_tools": 0
+}

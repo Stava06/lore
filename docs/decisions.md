@@ -93,3 +93,9 @@ Lore was clearly correct on 10 of 10 questions and raw files on 8 of 10, with 2 
 
 ## 17. Write the questions before running Lore
 The first comparison used questions we knew while building. For the large company, the 16 questions and answers are committed first, and tests check the main facts against the data without using Lore. Some questions need information that Lore does not return today, such as Slack messages and review comments. If the raw files win there, that is a real result.
+
+## 18. Collect again only when something changed
+On every question Lore checks a fingerprint of the sources and of its own code. Without a change this takes 0.3 seconds on the large company, instead of about 25.
+
+## 19. The large comparison went against Lore
+Raw files: 16 of 16. Lore: 11 of 16, with one debatable. Our own rule said that without a clear advantage Lore is not justified, and today there is none in correctness. The gaps are known: Slack, review comments, old work and search by key words. Closing them would bring Lore closer to the raw files, but would not by itself make it better than them. What Lore can do that a free search cannot still has to be shown. Details in [comparison.md](comparison.md).

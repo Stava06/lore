@@ -9,6 +9,7 @@ DROP TABLE IF EXISTS topics;
 DROP TABLE IF EXISTS state;
 DROP TABLE IF EXISTS involvement;
 DROP TABLE IF EXISTS ownership;
+DROP TABLE IF EXISTS collected;
 
 CREATE TABLE people (
     id TEXT PRIMARY KEY,
@@ -83,6 +84,9 @@ CREATE TABLE ownership (
     ask TEXT,         -- the manager who should settle it
     confirmed_by TEXT -- who settled it, and when
 );
+
+-- Written last. If the sources still have this fingerprint, nothing is collected again.
+CREATE TABLE collected (fingerprint TEXT);
 
 -- Kept between runs. What people said about ownership decisions.
 CREATE TABLE IF NOT EXISTS corrections (
