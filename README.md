@@ -17,7 +17,8 @@ It will be an MCP server, so people can ask from the AI assistant they already u
 - [x] Noticing migrations in Git and checking in the code how far they are
 - [x] Classifying what each person did: clear cases, without AI
 - [x] Classifying the unclear cases with a local model
-- [ ] Deciding which team owns a topic
+- [x] Deciding which team is responsible for each service
+- [ ] Letting a team correct a decision
 - [ ] MCP server
 - [ ] Comparing the same assistant with and without Lore
 
@@ -30,6 +31,7 @@ uv run python company/build.py              # create the fictional company in bu
 uv run lore state                           # migrations Lore noticed, and how far they are
 uv run lore history reports-api             # what happened in one service
 uv run lore people reports-api              # what each person did in it
+uv run lore owners                          # which team is responsible for each service
 uv run python -m unittest discover tests    # run the checks
 ```
 

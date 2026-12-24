@@ -96,7 +96,7 @@ Removing a flag or formatting code does not count as evidence of ownership.
 - **Decisions are reviewed** when teams, people or code change.
 - **What the decision controls:** whom Lore names, contacts and sends work to. It does not grant access, approve changes or commit a team to new work.
 
-The agent makes the judgment. Code calculates the evidence, checks its sources and enforces the table above.
+AI reads the pull requests and says what each person did. Code then weighs that evidence with the fixed rules above, so the same evidence always gives the same decision.
 
 ### Current state comes from the code
 

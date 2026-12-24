@@ -55,3 +55,16 @@ Known mistake: Qwen says that Omer "introduced" the currency column, although he
 
 ## 12. The model must show its evidence
 The model copies a quote from the pull request. Code checks that the quote is really there, and otherwise the case stays unclear. This stops invented evidence, but not a real quote that is understood wrongly. Text in a pull request is treated as data, never as instructions.
+
+## 13. How Lore decides ownership
+There are four kinds of evidence: work, failures, reviews and tickets. A person counts for the team they are in today. People who left, flag cleanups and plain approvals do not count.
+
+- **The record names a team that still exists:** use it. If the evidence clearly points to another team, a manager settles it.
+- **The record is missing or out of date:** Lore decides when one team leads in at least two kinds, from at least two pull requests, and no other team leads in any kind.
+- **Otherwise:** Lore names a team to start with, if there is one, and the manager to ask.
+
+Someone who migrates every service does not own them all, so migration work never challenges a valid record.
+
+The AI does not make the final choice. It explains what people did, and fixed rules weigh it. This makes a decision repeatable and easy to explain. The AI is still needed: without it, Lore does not have enough evidence to decide on `reports-api`.
+
+Limits: the thresholds are a starting point. Old evidence counts as much as new. One pull request can give two kinds of evidence, for example a fix and its ticket.

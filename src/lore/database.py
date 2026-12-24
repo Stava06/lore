@@ -7,6 +7,7 @@ DROP TABLE IF EXISTS services;
 DROP TABLE IF EXISTS topics;
 DROP TABLE IF EXISTS state;
 DROP TABLE IF EXISTS involvement;
+DROP TABLE IF EXISTS ownership;
 
 CREATE TABLE people (
     id TEXT PRIMARY KEY,
@@ -59,6 +60,14 @@ CREATE TABLE involvement (
     kind TEXT,        -- what they did, or unclear
     reason TEXT,      -- why Lore decided this
     decided_by TEXT   -- rules, or the name of the model
+);
+
+CREATE TABLE ownership (
+    service TEXT PRIMARY KEY,
+    team TEXT,        -- with needs_manager: who to start with, if anyone
+    status TEXT,      -- registered, decided or needs_manager
+    evidence TEXT,    -- JSON: kind of evidence, team, pull requests
+    ask TEXT          -- the manager who should settle it
 );
 
 -- Kept between runs, so the model is not asked the same thing twice.
