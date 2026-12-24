@@ -19,7 +19,8 @@ It will be an MCP server, so people can ask from the AI assistant they already u
 - [x] Classifying the unclear cases with a local model
 - [x] Deciding which team is responsible for each service
 - [x] Letting a team correct a decision, and remembering it
-- [ ] MCP server
+- [x] MCP server with four read-only tools
+- [ ] Correcting a decision from the assistant
 - [ ] Comparing the same assistant with and without Lore
 
 ## Run it
@@ -35,6 +36,21 @@ uv run lore owners                          # which team is responsible for each
 uv run lore not-ours reports-api --as michal   # a team corrects a decision (also: confirm, assign)
 uv run python -m unittest discover tests    # run the checks
 ```
+
+## Ask from an AI assistant
+
+`.mcp.json` connects Lore to Claude Code. Open Claude Code in this folder, approve the `lore` server, and ask:
+
+- Who can help me with Keycloak?
+- Which team is responsible for organizations-api?
+- What happened to the new-export flag, and why was it removed?
+
+| Tool | What it answers |
+|---|---|
+| `who_knows` | Who can explain this, and who has access |
+| `responsible_team` | Which team is responsible, and how we know |
+| `current_state` | Which services have moved, and which documents are out of date |
+| `what_happened` | What changed, who did what, and the recorded reason |
 
 ## Where things are
 

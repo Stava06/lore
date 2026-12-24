@@ -78,3 +78,12 @@ An answer takes effect immediately and is kept between runs. After "not ours", L
 Every answer is kept with who gave it and when, including answers that were later replaced.
 
 Limits: on the command line, `--as` is only a claim. In the MCP server the identity must come from the connection. The answers are stored in `build/lore.db`, so deleting `build/` deletes them.
+
+## 15. The server returns conclusions, not search results
+Four read-only tools return facts with their sources and a list of what is not known. "Not recorded" is written out, so the assistant has no gap to fill by itself. People who left, only approved or only cleaned up are returned separately from people who can explain.
+
+Lore collects again on every question. This keeps answers current and takes under a second on the fictional company, but it would be too slow for a real one. There, a merge should start the update.
+
+Correcting a decision is not available through the server yet, because it needs a real identity. The assistant still writes the final wording, so it can misreport a correct answer.
+
+Search is by key words. A question in completely different words finds nothing. The comparison will show whether search by meaning is needed.

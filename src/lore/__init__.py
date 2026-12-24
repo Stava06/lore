@@ -3,14 +3,9 @@ import json
 import sys
 from pathlib import Path
 
-from lore.classify import classify_all
-from lore.collect import collect
 from lore.corrections import NotAllowed, record, what_people_said
-from lore.database import create
-from lore.detect import detect_topics
 from lore.ownership import decide_all
-from lore.state import check_all
-from lore.understand import understand_all
+from lore.pipeline import prepare
 
 SOURCE = Path("build")
 
@@ -94,30 +89,30 @@ def main() -> None:
         if name == "assign":
             command.add_argument("team")
         command.add_argument("--as", dest="person", required=True, help="your id")
+    commands.add_parser("serve", help="start the MCP server for an AI assistant")
     args = parser.parse_args()
 
-    db = create(SOURCE / "lore.db")
-    collect(db, SOURCE)
-    detect_topics(db, SOURCE)
-    check_all(db, SOURCE / "repos")
-    classify_all(db, SOURCE)
+    if args.command == "serve":
+        from lore.server import create_server
+        create_server(SOURCE).run()
+        return
+
+    db, model_ready = prepare(SOURCE)
+    if not model_ready:
+        print("The local model is not running, so some cases stay unclear.\n")
 
     if args.command == "state":
         show_state(db)
     elif args.command == "history":
         show_history(db, args.service)
+    elif args.command == "people":
+        show_people(db, args.service)
     else:
-        if not understand_all(db, SOURCE):
-            print("The local model is not running, so some cases stay unclear.\n")
-        if args.command == "people":
-            show_people(db, args.service)
-        else:
+        if args.command != "owners":
+            try:
+                record(db, args.service, args.command.replace("-", "_"),
+                       args.person, getattr(args, "team", None))
+            except NotAllowed as problem:
+                sys.exit(str(problem))
             decide_all(db, SOURCE)
-            if args.command != "owners":
-                try:
-                    record(db, args.service, args.command.replace("-", "_"),
-                           args.person, getattr(args, "team", None))
-                except NotAllowed as problem:
-                    sys.exit(str(problem))
-                decide_all(db, SOURCE)
-            show_owners(db)
+        show_owners(db)
