@@ -1,0 +1,56 @@
+"""Compare what Lore knew before an update with what it knows after, and say what changed."""
+
+from lore.overview import knowledge_at_risk, left_with_access, outdated_documents
+
+
+def snapshot(db, source):
+    """The conclusions people should hear about when they change."""
+    alone, nobody = knowledge_at_risk(db, source)
+    return {
+        "teams": {service: team for service, team in
+                  db.execute("SELECT service, team FROM ownership")},
+        "migrations": {f"{name}|{service}": result for name, service, result in db.execute(
+            "SELECT name, service, result FROM state JOIN topics ON topics.rowid = topic")},
+        "alone": {file: person for person, files in alone.items() for file in files},
+        "nobody": nobody,
+        "access": [f"{found['person']}|{found['access']}" for found in left_with_access(db, source)],
+        "documents": {found["title"]: found["why"] for found in outdated_documents(db, source)},
+    }
+
+
+def differences(before, after):
+    """Return one short sentence for each change."""
+    found = []
+    for service, team in after["teams"].items():
+        old = before["teams"].get(service)
+        if service in before["teams"] and old != team:
+            found.append(f"{service}: responsible team changed from {old or 'nobody'} to {team or 'nobody'}")
+
+    for key, result in after["migrations"].items():
+        name, service = key.split("|")
+        old = before["migrations"].get(key)
+        if old and old != result and result == "moved":
+            found.append(f"{service}: moved ({name})")
+        elif old == "moved" and result != "moved":
+            found.append(f"{service}: no longer moved ({name})")
+
+    for file, person in after["alone"].items():
+        if before["alone"].get(file) != person:
+            found.append(f"{file}: only {person} understands it now")
+    for file in sorted(set(after["nobody"]) - set(before["nobody"])):
+        found.append(f"{file}: nobody who works here understands it now")
+    at_risk = {*after["alone"], *after["nobody"]}
+    for file in sorted({*before["alone"], *before["nobody"]} - at_risk):
+        found.append(f"{file}: no longer depends on one person")
+
+    for key in sorted(set(after["access"]) - set(before["access"])):
+        person, role = key.split("|")
+        found.append(f"{person} does not work here but still has access: {role}")
+    for title in sorted(set(after["documents"]) - set(before["documents"])):
+        found.append(f'Document "{title}" is out of date: {", ".join(after["documents"][title])}')
+    return found
+
+
+def recent(db, count=20):
+    return [{"noticed_at": time, "change": text} for time, text in db.execute(
+        "SELECT time, text FROM noticed ORDER BY id DESC LIMIT ?", (count,))]

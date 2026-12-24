@@ -173,3 +173,21 @@ Lore therefore should not compete with search. What a search cannot do:
 - give everyone the same decision, with a person's correction included
 
 These are reasons to continue, not proven advantages. The next step is to update after every merge and say what changed. Details in [comparison.md](comparison.md).
+
+## 27. Update after every merge, without anyone asking
+`lore watch`, and the MCP server while it runs, look every 5 seconds for a new commit on `main` or a changed source file.
+
+- **Only new commits are read from Git.** A commit never changes, so what Git said about it is saved. The decisions are then made again for the whole company, because one merge can affect several services
+- **An update must equal a full reading.** A test compares every table after an update with a fresh database. The same check passed on the large company
+- **On the large company** one merge took about 5 seconds, or 12 when the local model had to read it. A full reading took about 25. Each was measured once
+- **Nobody sees half an update.** Lore works on a copy and replaces the database at the end. A question that arrives during an update waits for it, so there is no "updating" label
+- **Every answer says when it was true**
+- **Lore saves what changed**, such as a new responsible team or knowledge left with one person. A change in Lore's own code is not reported as news
+- **Only `main` counts.** Work on another branch is not true yet
+
+The first measurement also found a mistake: changing a timeout in several services was reported as a migration. Changing a number, or turning something on or off, no longer counts as one.
+
+### Limits
+- Lore watches local repositories and does not fetch from GitHub. A webhook can replace the check by calling `prepare()`
+- Nothing is watched while neither `lore watch` nor the server is running. The next run catches up, and reports everything as noticed at that time
+- Changes are printed and saved, not sent to anyone

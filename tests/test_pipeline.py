@@ -16,6 +16,7 @@ class PipelineTest(unittest.TestCase):
         self.source = Path(folder.name)
         for name in ("hr", "services", "pull_requests", "tickets", "documents", "access", "slack"):
             (self.source / f"{name}.json").write_text("[]", encoding="utf-8")
+        (self.source / "access.json").write_text("{}", encoding="utf-8")
         (self.source / "repos").mkdir()
 
     def collected(self, model_ready=True):

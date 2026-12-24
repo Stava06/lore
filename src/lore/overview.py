@@ -5,7 +5,7 @@ from collections import defaultdict
 
 from lore.collect import read_json
 from lore.ownership import EVIDENCE, active_teams
-from lore.repos import git, read_settings
+from lore.repos import git, merged, read_settings
 
 # Settings and documentation do not show that someone understands a feature.
 NOT_CODE = (".yaml", ".yml", ".json", ".toml", ".md", ".txt", ".lock")
@@ -32,11 +32,15 @@ def left_with_access(db, source):
             for who in ids if not people.get(who, (who, 0))[1]]
 
 
+def files_of(repo):
+    return git(repo, "ls-tree", "-r", "--name-only", merged(repo) or "HEAD") or ""
+
+
 def understood_by(db, source):
     """{(service, file): names of people here today who understand it}"""
     found = {}
     for service, in db.execute("SELECT id FROM services"):
-        for file in (git(source / "repos" / service, "ls-files") or "").splitlines():
+        for file in files_of(source / "repos" / service).splitlines():
             if not file.endswith(NOT_CODE):
                 found[service, file] = set()
     for service, file, name, kind in db.execute("""
@@ -81,7 +85,8 @@ def outdated_documents(db, source):
             if not re.fullmatch(r"[A-Za-z][\w-]{3,}", old) or old.lower() == "false":
                 continue
             if says(text, service) and says(text, old):
-                now = (read_settings(source / "repos" / service, "HEAD", file) or {}).get(key)
+                repo = source / "repos" / service
+                now = (read_settings(repo, merged(repo), file) or {}).get(key)
                 if now and now != old:
                     reasons.add(f"it mentions {old}, but {service} now uses {now}")
         for team in closed:

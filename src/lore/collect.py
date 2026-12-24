@@ -2,7 +2,7 @@ import json
 import re
 import subprocess
 
-from lore.repos import git
+from lore.repos import git, merged
 
 
 def read_json(path):
@@ -11,7 +11,7 @@ def read_json(path):
 
 def read_commits(repo):
     output = subprocess.run(
-        ["git", "log", "--reverse", "--date=short", "--format=%h%x1f%ad%x1f%ae%x1f%s"],
+        ["git", "log", "--reverse", "--date=short", "--format=%h%x1f%ad%x1f%ae%x1f%s", merged(repo)],
         cwd=repo, check=True, capture_output=True, text=True,
     ).stdout
     return [line.split("\x1f") for line in output.splitlines()]
@@ -66,7 +66,7 @@ def collect_changed_files(db, source):
     for repo in sorted((source / "repos").iterdir()):
         number = None
         log = git(repo, "-c", "core.quotepath=off", "log", "--no-renames", "--name-only",
-                  "--format=%x1f%s") or ""
+                  "--format=%x1f%s", merged(repo)) or ""
         for line in log.splitlines():
             if line.startswith("\x1f"):
                 number = pr_number(line)

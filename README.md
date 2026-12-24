@@ -29,7 +29,8 @@ It will be an MCP server, so people can ask from the AI assistant they already u
 - [x] Ten [harder questions](company/large/hard_questions.yaml) about the whole company, written in advance
 - [x] A tool for questions about the whole company
 - [x] Third comparison: with Lore beside the raw files, [as correct, faster and cheaper](docs/comparison.md)
-- [ ] Updating automatically after every merge
+- [x] Updating automatically after every merge to a local copy of the repositories
+- [ ] Starting the update from a real GitHub webhook
 
 ## Run it
 
@@ -42,8 +43,19 @@ uv run lore history reports-api             # what happened in one service
 uv run lore people reports-api              # what each person did in it
 uv run lore owners                          # which team is responsible for each service
 uv run lore not-ours reports-api --as michal   # a team corrects a decision (also: confirm, assign)
+uv run lore watch                           # update after every merge, and print what changed
 uv run python -m unittest discover tests    # run the checks
 ```
+
+### See an automatic update
+
+Keep `uv run lore watch` running in one terminal. In another, run `uv run python company/merge.py`, which merges one more pull request. A few seconds later the first terminal prints:
+
+```
+billing-api: moved (Replace legacy-auth with Keycloak)
+```
+
+`uv run python company/build.py` returns to the original company.
 
 ## Ask from an AI assistant
 
@@ -59,6 +71,7 @@ uv run python -m unittest discover tests    # run the checks
 | `responsible_team` | Which team is responsible, and how we know |
 | `current_state` | Which services have moved, and which documents are out of date |
 | `company_overview` | What needs attention: ownership, access, knowledge at risk, old documents |
+| `recent_changes` | What Lore noticed lately, without being asked |
 | `what_happened` | What changed, who did what, and what may explain why |
 
 ## Where things are

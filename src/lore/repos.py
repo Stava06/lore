@@ -1,14 +1,52 @@
+import json
+import re
 import subprocess
+import threading
+from contextlib import contextmanager
 
 import yaml
+
+# A commit never changes, so what Git says about one can be remembered.
+ONE_COMMIT = re.compile(r"[0-9a-f]{7,40}\^?(:.+)?")
+_memory = threading.local()  # the background update has its own
+
+
+@contextmanager
+def remember_commits(db):
+    """Keep what Git says about each commit, so that only new commits are read again."""
+    _memory.db = db
+    try:
+        yield
+    finally:
+        _memory.db = None
 
 
 def git(repo, *args):
     """Return the output, or None when Git cannot answer."""
     if not repo.is_dir():
         return None
+    key, memory = None, getattr(_memory, "db", None)
+    if memory and any(ONE_COMMIT.fullmatch(arg) for arg in args):
+        key = (repo.name, json.dumps(args))
+        saved = memory.execute(
+            "SELECT output FROM git_answers WHERE repo = ? AND args = ?", key).fetchone()
+        if saved:
+            return saved[0]
     result = subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True)
-    return result.stdout if result.returncode == 0 else None
+    if result.returncode != 0:
+        return None
+    if key:
+        memory.execute("INSERT INTO git_answers VALUES (?, ?, ?)", (*key, result.stdout))
+    return result.stdout
+
+
+def merged(repo):
+    """Return the newest commit on main. Work on other branches is not true yet."""
+    for branch in ("refs/heads/main", "HEAD"):
+        commit = git(repo, "rev-parse", "--verify", "--quiet", branch)
+        if commit:
+            return commit.strip()
+    return None
 
 
 def read_settings(repo, commit, file):

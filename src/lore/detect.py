@@ -1,14 +1,15 @@
 """Find migrations by noticing the same setting change in several services."""
 
+import re
 from collections import defaultdict
 
 from lore.collect import pr_number, read_json
-from lore.repos import git, read_settings
+from lore.repos import git, merged, read_settings
 
 
 def setting_changes(repo):
     """Yield every setting whose value was changed, from the whole history."""
-    for commit in git(repo, "log", "--reverse", "--format=%h").split():
+    for commit in git(repo, "log", "--reverse", "--format=%h", merged(repo)).split():
         files = git(repo, "diff-tree", "--no-commit-id", "--name-only",
                     "--diff-filter=M", "-r", commit).splitlines()
         for file in files:
@@ -19,6 +20,11 @@ def setting_changes(repo):
             for key in before.keys() & after.keys():
                 if before[key] != after[key]:
                     yield commit, (file, key, before[key], after[key])
+
+
+def is_tuning(*values):
+    """Changing a number or turning something on is not a move to something else."""
+    return all(re.fullmatch(r"-?[\d.]+|true|false|none", value, re.I) for value in values)
 
 
 def is_migration(changes):
@@ -47,7 +53,7 @@ def detect_topics(db, source):
                        (repo.name, commit, *change))
 
     for (file, key, old, new), found in changes.items():
-        if not is_migration(found):
+        if is_tuning(old, new) or not is_migration(found):
             continue
         used = [ticket for _, _, ticket in found if ticket]
         ticket = max(sorted(set(used)), key=used.count, default=None)
