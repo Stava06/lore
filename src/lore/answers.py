@@ -6,6 +6,7 @@ import re
 from lore.collect import read_json
 from lore.conversations import about_the_words, around_the_change, show
 from lore.corrections import what_people_said
+from lore.gaps import shown_reason
 from lore.statements import shown
 
 SKIP = {"the", "and", "for", "how", "who", "what", "why", "with", "does", "was", "are"}
@@ -186,6 +187,8 @@ def what_happened(db, source, about, model_ready=True):
             "review_comments": [{"by": names.get(review["by"], review["by"]),
                                  "comment": review["comment"]} for review in pr["reviews"]],
             "people": people,
+            "reason": shown_reason(db, service, number) or {
+                "known": None, "note": "Lore did not look for the reason. It may be in the texts above."},
             "code_change": change[:MAX_CHANGE],
         })
     conversations, all_shown = show(close, talked, names)
