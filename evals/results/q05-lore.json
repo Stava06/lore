@@ -1,0 +1,29 @@
+{
+  "id": "q05",
+  "setup": "lore",
+  "model": "claude-opus-5-6",
+  "question": "Is the \"Creating a new organization\" page still correct?",
+  "reply": "No, the page is out of date. It was last updated on 2025-03-10 and still says legacy-auth, but organizations-api moved to Keycloak on 2026-04-14 (organizations-api#1, IDN-4).\n\n**What changed:** every organization now needs its own Keycloak realm, and it must exist before organizations-api starts. If it's missing, startup fails with `realm '<organization>' not found` (organizations-api#2).\n\n**Not sure about:**\n- I only saw that the page is flagged as outdated, not its full text, so I can't say whether the other steps are right.\n- I found no recorded steps for creating a realm, or who has Keycloak access to do it.\n\n**Who to ask:** Maya Levin (Identity) wrote both changes and is the only person recorded as able to explain them. Check with Maya before following the page.",
+  "seconds": 8.1,
+  "tool_calls": [
+    {
+      "tool": "mcp__lore__current_state",
+      "input": {}
+    },
+    {
+      "tool": "mcp__lore__what_happened",
+      "input": {
+        "about": "creating organization"
+      }
+    },
+    {
+      "tool": "mcp__lore__who_knows",
+      "input": {
+        "about": "organization creation"
+      }
+    }
+  ],
+  "input_tokens": 9365,
+  "output_tokens": 413,
+  "refused_tools": 0
+}

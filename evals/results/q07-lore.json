@@ -1,0 +1,31 @@
+{
+  "id": "q07",
+  "setup": "lore",
+  "model": "claude-opus-5-6",
+  "question": "Who knows how the report export works?",
+  "reply": "**Ask Dana Cohen first** (Backend Developer, Reports). Dana built the export (reports-api#1), fixed the empty-file bug (#3), and reviewed the latest change (#4).\n\nOthers who can help:\n- **Michal Arbel** (Team Lead, Reports): helped design the original export (#1) and reviewed the fix (#3).\n- **Omer Dayan** (Backend Developer, Billing): added the currency column (#4), so ask Omer about that part only.\n\n**Not sure about:**\n- **Which team owns it.** Lore points to Reports based on recent work, but no one has confirmed this, and the ownership record still says Growth.\n- **Why the \"new-export\" flag was removed** in March 2026 (#2). No reason was recorded, and the author has left the company.",
+  "seconds": 7.6,
+  "tool_calls": [
+    {
+      "tool": "mcp__lore__who_knows",
+      "input": {
+        "about": "report export"
+      }
+    },
+    {
+      "tool": "mcp__lore__responsible_team",
+      "input": {
+        "about": "report export"
+      }
+    },
+    {
+      "tool": "mcp__lore__what_happened",
+      "input": {
+        "about": "report export"
+      }
+    }
+  ],
+  "input_tokens": 9712,
+  "output_tokens": 424,
+  "refused_tools": 0
+}

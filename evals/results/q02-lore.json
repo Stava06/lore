@@ -1,0 +1,31 @@
+{
+  "id": "q02",
+  "setup": "lore",
+  "model": "claude-opus-5-6",
+  "question": "Who can help me with Keycloak?",
+  "reply": "**Ask Maya Levin** (Backend Developer, Identity team).\n\n- Maya introduced Keycloak in identity-api (identity-api#1, Nov 2025).\n- They then moved four more services to it: organizations-api#1, chat-api#1, notifications-api#1 and dashboard-api#1.\n- Maya is the only person recorded with Keycloak admin access.\n\n**No recorded backup:** Lore shows Maya as the only person who knows Keycloak. Ron Shaked and Dana Cohen only approved the pull requests, so I wouldn't count on them for this.\n\n**Not sure about:**\n- Whether Maya is available right now.\n- Whether others have Keycloak knowledge that isn't recorded.\n- Which team formally owns Keycloak itself. The records only cover the services using it.\n\nIf your problem is a service failing at startup, note that organizations-api needs a realm for each organization before it starts (organizations-api#1).",
+  "seconds": 8.6,
+  "tool_calls": [
+    {
+      "tool": "mcp__lore__who_knows",
+      "input": {
+        "about": "keycloak"
+      }
+    },
+    {
+      "tool": "mcp__lore__responsible_team",
+      "input": {
+        "about": "keycloak"
+      }
+    },
+    {
+      "tool": "mcp__lore__what_happened",
+      "input": {
+        "about": "keycloak"
+      }
+    }
+  ],
+  "input_tokens": 10614,
+  "output_tokens": 479,
+  "refused_tools": 0
+}

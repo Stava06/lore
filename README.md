@@ -21,7 +21,8 @@ It will be an MCP server, so people can ask from the AI assistant they already u
 - [x] Letting a team correct a decision, and remembering it
 - [x] MCP server with four read-only tools
 - [ ] Correcting a decision from the assistant
-- [ ] Comparing the same assistant with and without Lore
+- [x] First comparison with and without Lore: cheaper and faster, [not clearly more correct](docs/comparison.md)
+- [ ] Repeating the comparison on a larger company
 
 ## Run it
 

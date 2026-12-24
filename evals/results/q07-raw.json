@@ -1,0 +1,63 @@
+{
+  "id": "q07",
+  "setup": "raw",
+  "model": "claude-opus-5-6",
+  "question": "Who knows how the report export works?",
+  "reply": "**Ask Dana Cohen (Backend Developer, Reports).** Dana built the export in October 2025, fixed the empty-report bug in June 2026, and reviewed the other two changes to it, most recently in August.\n\n**Backup: Michal Arbel (Reports team lead).** Michal reviewed Dana's two changes and raised the timeout and shared-link access concerns.\n\nOmer Dayan (Billing) added the currency setting, so can help with that part only.\n\n**Not sure about:**\n- The service list says \"Growth\" owns `reports-api`, but nobody in HR is on a Growth team. It may be an old name for Reports; Michal or Tamar Golan could confirm.\n- I can't tell whether Michal's two concerns were addressed. The export code I can see doesn't show either.\n- This is based on code and review history; I haven't checked anyone's availability.",
+  "seconds": 15.1,
+  "tool_calls": [
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cd build; ls -la . repos; wc -c *.json; grep -rniE \"export\" --include=*.json . | cut -c1-600 | head -80; for r in repos/*; do echo \"== $r\"; git -C $r ls-files | grep -iE \"export|report|owner\"; done",
+        "description": "Survey company data and search for export mentions"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "ls -la build build/repos; wc -c build/*.json",
+        "description": "List company data files"
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "export",
+        "path": "build",
+        "-i": true,
+        "output_mode": "count"
+      }
+    },
+    {
+      "tool": "Glob",
+      "input": {
+        "pattern": "build/repos/**/*{xport,eport,OWNERS}*"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cat build/access.json build/documents.json build/hr.json build/pull_requests.json build/services.json build/slack.json build/tickets.json",
+        "description": "Show all company JSON data"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git -C build/repos/reports-api log --all --stat --format='%h %an <%ae> c:%cn %ad %s%n%b' --date=short; ls -la build/repos/reports-api",
+        "description": "Show reports-api commit history"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cat build/repos/reports-api/README.md build/repos/reports-api/export.py; git -C build/repos/reports-api blame --date=short export.py",
+        "description": "Show export code and line authorship"
+      }
+    }
+  ],
+  "input_tokens": 36937,
+  "output_tokens": 1147,
+  "refused_tools": 1
+}
