@@ -185,14 +185,16 @@ class Library:
 
         Up to three sentences stay together, because one of them often explains the others.
         """
-        name_of_change = stems(change["title"])
+        # "Replace A with B" says what was done, like the title of the change itself.
+        names = [stems(change["title"]), stems(change["what_changed"].partition(": ")[2])]
         for name, text in self.sources[id_]["parts"]:
             if NOT_SURE.search(text):
                 continue
             useful = []
             for sentence in split(text):
                 words = stems(sentence)
-                only_a_title = name_of_change <= words and len(sentence.split()) <= 7
+                only_a_title = len(sentence.split()) <= 7 and any(
+                    name and name <= words for name in names)
                 if not (sentence.endswith("?") or len(sentence.split()) < 3 or only_a_title
                         or self.repeated[sentence.lower()] >= REPEATED
                         or sentence.lower().strip(".") in self.descriptions):
@@ -284,16 +286,24 @@ def open_library(db, source):
 def fill_gaps(db, source, model=MODEL):
     """Return False if the model could not be reached."""
     library = open_library(db, source)
+    shared = {}  # services that make the same move under one ticket have one reason
     for service, number, about in find_gaps(db, source):
         title, day, ticket = db.execute("""
             SELECT title, date, ticket FROM pull_requests WHERE service = ? AND number = ?
         """, (service, number)).fetchone()
-        change = {"service": service, "title": title, "date": day, "what_changed": about}
-        start = [f"{service}#{number}", *([ticket] if ticket else [])]
-        try:
-            id_, quote, steps = investigate(db, library, change, start, model)
-        except (URLError, TimeoutError):
-            return False
+        move = (about, ticket) if ticket and " -> " in about else None
+        if move in shared:
+            id_, quote, first = shared[move]
+            steps = [f"the same move as {first}"]
+        else:
+            change = {"service": service, "title": title, "date": day, "what_changed": about}
+            start = [f"{service}#{number}", *([ticket] if ticket else [])]
+            try:
+                id_, quote, steps = investigate(db, library, change, start, model)
+            except (URLError, TimeoutError):
+                return False
+            if move and id_ == ticket:  # what one service wrote may be true only for it
+                shared[move] = id_, quote, f"{service}#{number}"
         db.execute("INSERT INTO reasons VALUES (?, ?, ?, ?, ?, ?, ?)",
                    (service, number, about, id_, library.sources[id_]["date"] if id_ else None,
                     quote, json.dumps(steps)))

@@ -212,7 +212,7 @@ Two groups of cases were written before the search was built. Each was added to 
 - The first version had 11 wrong or invented reasons in 15 cases. The model even obeyed an order that was planted in a document
 - After that run the grading changed: repeated sentences were no longer accepted, and two cases accept a second sentence
 - The mistake in the final group is a later plan ("move it to its own page, because the menu is too long") taken as the original reason. It was not fixed, so the result stays honest
-- **Without the added cases** Lore found 16 reasons in the large company and 5 in the small one. Two of the 21 are wrong: one describes how a feature works, and one repeats the title of the ticket
+- **Without the added cases** Lore found 16 reasons in the large company and 5 in the small one. Two of the 21 were wrong. One repeated the title of the ticket, and is fixed: a title that only names the move is not a reason, and services that make the same move under one ticket now share one reason. The other describes how a feature works, and is still wrong
 
 ### Why there is no agent that searches in rounds
 The first plan was a model that decides again and again where to look. In 25 cases the extra rounds found nothing new and more than doubled the time. They were removed. Following links and filtering in code did the work.

@@ -7,7 +7,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 from lore.database import create
-from lore.gaps import JUDGE, MATCH, PICK, Library, investigate, read_sources, split
+from lore.gaps import JUDGE, MATCH, PICK, Library, fill_gaps, investigate, read_sources, split
 
 CHANGE = {"service": "cart-api", "title": "Add item limits", "date": "2026-03-10",
           "what_changed": "item_limits.py"}
@@ -85,6 +85,28 @@ class GapsTest(unittest.TestCase):
         sources = {"cart-api#1": pr("The limit is checked twice.")}
         self.assertEqual(self.search(sources, verdict="how_it_works")[:2], (None, None))
         self.assertEqual(self.search(sources, choose=0)[:2], (None, None))
+
+    def test_a_ticket_title_that_only_names_the_move_is_not_a_reason(self):
+        change = {**CHANGE, "title": "Move cart-api", "what_changed": "queue: rabbitmq -> kafka"}
+        library = Library({"PLT-1": source("Replace RabbitMQ with Kafka", "RabbitMQ stops every night.")})
+        self.assertEqual([text for _, text in library.candidates("PLT-1", change)],
+                         ["RabbitMQ stops every night."])
+
+    def test_the_same_move_is_explained_once(self):
+        db = create(":memory:")
+        self.addCleanup(db.close)
+        moves = [("cart-api", 1, "queue: rabbitmq -> kafka"), ("tax-api", 1, "queue: rabbitmq -> kafka"),
+                 ("tax-api", 2, "queue: kafka -> rabbitmq")]
+        for service, number, _ in moves:
+            db.execute("INSERT INTO pull_requests (service, number, title, date, ticket) "
+                       "VALUES (?, ?, 'Move', '2026-03-10', 'PLT-1')", (service, number))
+        library = Library({"PLT-1": source("RabbitMQ stops every night.")})
+        with patch("lore.gaps.find_gaps", return_value=moves), \
+             patch("lore.gaps.open_library", return_value=library), \
+             patch("lore.gaps.investigate", return_value=("PLT-1", "It stops.", [])) as investigate_:
+            self.assertTrue(fill_gaps(db, None))
+        self.assertEqual(investigate_.call_count, 2)  # moving back is a different change
+        self.assertEqual(db.execute("SELECT COUNT(*) FROM reasons WHERE quote = 'It stops.'").fetchone(), (3,))
 
     def test_split(self):
         self.assertEqual(split("One. Two? Three"), ["One.", "Two?", "Three"])
