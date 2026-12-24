@@ -6,6 +6,7 @@ from pathlib import Path
 from lore.corrections import NotAllowed, record, what_people_said
 from lore.overview import company_overview
 from lore.pipeline import after_a_correction, only_one_writer, prepare, update, watch
+from lore.setup import answer, may_answer, open_questions, start
 from lore.statements import shown
 
 SOURCE = Path("build")
@@ -96,6 +97,8 @@ def main() -> None:
         command.add_argument("--as", dest="person", required=True, help="your id")
     commands.add_parser("overview", help="what needs attention in the whole company")
     commands.add_parser("gaps", help="important changes, and why they were made if it is known")
+    setup = commands.add_parser("setup", help="once: settle what Lore could not settle alone")
+    setup.add_argument("--as", dest="person", help="your id. Without it, only show the questions")
     commands.add_parser("watch", help="update after every merge and print what changed")
     commands.add_parser("serve", help="start the MCP server for an AI assistant")
     args = parser.parse_args()
@@ -113,6 +116,10 @@ def main() -> None:
         return
     if args.command in ("confirm", "not-ours", "assign"):
         correct(args)
+        return
+
+    if args.command == "setup":
+        run_setup(args.person)
         return
 
     db, model_ready = prepare(SOURCE)
@@ -138,6 +145,67 @@ def show_gaps(db):
             "SELECT service, pr, about, source, quote FROM reasons ORDER BY source IS NULL, service, pr"):
         print(f"{service}#{number} ({about})")
         print(f"    \"{quote}\" ({source})" if source else "    reason not known")
+
+
+def ask_text(question):
+    if question["kind"] == "team":
+        guess = f"Lore thinks {question['team']}." if question["team"] else "Lore could not tell."
+        return (f"Which team is responsible for {question['service']}? "
+                f"The record says {question['record']}. {guess}")
+    return f"Why was this done: {question['title']} ({question['service']}#{question['pr']})?"
+
+
+def run_setup(person):
+    with only_one_writer(SOURCE):
+        db, model_ready = update(SOURCE)
+        if not model_ready:
+            sys.exit("Start the local model first. Without it, Lore would ask about things it can find alone.")
+        start(db)
+        questions = open_questions(db)
+        names = dict(db.execute("SELECT id, name FROM people WHERE active = 1"))
+        mine = [q for q in questions if person and may_answer(db, q, person)]
+        db.close()
+
+    if person is None:
+        for kind, title in (("team", "To settle"), ("reason", "Optional: reasons that nobody wrote down")):
+            group = [q for q in questions if q["kind"] == kind]
+            if group:
+                print(f"{title} ({len(group)})")
+            for who in dict.fromkeys(q["ask"] for q in group):
+                print(f"  {names.get(who, 'Nobody to ask')}: uv run lore setup --as {who}")
+                for question in group:
+                    if question["ask"] == who:
+                        print(f"    - {ask_text(question)}")
+        print("Lore works without these answers." if questions else "The setup is finished.")
+        return
+    if person not in names:
+        sys.exit(f"{person} does not work here.")
+
+    print(f"Questions for {names[person]}: {len(mine)}. Press Enter to skip one. It will not be asked again."
+          if mine else f"There is nothing to ask {names[person]}.")
+    for place, question in enumerate(mine, 1):
+        print(f"\n{place}. {ask_text(question)}")
+        while True:
+            try:
+                text = input("   yes / no / name of the team: " if question["kind"] == "team" else "   ")
+            except (EOFError, KeyboardInterrupt):
+                print("\nStopped. The other questions are still open.")
+                return
+            # Nothing is locked while a person is thinking, so everything is checked again here.
+            with only_one_writer(SOURCE):
+                db, _ = update(SOURCE)
+                try:
+                    answer(db, question["id"], person, text)
+                    after_a_correction(db, SOURCE)
+                    break
+                except NotAllowed as problem:
+                    print(f"   {problem}")
+                    if question["id"] not in {q["id"] for q in open_questions(db)}:
+                        break
+                finally:
+                    db.close()
+    if mine:
+        print("\nSaved. Lore continues alone from here.")
 
 
 def correct(args):

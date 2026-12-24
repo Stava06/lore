@@ -17,6 +17,7 @@ from lore.collect import pr_number, read_json
 from lore.detect import is_tuning
 from lore.model import ask
 from lore.overview import knowledge_at_risk
+from lore.setup import told_reasons
 from lore.understand import MODEL
 
 TRIES = 3        # sentences the model may choose from one group of sources
@@ -308,7 +309,16 @@ def fill_gaps(db, source, model=MODEL):
                    (service, number, about, id_, library.sources[id_]["date"] if id_ else None,
                     quote, json.dumps(steps)))
         db.commit()
+    use_what_people_told(db)
     return True
+
+
+def use_what_people_told(db):
+    """An answer from the setup fills a gap. A reason that was written at the time stays."""
+    for (service, number), (who, day, text) in told_reasons(db).items():
+        db.execute("UPDATE reasons SET source = ?, date = ?, quote = ? "
+                   "WHERE service = ? AND pr = ? AND source IS NULL", (who, day, text, service, number))
+    db.commit()
 
 
 def shown_reason(db, service, number):
@@ -322,7 +332,8 @@ def shown_reason(db, service, number):
         return {"known": False, "note": "Lore searched and found no written reason.",
                 "how_lore_searched": json.loads(steps)}
     return {"known": True, "quote": quote, "source": id_, "date": date,
-            "how_we_know": "written by a person; the local model chose it, not confirmed"}
+            "how_we_know": "told by a person during the setup" if id_.startswith("setup: ") else
+                           "written by a person; the local model chose it, not confirmed"}
 
 
 def changes_without_a_reason(db):

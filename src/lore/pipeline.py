@@ -16,7 +16,7 @@ from lore.classify import classify_all
 from lore.collect import collect
 from lore.database import create
 from lore.detect import detect_topics
-from lore.gaps import fill_gaps
+from lore.gaps import fill_gaps, use_what_people_told
 from lore.ownership import decide_all
 from lore.repos import merged, remember_commits
 from lore.state import check_all
@@ -119,8 +119,9 @@ def notice_changes(db, source, before):
 
 
 def after_a_correction(db, source):
-    """Decide again, and notice what the correction changed."""
+    """Decide again, and notice what the correction or the setup changed."""
     decide_all(db, source)
+    use_what_people_told(db)
     saved = db.execute("SELECT snapshot FROM collected").fetchone()
     if saved:  # missing when the model was not available
         notice_changes(db, source, json.loads(saved[0]))
