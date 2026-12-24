@@ -1,0 +1,71 @@
+{
+  "id": "q09",
+  "setup": "raw",
+  "model": "claude-opus-5-6",
+  "question": "What happened to the new-export flag?",
+  "reply": "The `new-export` flag was removed from the code on 2026-03-12, and report export stayed. The code no longer checks any flag before exporting.\n\n- **2025-10-14:** Dana Cohen added report export behind the flag, for your ticket REP-12 (reports-api PR #1).\n- **2026-03-12:** Amir Katz removed the flag check in \"remove stale flag\" (PR #2), approved by Dana. Export has been updated twice since.\n\n**Not sure about:**\n- Why it was removed then. The PR has no description or ticket; the title only suggests the flag was no longer needed.\n- Whether it was already on for all customers. If not, the removal would have released export to the rest once deployed. I found no flag settings or deployment records.\n\nAmir is no longer active in the HR data, so ask Dana.",
+  "seconds": 14.6,
+  "tool_calls": [
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cd build; ls -R . -I .git | head -60; ls repos; grep -rniE \"new[-_ ]?export\" --include=* . --exclude-dir=.git | cut -c1-1200 | head -60; for r in repos/*; do echo \"== $r\"; git -C $r log --all --date=iso --format='%h %ad %an %s' -i -G'new[-_]?export' ; git -C $r log --all --date=iso --format='%h %ad %an %s %b' -i --grep='export'; done",
+        "description": "Search company data and git history for the new-export flag"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "ls -la build build/repos; grep -rniEo \".{0,500}new[-_ ]?export.{0,700}\" build --exclude-dir=.git | head -60",
+        "description": "List data and search for the new-export flag"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "find build/repos -maxdepth 2 -name .git -exec sh -c 'echo \"== $1\"; git --git-dir=\"$1\" log --all --date=iso --format=\"%h %ad %an %s %b\" -i -G\"new[-_]?export\"; echo \"-- msg\"; git --git-dir=\"$1\" log --all --date=iso --format=\"%h %ad %an %s %b\" -i --grep=export' _ {} \\;",
+        "description": "Search git histories for export flag changes"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cat build/pull_requests.json build/tickets.json build/slack.json build/documents.json build/services.json build/access.json build/hr.json",
+        "description": "Show all company JSON data"
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "new[-_ ]?export|flag",
+        "path": "build/repos",
+        "-i": true,
+        "output_mode": "content"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git -C build/repos/reports-api log --all --date=iso --stat -p",
+        "description": "Show reports-api history with diffs"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git -C build/repos/organizations-api log --all --date=iso --stat -p",
+        "description": "Show organizations-api history with diffs"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git -C build/repos/dashboard-api log --all --date=iso --stat -p",
+        "description": "Show dashboard-api history with diffs"
+      }
+    }
+  ],
+  "input_tokens": 39057,
+  "output_tokens": 1428,
+  "refused_tools": 2
+}

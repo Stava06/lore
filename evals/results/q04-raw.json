@@ -1,0 +1,72 @@
+{
+  "id": "q04",
+  "setup": "raw",
+  "model": "claude-opus-5-6",
+  "question": "Which team is responsible for organizations-api?",
+  "reply": "No team officially owns organizations-api. The service registry lists its owner as \"shared\", and on 2026-09-08 Tamar Golan (Engineering Manager) wrote in Slack: \"there is no specific owner. Maybe try Identity?\"\n\n**In practice, Identity is the best team to ask.** Maya Levin (Identity) made both changes to it this year: the Keycloak move in April and the clearer missing-realm error in July. Both were under Identity tickets (IDN-4, IDN-17). Maya is also the only listed Keycloak admin, which matters if your issue is a missing realm.\n\n**Not sure:**\n- Whether Identity has agreed to own it. Maya's work may just reflect the Keycloak migration, which covered several services.\n- Whether ownership was settled after September; I found nothing newer.\n\nTamar would be the person to confirm or assign an owner.",
+  "seconds": 12.5,
+  "tool_calls": [
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cd build; ls -la . repos; grep -rIl \"organizations-api\" . --exclude-dir=.git | head -50; ls repos/organizations-api; cat repos/organizations-api/{README.md,CODEOWNERS,.github/CODEOWNERS}; git -C repos/organizations-api log --format='%ad %an %s' --date=short | head -20"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cd build; for f in *.json; do echo \"== $f\"; python3 -I - \"$f\" <<'E'\nimport json,sys\nd=json.load(open(sys.argv[1]))\ndef w(x,p):\n    if isinstance(x,list):\n        for i in x:w(i,p)\n    elif isinstance(x,dict):\n        s=json.dumps(x)\n        if 'organizations-api' in s:\n            if len(s)<2500: print(p,s[:1200])\n            else:\n                for k,v in x.items(): w(v,p+'/'+k)\nw(d,'')\nE\ndone | head -c 28000"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "ls -la build build/repos"
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "organizations-api",
+        "path": "build",
+        "output_mode": "count"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "grep -n -B12 -A25 \"organizations-api\" build/services.json | head -300"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cat build/access.json build/documents.json build/hr.json build/pull_requests.json build/slack.json build/tickets.json"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "find build/repos/organizations-api build/repos/reports-api -type f -not -path \"*/.git/*\""
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git -C build/repos/organizations-api log --stat --date=short"
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": ".",
+        "path": "build/repos/organizations-api",
+        "output_mode": "content",
+        "glob": "!.git/**"
+      }
+    }
+  ],
+  "input_tokens": 37671,
+  "output_tokens": 1272,
+  "refused_tools": 2
+}

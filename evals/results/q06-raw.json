@@ -1,0 +1,71 @@
+{
+  "id": "q06",
+  "setup": "raw",
+  "model": "claude-opus-5-6",
+  "question": "Which services have not moved to Keycloak yet?",
+  "reply": "Three of the eight services have not moved to Keycloak yet:\n\n- **billing-api**\n- **payments-api**\n- **reports-api**\n\nTheir `config.yaml` files on `main` still say `auth: legacy-auth`, and none has a migration pull request or another branch in the repos.\n\nThe other five have moved: identity-api, organizations-api, chat-api, notifications-api and dashboard-api. The last was dashboard-api, on 2026-07-15, and I found no migration PRs since then.\n\n**Not sure about:**\n- I only see the repos, not production, so the running configuration could differ.\n- I found no plan or dates for the remaining three. The ticket (IDN-4) has no status field, so I can't tell whether work is paused or happening outside these records.",
+  "seconds": 15.6,
+  "tool_calls": [
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cd build; ls -la . repos; wc -c *.json; grep -rilE \"keycloak\" . --exclude-dir=.git | head -100",
+        "description": "List data and files mentioning Keycloak"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cat access.json documents.json pull_requests.json services.json slack.json tickets.json hr.json; cd repos; for r in *; do echo \"=== $r\"; git -C $r status -sb; git -C $r log --all --format='%h %ad %an %d %s' --date=short; (cd $r; find . -type f -not -path './.git/*' | while read f; do echo \"--- $f\"; head -c 3000 \"$f\"; done); done",
+        "description": "Show all JSON data, repo histories and files"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cat access.json documents.json pull_requests.json services.json slack.json tickets.json hr.json",
+        "description": "Show all JSON data"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "find repos -type f -not -path '*/.git/*' -exec tail -n +1 -v {} +",
+        "description": "Show all repository working files"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "find repos -mindepth 1 -maxdepth 1 -type d -print -exec git -C {} log --all --date=short --format='%h %ad %an %d %s' \\; -exec git -C {} status -sb \\;",
+        "description": "Show commit history and branches of each repository"
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": ".*",
+        "path": "/private/var/folders/5f/23j4z96x38schr0fk4x3fcjm0000gn/T/company-beax710c/build/repos",
+        "output_mode": "content",
+        "head_limit": 600
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git -C repos/billing-api log --all --date=short --stat --format='%h %ad %an %d %s %b'; git -C repos/payments-api log --all --date=short --stat --format='%h %ad %an %d %s %b'; git -C repos/reports-api log --all --date=short --stat --format='%h %ad %an %d %s %b'",
+        "description": "Show history of billing, payments and reports repos"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git -C repos/identity-api log --all --date=short --format='%h %ad %an %d %s %b'; git -C repos/organizations-api log --all --date=short --format='%h %ad %an %d %s %b'; git -C repos/chat-api log --all --date=short --format='%h %ad %an %d %s %b'; git -C repos/notifications-api log --all --date=short --format='%h %ad %an %d %s %b'; git -C repos/dashboard-api log --all --date=short --format='%h %ad %an %d %s %b'",
+        "description": "Show history of the other five repos"
+      }
+    }
+  ],
+  "input_tokens": 52160,
+  "output_tokens": 1635,
+  "refused_tools": 3
+}

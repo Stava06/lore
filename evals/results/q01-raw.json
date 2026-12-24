@@ -1,0 +1,62 @@
+{
+  "id": "q01",
+  "setup": "raw",
+  "model": "claude-opus-5-6",
+  "question": "organizations-api won't start. It says realm 'northwind' not found. What do I do?",
+  "reply": "The organization `northwind` has no realm in Keycloak, or its name there doesn't match. Since April, every organization needs one before organizations-api starts (organizations-api PR #1).\n\n**What to do**\n1. Ask Maya Levin (Identity) to check for a `northwind` realm in Keycloak and create it if it's missing. Maya wrote the change and is the only Keycloak admin listed.\n2. Restart organizations-api.\n\nDon't follow the \"Creating a new organization\" doc. It dates from March 2025 and still says to use legacy-auth, which this service no longer uses.\n\n**Not sure about**\n- I can't see Keycloak, so I haven't confirmed whether the realm is missing or named differently.\n- `northwind` appears nowhere in the company files, so check that it's a real organization and spelled correctly.\n- I found no documented realm settings; ask Maya.",
+  "seconds": 12.6,
+  "tool_calls": [
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cd build; ls . repos; grep -rniI \"northwind\" . --exclude-dir=.git | cut -c1-600 | head -60",
+        "description": "List company data and search for northwind"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cd build; grep -rniIE \"realm\" . --exclude-dir=.git | cut -c1-500 | head -80",
+        "description": "Search for realm mentions"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "pwd; cat pull_requests.json; ls -laR repos/organizations-api repos/identity-api | grep -v '\\.git/' | head -80; cat repos/organizations-api/startup.py; for r in organizations-api identity-api; do git -C repos/$r log --stat | head -60; done",
+        "description": "Show pull requests, repo files and history"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "wc -c *.json; grep -niE -B8 -A8 \"keycloak|organizations-api|identity-api|Noa Friedman\" access.json documents.json hr.json services.json slack.json tickets.json | cut -c1-900 | head -400",
+        "description": "Search records for Keycloak, services and Noa"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cat pull_requests.json hr.json tickets.json services.json",
+        "description": "Show pull requests, HR, tickets and services"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "ls -la repos/organizations-api repos/identity-api; cat repos/organizations-api/*; cat repos/identity-api/*",
+        "description": "Show repository files"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git -C repos/organizations-api log --stat; git -C repos/identity-api log --stat",
+        "description": "Show git history of both services"
+      }
+    }
+  ],
+  "input_tokens": 39668,
+  "output_tokens": 1186,
+  "refused_tools": 1
+}

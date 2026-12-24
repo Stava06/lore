@@ -1,0 +1,59 @@
+{
+  "id": "q10",
+  "setup": "raw",
+  "model": "claude-opus-5-6",
+  "question": "Why was the new-export flag removed?",
+  "reply": "The only recorded reason is the title of the change: \"remove stale flag\". Amir Katz removed it from reports-api on 2026-03-12 (PR #2), with no description or linked ticket. Dana Cohen approved it with just \"Looks good\".\n\n**What changed:** the export code used to run only when the flag was on. Now it always runs, so export itself was kept.\n\n**My guess:** the export, added in October 2025 for your ticket REP-12, was fully rolled out, so the flag was no longer needed.\n\n**Not sure:** I found no record of the rollout or the flag's state at removal. If it was still off for some customers, this change would have turned export on for them.\n\nAmir is no longer active in the HR data, so ask Dana, who also wrote the original export.",
+  "seconds": 11.7,
+  "tool_calls": [
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cd build; ls -la . repos; grep -rniE \"new[-_ ]?export\" . --include=* --exclude-dir=.git | cut -c1-1200 | head -60; for r in repos/*; do echo \"== $r\"; git -C $r log --all --date=iso --format='%h %ad %an %s%n%b' -i --grep='new.\\?export' ; git -C $r log --all --format='%h %ad %an %s' -G'new[-_]?export' -i; done",
+        "description": "Search company data and git history for the flag"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "ls -la build build/repos",
+        "description": "List company data and repositories"
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": ".{0,400}new[-_ ]?export.{0,600}",
+        "path": "build",
+        "-i": true,
+        "-o": true,
+        "output_mode": "content",
+        "head_limit": 60
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cat build/pull_requests.json build/tickets.json build/slack.json build/documents.json build/services.json build/hr.json build/access.json",
+        "description": "Print the company JSON files"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git -C build/repos/reports-api log --all --date=iso -p",
+        "description": "Show full history of the reports repository"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git -C build/repos/dashboard-api log --all --date=iso --stat; git -C build/repos/organizations-api log --all --date=iso --stat",
+        "description": "Show history of dashboard and organizations repositories"
+      }
+    }
+  ],
+  "input_tokens": 37649,
+  "output_tokens": 1079,
+  "refused_tools": 1
+}

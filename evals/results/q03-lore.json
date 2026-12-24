@@ -1,0 +1,31 @@
+{
+  "id": "q03",
+  "setup": "lore",
+  "model": "claude-opus-5-6",
+  "question": "Who has access to create a realm?",
+  "reply": "**Maya Levin** (Backend Developer, Identity) is the only person Lore lists with Keycloak admin access (`keycloak_admin`), so ask Maya to create the realm. Maya also did the Keycloak migrations.\n\nIf this is for a new organization, its realm must exist before `organizations-api` starts (organizations-api#1). Otherwise startup fails with `realm '<organization>' not found` (organizations-api#2).\n\n**Not sure about:**\n- Lore doesn't explicitly say who can create realms. I'm inferring it from the admin access.\n- I can't see Keycloak itself, so there may be other admins or service accounts that aren't recorded.\n- I found no backup person or documented process for requesting a realm.\n\nRon Shaked approved the organizations-api change, but isn't listed as having access.",
+  "seconds": 7.7,
+  "tool_calls": [
+    {
+      "tool": "mcp__lore__who_knows",
+      "input": {
+        "about": "keycloak realm"
+      }
+    },
+    {
+      "tool": "mcp__lore__who_knows",
+      "input": {
+        "about": "keycloak"
+      }
+    },
+    {
+      "tool": "mcp__lore__what_happened",
+      "input": {
+        "about": "realm"
+      }
+    }
+  ],
+  "input_tokens": 9505,
+  "output_tokens": 436,
+  "refused_tools": 0
+}

@@ -87,3 +87,6 @@ Lore collects again on every question. This keeps answers current and takes unde
 Correcting a decision is not available through the server yet, because it needs a real identity. The assistant still writes the final wording, so it can misreport a correct answer.
 
 Search is by key words. A question in completely different words finds nothing. The comparison will show whether search by meaning is needed.
+
+## 16. The first comparison does not prove Lore yet
+Lore was clearly correct on 10 of 10 questions and raw files on 8 of 10, with 2 debatable. It was cheaper and faster, but the company is small enough to read whole. The next test is a larger company, before adding more features. Details in [comparison.md](comparison.md).
