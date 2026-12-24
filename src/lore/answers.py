@@ -7,6 +7,7 @@ from lore.collect import read_json
 from lore.corrections import what_people_said
 
 SKIP = {"the", "and", "for", "how", "who", "what", "why", "with", "does", "was", "are"}
+MAX_CHANGE = 2000  # characters
 KNOWS = ("introduced", "designed", "fixed", "extended", "reviewed")
 STATUS = {
     "registered": "from the company's ownership record",
@@ -24,7 +25,7 @@ def find_pull_requests(db, about):
     """Return (rows, exact). Exact means every word was found."""
     words = key_words(about)
     rows = db.execute("""
-        SELECT service, number, date, title, description, ticket, ticket_title, text
+        SELECT service, number, date, title, description, ticket, ticket_title, change, text
         FROM pull_requests ORDER BY date
     """).fetchall()
     scored = [(sum(word in row[-1] for word in words), row) for row in rows]
@@ -150,7 +151,7 @@ def what_happened(db, about, model_ready=True):
     if not found:
         return nothing(about)
     events = []
-    for service, number, date, title, description, ticket, ticket_title, _ in found:
+    for service, number, date, title, description, ticket, ticket_title, change, _ in found:
         people = [
             {"name": name, "part": part, "did": kind, "still_works_here": bool(active)}
             for name, active, part, kind in db.execute("""
@@ -164,5 +165,6 @@ def what_happened(db, about, model_ready=True):
             "description": description or "not recorded",
             "reason": f"{ticket}: {ticket_title}" if ticket else "not recorded",
             "people": people,
+            "code_change": change[:MAX_CHANGE],
         })
     return {"found": True, "events": events, "not_known": note(exact, model_ready)}

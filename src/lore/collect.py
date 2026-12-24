@@ -69,8 +69,8 @@ def collect_pull_requests(db, source, pull_requests):
         key = (pr["service"], pr["number"])
         change = ""
         if key in commits:
-            change = git(source / "repos" / pr["service"], "show", "--format=", commits[key]) or ""
+            change = git(source / "repos" / pr["service"], "show", "-w", "--format=", commits[key]) or ""
         row = [*key, pr.get("date"), pr.get("title", ""), pr.get("description", ""),
-               pr["ticket"], tickets.get(pr["ticket"])]
-        text = " ".join(str(value) for value in [*row, change] if value).lower()
-        db.execute("INSERT INTO pull_requests VALUES (?, ?, ?, ?, ?, ?, ?, ?)", (*row, text))
+               pr["ticket"], tickets.get(pr["ticket"]), change]
+        text = " ".join(str(value) for value in row if value).lower()
+        db.execute("INSERT INTO pull_requests VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)", (*row, text))

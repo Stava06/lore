@@ -65,6 +65,7 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
         events = (await self.ask("what_happened", about="new-export flag"))["events"]
         self.assertEqual((events[-1]["source"], events[-1]["reason"]),
                          ("reports-api#2", "not recorded"))
+        self.assertIn('-    if flag_enabled("new-export"):', events[-1]["code_change"])
 
     async def test_current_state_and_outdated_document(self):
         migration = (await self.ask("current_state"))["migrations"][0]
