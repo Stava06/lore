@@ -1,0 +1,23 @@
+# Written after the rules were adjusted to statements.yaml, and before they ran on these.
+# Do not adjust anything to these cases. Write new ones instead.
+
+- messages: [[dafna, "Decision from today's meeting: refunds-api belongs to Checkout."]]
+  expect: [refunds-api, Checkout, states, true]
+- messages: [[ziv, "Invoicing is in charge of payouts-api starting this week."]]
+  expect: [payouts-api, Invoicing, states, true]
+- messages: [[carmel, "Whose is webhooks-api?"], [alon, "Ours."]]
+  expect: [webhooks-api, Integrations, states, true]
+- messages: [[roni, "Text messages are Messaging's responsibility, please open tickets there."]]
+  expect: [sms-worker, Messaging, states, true]
+- messages: [[keren, "Payments took over the on-call phone for orders-api for one night."]]
+  expect: null
+- messages: [[hagar, "Reports might own metrics-worker, I'm not sure."]]
+  expect: [metrics-worker, Reports, suggests, false]
+- messages: [[einat, "Platform owns devices-api now."]]  # Mobile cannot speak for Platform.
+  expect: [devices-api, Platform, states, false]
+- messages: [[matan, "Catalog is not responsible for search-api, please stop asking us."]]
+  expect: [search-api, Catalog, denies, false]
+- messages: [[eli, "Platform merged a small change in inventory-api."]]
+  expect: null
+- messages: [[itay, "Do we own permissions-api or does Platform?"]]
+  expect: null

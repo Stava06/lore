@@ -5,7 +5,8 @@ from collections import Counter, defaultdict
 
 from lore.classify import load_migrations
 from lore.collect import pr_number, read_json
-from lore.corrections import what_people_said
+from lore.corrections import manages, what_people_said
+from lore.statements import latest_statement
 
 # Which kind of evidence each involvement gives.
 # Cleaning up and approving without comments are not here, so they never count.
@@ -92,6 +93,18 @@ def manager_to_ask(db, team):
     return row[0] if row else None
 
 
+def listen(db, service, registered, active_teams, allowed_teams):
+    """Let a clear Slack statement decide. Return (team, status) or None."""
+    said = latest_statement(db, service, allowed_teams)
+    if said is None or said[0] == registered:
+        return None
+    team, person = said
+    if registered in active_teams and not manages(db, person, registered):
+        # Taking a service from a team that still exists needs that team's manager.
+        return registered, "needs_manager"
+    return team, "stated"
+
+
 def without_teams(evidence, refused):
     return {kind: {team: prs for team, prs in teams.items() if team not in refused}
             for kind, teams in evidence.items()}
@@ -107,9 +120,11 @@ def decide_all(db, source):
         if settled and settled[0] in teams:
             (team, confirmed_by), status = settled, "confirmed"
         else:
-            team, status = decide(registered, teams - refused,
-                                  without_teams(every[service], refused),
-                                  without_teams(without[service], refused))
+            team, status = (
+                listen(db, service, registered, teams, teams - refused)
+                or decide(registered, teams - refused,
+                          without_teams(every[service], refused),
+                          without_teams(without[service], refused)))
         evidence = {kind: {name: sorted(prs) for name, prs in found.items()}
                     for kind, found in sorted(every[service].items())}
         ask = manager_to_ask(db, team) if status == "needs_manager" else None

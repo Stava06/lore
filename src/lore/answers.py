@@ -5,6 +5,7 @@ import re
 
 from lore.collect import read_json
 from lore.corrections import what_people_said
+from lore.statements import shown
 
 SKIP = {"the", "and", "for", "how", "who", "what", "why", "with", "does", "was", "are"}
 MAX_CHANGE = 2000  # characters
@@ -12,6 +13,7 @@ KNOWS = ("introduced", "designed", "fixed", "extended", "reviewed")
 STATUS = {
     "registered": "from the company's ownership record",
     "decided": "decided by Lore, not confirmed by people",
+    "stated": "someone who may speak for the team said so in Slack",
     "confirmed": "confirmed by people",
     "needs_manager": "not settled: a manager should decide",
 }
@@ -118,6 +120,7 @@ def responsible_team(db, about, model_ready=True):
             "ownership_record_says": registered,
             "evidence_by_pull_request": json.loads(evidence),
             "confirmed_by": confirmed_by,
+            "said_in_slack": shown(db, service),
             "teams_that_said_not_ours": sorted(what_people_said(db, service)[1]),
             "manager_to_ask": names.get(ask),
         })
