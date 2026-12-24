@@ -4,6 +4,7 @@ import sys
 from pathlib import Path
 
 from lore.corrections import NotAllowed, record, what_people_said
+from lore.overview import company_overview
 from lore.ownership import decide_all
 from lore.pipeline import prepare
 from lore.statements import shown
@@ -94,6 +95,7 @@ def main() -> None:
         if name == "assign":
             command.add_argument("team")
         command.add_argument("--as", dest="person", required=True, help="your id")
+    commands.add_parser("overview", help="what needs attention in the whole company")
     commands.add_parser("serve", help="start the MCP server for an AI assistant")
     args = parser.parse_args()
 
@@ -108,6 +110,8 @@ def main() -> None:
 
     if args.command == "state":
         show_state(db)
+    elif args.command == "overview":
+        print(json.dumps(company_overview(db, SOURCE), indent=2, ensure_ascii=False))
     elif args.command == "history":
         show_history(db, args.service)
     elif args.command == "people":

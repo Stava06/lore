@@ -5,6 +5,8 @@ DROP TABLE IF EXISTS people;
 DROP TABLE IF EXISTS commits;
 DROP TABLE IF EXISTS services;
 DROP TABLE IF EXISTS pull_requests;
+DROP TABLE IF EXISTS changed_files;
+DROP TABLE IF EXISTS setting_changes;
 DROP TABLE IF EXISTS topics;
 DROP TABLE IF EXISTS state;
 DROP TABLE IF EXISTS involvement;
@@ -48,6 +50,21 @@ CREATE TABLE pull_requests (
     ticket_title TEXT,
     change TEXT,      -- the code change
     text TEXT         -- everything above, the ticket and the review comments, for searching
+);
+
+CREATE TABLE changed_files (
+    service TEXT,
+    pr INTEGER,
+    file TEXT
+);
+
+CREATE TABLE setting_changes (
+    service TEXT,
+    hash TEXT,
+    file TEXT,
+    key TEXT,
+    old_value TEXT,
+    new_value TEXT
 );
 
 CREATE TABLE topics (

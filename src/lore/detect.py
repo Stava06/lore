@@ -43,6 +43,8 @@ def detect_topics(db, source):
         for commit, change in setting_changes(repo):
             number = pr_number(titles.get((repo.name, commit), ""))
             changes[change].append((repo.name, commit, ticket_of.get((repo.name, number))))
+            db.execute("INSERT INTO setting_changes VALUES (?, ?, ?, ?, ?, ?)",
+                       (repo.name, commit, *change))
 
     for (file, key, old, new), found in changes.items():
         if not is_migration(found):

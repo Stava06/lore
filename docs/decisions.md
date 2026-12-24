@@ -151,3 +151,15 @@ The assistant already chooses which Lore tool to use, so a router in LangGraph w
 
 - **RAG** can help when a question uses other words than the source, such as "the weekly report arrives twice". To be tested separately
 - **LangGraph** fits a process that waits for a person, such as `ask_expert`
+
+## 24. One tool for the whole company
+`company_overview` returns services without a valid team on record, access of people who left, code that only one person or nobody here understands, and documents that are out of date.
+
+Understanding is measured per file: someone counts if they built, extended or fixed it, designed it, or gave a technical review comment. Cleaning up and approving do not count.
+
+Checked against the large company's truth without an assistant: the right people for all 110 generated features, and all 20 at risk found. This result is too good to expect elsewhere. The generated pull requests use short, clear templates, and the truth uses the same definition of understanding.
+
+The tool was built after the hard questions were known. It has nothing for c03, c04 and c05, on purpose. They show what happens when Lore has no matching tool.
+
+## 25. A search agent for what is missing: later, if the comparison supports it
+When Lore has no answer, an agent could search one specific source, such as Slack or documents, and save what it finds only with a quote that code has checked. The next comparison tests a simple form of this: the assistant has Lore and the raw files, and can look for the rest itself. If that helps, the agent is worth building. If it needs several rounds of searching or has to wait for a person, LangGraph may fit.
