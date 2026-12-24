@@ -243,13 +243,15 @@ In the large company the list has 2 questions to settle, about `files-api` and `
 - Someone who only reviewed a feature may be asked why it was built, and may not know
 - An answer from the setup is not checked again later, even if it becomes outdated
 
-## 31. A screen for showing Lore, not a dashboard product
-`company/screen.py` shows the story of the demo on one page. It is in `company/` and not in `src/lore/`, because it is a way to show Lore. People are meant to ask Lore from the assistant they already use.
+## 31. A chat for showing Lore
+The first version was a dashboard with all the services. People who did not build it could not tell what the product was or what to read first. `company/chat.py` replaces it: one question, one answer.
 
-- **Nothing on the screen is prepared.** The buttons change the temporary company, and the real `lore watch` notices
-- **No new dependencies.** One HTML file and the web server that comes with Python
+- **The model does not write answers.** It only says what a question is about: the kind, the service and the change. Code checks this and writes the answer from what Lore knows. A wrong understanding can lead to an answer about the wrong service, so every answer names the service or the change it is about
+- **The record and the truth appear together.** When the company's record is wrong, the answer says so
+- **Lore speaks first when something changes.** The buttons change the temporary company, and the real `lore watch` notices
 - **Only this computer can open it.** Requests from other sites are refused
+- **It is in `company/` and not in `src/lore/`.** At work, people ask Lore from the assistant they already use
 
 ### Limits
-- The screen fits the small company only, and has no sign-in
-- If another program uses the same local model with different settings, both become much slower, because Ollama loads the model again each time. Before a presentation, close other programs that use it
+- It fits the small company only, has no sign-in, and does not remember earlier questions in the conversation
+- If another program uses the same local model, both become much slower. Before a presentation, close other programs that use it

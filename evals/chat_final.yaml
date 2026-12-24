@@ -1,0 +1,13 @@
+# New questions, written after the instructions were corrected. Do not tune the instructions on them.
+- ["The chatbot keeps answering twice, whose job is it to fix?", team, chat-api]
+- ["Payments fail since this morning", team, payments-api]
+- ["which group looks after customer organizations", team, organizations-api]
+- ["Someone to teach me how sign-in works?", explain, identity-api]
+- ["Who has worked on notifications enough to help me understand them?", explain, notifications-api]
+- ["who can walk me through the dashboard code", explain, dashboard-api]
+- ["How come the bot doesn't reply at night?", why, chat-api#2]
+- ["what's the reason we switched notifications to keycloak", why, notifications-api#1]
+- ["Did something happen this week?", changes, null]
+- ["Where are our biggest knowledge risks?", attention, null]
+- ["How do I cook rice?", other, null]
+- ["Tell me a joke", other, null]

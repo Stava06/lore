@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lore</title>
+<style>
+:root { --wall: #e4eaed; --board: #17443f; --deep: #0f332f; --plate: #fbfcf8; --ink: #14211f;
+  --quiet: #4c5f5c; --on-board: #cfe0dc; --fresh: #f4c445; }
+* { box-sizing: border-box; margin: 0; }
+body { height: 100dvh; display: grid; grid-template-rows: auto 1fr auto; background: var(--wall); color: var(--ink);
+  font: 19px/1.45 "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif; }
+button, input { font: inherit; color: inherit; }
+button { background: none; border: 0; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--fresh); outline-offset: 2px; }
+.column { width: min(820px, 100% - 40px); margin-inline: auto; }
+
+header { padding: 16px 0 12px; }
+header .column { display: flex; align-items: baseline; gap: 16px; }
+header strong { font-size: 26px; letter-spacing: -.02em; }
+#status { color: var(--quiet); font-size: 16px; }
+#restart { margin-left: auto; color: var(--quiet); font-size: 16px; text-decoration: underline; text-underline-offset: 3px; }
+
+#scroll { overflow-y: auto; scrollbar-gutter: stable both-edges; }
+#talk { display: flex; flex-direction: column; gap: 18px; padding: 12px 0 28px; }
+.hello { padding: 20px 0 6px; }
+h1 { font-size: clamp(30px, 4.6vw, 46px); line-height: 1.1; letter-spacing: -.02em; text-wrap: balance; margin-bottom: 14px; }
+.hello p { font-size: 21px; max-width: 58ch; }
+.hello p + p { margin-top: 10px; color: var(--quiet); font-size: 18px; }
+
+.me { align-self: flex-end; background: var(--plate); padding: 11px 18px; border-radius: 16px 16px 3px 16px; max-width: 82%; overflow-wrap: anywhere; }
+.lore { align-self: flex-start; background: var(--board); color: var(--plate); padding: 18px 24px; border-radius: 3px 16px 16px 16px; max-width: 92%; }
+.lore.wait { color: var(--on-board); }
+.title { font-size: 30px; line-height: 1.2; font-weight: 700; letter-spacing: -.01em; }
+.quote { font-size: 23px; line-height: 1.35; font-weight: 600; }
+.lore p + p, .lore ul, .lore details { margin-top: 10px; }
+.lore ul { padding-left: 20px; }
+.lore li + li { margin-top: 5px; }
+.record { border-left: 4px solid var(--fresh); padding-left: 12px; }
+details { font-size: 17px; color: var(--on-board); }
+summary { cursor: pointer; width: fit-content; text-decoration: underline; text-underline-offset: 3px; }
+.event { align-self: center; text-align: center; color: var(--quiet); max-width: 60ch; }
+.event b { display: block; color: var(--ink); }
+
+footer { background: var(--plate); padding: 14px 0 18px; }
+#next { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+#next button { padding: 8px 15px; border-radius: 18px; box-shadow: inset 0 0 0 1.5px var(--board); font-size: 17px; text-align: left; }
+#next button:hover { background: var(--wall); }
+#next button.happen { background: var(--fresh); box-shadow: none; font-weight: 600; }
+#next button.happen:hover { background: #e9b92f; }
+button:disabled { opacity: .5; cursor: default; }
+form { display: flex; gap: 10px; }
+input { flex: 1; min-width: 0; padding: 12px 16px; border: 1.5px solid #8b9c99; border-radius: 6px; background: #fff; }
+input::placeholder { color: #5f716e; }
+form button { background: var(--board); color: #fff; font-weight: 600; padding: 0 24px; border-radius: 6px; }
+form button:hover { background: var(--deep); }
+</style>
+</head>
+<body>
+<header><div class="column"><strong>Lore</strong><span id="status" role="status"></span><button id="restart">Start over</button></div></header>
+<main id="scroll"><div class="column" id="talk" aria-live="polite"></div></main>
+<footer><div class="column">
+  <div id="next"></div>
+  <form id="form"><input id="question" maxlength="300" autocomplete="off" dir="auto" aria-label="Your question" placeholder="Ask about this company"><button id="ask">Ask</button></form>
+</div></footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const FIRST = ["A customer can't export a report. Which team should fix it?", "Who can explain how the report export works?", "What needs our attention?"];
+const WHY = "Why is the chatbot silent at night?";
+let state = null, seen = null, asked = new Set(), waiting = false, acting = false, began = Date.now(), visit = 0, chips = "";
+
+function el(tag, className, ...children) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  node.append(...children.flat().filter(Boolean));
+  return node;
+}
+function add(node) {
+  $("talk").append(node);
+  $("scroll").scrollTo({ top: $("scroll").scrollHeight, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  return node;
+}
+function answer(a) {
+  const proof = [...(a.proof || []), a.sure].filter(Boolean);
+  return el("div", "lore",
+    a.title && el("p", "title", a.title), a.quote && el("p", "quote", `“${a.quote}”`), a.text && el("p", "", a.text),
+    a.list?.length > 0 && el("ul", "", a.list.map(item => el("li", "", item))), a.record && el("p", "record", a.record),
+    proof.length > 0 && el("details", "", el("summary", "", "How does Lore know?"), el("ul", "", proof.map(item => el("li", "", item)))));
+}
+function hello() {
+  $("talk").replaceChildren(el("div", "hello",
+    el("h1", "", "Ask who to talk to, and why things are the way they are"),
+    el("p", "", "At work, records get old: teams close, people leave, and nobody writes down why. Lore reads what people really did in code, tickets and Slack, and answers with proof."),
+    el("p", "", "This is an invented company with 8 services. Choose a question below, or write your own.")));
+}
+
+async function post(path, data = {}) {
+  const reply = await fetch("/api/" + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+  if (!reply.ok) throw new Error(reply.status);
+  return reply.json();
+}
+async function ask(question) {
+  question = question.trim();
+  if (!question || waiting || !state?.ready) return;
+  const mine = visit;
+  waiting = true; asked.add(question + state.written); draw();
+  add(el("div", "me", question)).dir = "auto";
+  const wait = add(el("div", "lore wait", "Looking"));
+  let found;
+  try { found = await post("ask", { question }); }
+  catch { found = { title: "Lore's program is not answering", text: "Start it again in the terminal." }; }
+  if (mine !== visit) return;
+  wait.remove(); add(answer(found));
+  waiting = false; draw();
+}
+async function happen(name, title, text) {
+  acting = true; draw();
+  add(el("div", "event", el("b", "", title), text));
+  try { await post(name); } finally { acting = false; }
+  await refresh();
+}
+
+async function refresh() {
+  const mine = visit;
+  let now;
+  try { now = await (await fetch("/api/state")).json(); }
+  catch { $("status").textContent = "Lore's program has stopped"; return; }
+  if (mine !== visit) return;
+  state = now;
+  if (state.ready) {
+    if (seen === null) seen = state.noticed.length;
+    const fresh = state.noticed.slice(seen);
+    seen = state.noticed.length;
+    if (fresh.length) add(answer({ text: "I noticed something by myself:", list: fresh }));
+  }
+  draw();
+}
+
+function draw() {
+  const locked = !state?.ready || waiting || acting;
+  $("status").textContent = !state?.ready ? `Reading the company for the first time, ${Math.round((Date.now() - began) / 1000)} s`
+    : state.up_to_date ? "Up to date" : "Something changed. Reading it";
+  $("ask").disabled = locked;
+  const list = FIRST.filter(q => !asked.has(q + false) && !asked.has(q + true)).map(q => [q, () => ask(q)]);
+  if (state?.merged && !asked.has(WHY + state.written)) list.unshift([WHY, () => ask(WHY)]);
+  const knows = state?.up_to_date;
+  if (state && !state.merged && asked.size > 1) list.push(["Now someone changes the chatbot", () => happen("merge", "Noa makes the chatbot silent at night", "The change does not say why, and nobody tells Lore."), true]);
+  else if (state && !state.written && asked.has(WHY + false)) list.push(["A week later, someone mentions it in Slack", () => happen("slack", "Daniel writes in Slack", `“${state.message}”`), true]);
+  const key = JSON.stringify([list.map(i => i[0]), locked, knows]);
+  if (key === chips) return;
+  chips = key;
+  $("next").replaceChildren(...list.map(([label, run, event]) => {
+    const button = el("button", event ? "happen" : "", label);
+    button.disabled = locked || (!knows && (event || label === WHY));
+    button.onclick = run;
+    return button;
+  }));
+}
+
+$("form").onsubmit = event => {
+  event.preventDefault();
+  if ($("ask").disabled) return;
+  const question = $("question").value;
+  $("question").value = "";
+  ask(question);
+};
+$("restart").onclick = async () => {
+  visit++; state = seen = null; asked = new Set(); waiting = false; acting = true; began = Date.now(); chips = "";
+  hello(); draw();
+  try { await post("restart"); } finally { acting = false; }
+  visit++;
+  refresh();
+};
+hello(); draw();
+(async function loop() { if (!acting) await refresh(); setTimeout(loop, 1000); })();
+</script>
+</body>
+</html>

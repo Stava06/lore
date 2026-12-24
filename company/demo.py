@@ -40,11 +40,15 @@ def build_company(folder):
     return company.BUILD
 
 
+def merge_quiet_hours(source):
+    merge(source, "chat-api", "noa", "noa@acme.example", "Add quiet hours",
+          {"quiet_hours.py": "def is_quiet(hour):\n    return hour >= 22 or hour < 7\n"})
+
+
 def merge_two(source):
     merge(source, "billing-api", "omer", "omer@acme.example", "Move billing-api to Keycloak",
           {"config.yaml": "auth: keycloak\n"}, ticket="IDN-4")
-    merge(source, "chat-api", "noa", "noa@acme.example", "Add quiet hours",
-          {"quiet_hours.py": "def is_quiet(hour):\n    return hour >= 22 or hour < 7\n"})
+    merge_quiet_hours(source)
 
 
 def write_in_slack(source):
