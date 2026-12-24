@@ -1,0 +1,98 @@
+{
+  "id": "c05",
+  "setup": "both",
+  "model": "claude-opus-5-6",
+  "question": "Which team wrote the most pull requests in 2026 in services that other teams are responsible for?",
+  "reply": "**Platform wrote the most: 14 pull requests in services other teams are responsible for.** Catalog is next with 6, then Mobile with 4.\n\n- **Kafka migration (PLT-901):** 7 of the 14, in metrics-worker, orders-api, indexer-worker, email-worker, sms-worker, inventory-api and webhooks-api.\n- **Other work:** 7, in pricing-api (3), metrics-worker, notifications-api, webhooks-api and search-api.\n\nWithout the migration, Platform's lead is only 7 to 6.\n\n**Not sure about:**\n- HR shows only current teams, so earlier team moves could change the counts.\n- Five authors have left and have no team listed. I left out their 14 pull requests, which seem to be mostly in their own teams' services.\n- files-api has no official team. Lore assigns it to Integrations, unconfirmed. Otherwise Catalog has 5.\n\nI counted loyalty-api as Checkout's and reports-api as Reports'.",
+  "seconds": 41.5,
+  "tool_calls": [
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cd build; ls -la . repos; for f in *.json; do echo \"== $f\"; python3 -I -c \"\nimport json,sys\nd=json.load(open(sys.argv[1]))\nprint(type(d).__name__,len(d))\nif isinstance(d,dict):\n  for k,v in list(d.items())[:8]: print(k,str(v)[:700])\nelse:\n  for x in d[:2]: print(str(x)[:1200])\n\" $f; done",
+        "description": "Inspect company data files"
+      }
+    },
+    {
+      "tool": "mcp__lore__company_overview",
+      "input": {}
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "ls -la build build/repos; wc -c build/*.json; head -c 1500 build/*.json",
+        "description": "List and preview company data files"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cat > /private/tmp/claude-501/s/785306166865/scratchpad/a.py <<'E'\nimport json,collections as C\nL=lambda f:json.load(open('build/'+f+'.json'))\nhr={h['id']:h for h in L('hr')}; own={s['id']:s for s in L('services')}\nfor h in hr.values(): print({k:v for k,v in h.items() if k not in('email',)})\nfor s in own.values(): print(s)\nP=L('pull_requests'); T={t['id']:t for t in L('tickets')}\nprint(len(P),P[-1]['date'],C.Counter(k for p in P for k in p))\nc=C.Counter()\nfor p in P:\n  if p['date']<'2026':continue\n  t=hr.get(p['author'],{}).get('team');o=own[p['service']]['registered_owner']\n  if t!=o:\n    c[t]+=1;print(p['date'],p['service'],p['number'],p['author'],t,'->',o,'|',p['title'],'|',p['description'],'|',p['ticket'],T.get(p['ticket'],{}).get('team'))\nprint(c)\nimport re\nteams=set(s['registered_owner'] for s in own.values())|{h['team'] for h in hr.values()}\nfor s in L('slack'):\n  x=' // '.join(m['by']+': '+m['text'] for m in s['messages'])\n  if re.search(r'\\bteam|\\bown|responsib|moved|moving|join|took over|take over|belong|hand|'+'|'.join(teams),x):print(s['date'],s['channel'],x)\nfor d in L('documents'):\n  if re.search(r'team|own|responsib|call',d['text']+d['title']):print(d)\nE\npython3 -I /private/tmp/claude-501/s/785306166865/scratchpad/a.py; cat build/repos/*/CODEOWNERS build/repos/*/.github/CODEOWNERS 2>/dev/null | head -80; ls -a build/repos/loyalty-api build/repos/files-api",
+        "description": "Count cross-team pull requests and show team evidence"
+      }
+    },
+    {
+      "tool": "mcp__lore__responsible_team",
+      "input": {
+        "about": "files-api"
+      }
+    },
+    {
+      "tool": "mcp__lore__responsible_team",
+      "input": {
+        "about": "loyalty-api"
+      }
+    },
+    {
+      "tool": "mcp__lore__responsible_team",
+      "input": {
+        "about": "reports-api"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cat > /private/tmp/claude-501/s/785306166865/scratchpad/a.py <<'E'\nimport json,re\nimport collections as C\ndef L(f): return json.load(open(\"build/\"+f+\".json\"))\nhr=dict((h[\"id\"],h) for h in L(\"hr\"))\nown=dict((s[\"id\"],s[\"registered_owner\"]) for s in L(\"services\"))\nfor h in hr.values(): print([v for k,v in h.items() if k!=\"email\"], [k for k in h if k not in (\"id\",\"name\",\"email\",\"role\",\"active\",\"team\",\"manager\")])\nprint(own)\nP=L(\"pull_requests\")\nT=dict((t[\"id\"],t) for t in L(\"tickets\"))\nprint(len(P),P[-1][\"date\"],C.Counter(k for p in P for k in p))\nc=C.Counter()\nfor p in P:\n  if p[\"date\"]<\"2026\": continue\n  t=hr[p[\"author\"]][\"team\"] if p[\"author\"] in hr else None\n  o=own[p[\"service\"]]\n  if t!=o:\n    c[t]+=1\n    print(p[\"date\"],p[\"service\"],p[\"number\"],p[\"author\"],t,\"->\",o,\"|\",p[\"title\"],\"|\",p[\"description\"],\"|\",p[\"ticket\"],T.get(p[\"ticket\"],dict()).get(\"team\"))\nprint(c)\nnames=\"|\".join(set(own.values()))\nfor s in L(\"slack\"):\n  x=\" // \".join(m[\"by\"]+\": \"+m[\"text\"] for m in s[\"messages\"])\n  if re.search(\"team|own|responsib|moved|moving|join|took over|take over|looks after|belong|\"+names,x): print(s[\"date\"],s[\"channel\"],x)\nfor d in L(\"documents\"):\n  if re.search(\"team|own|responsib|call\",d[\"text\"]+d[\"title\"]): print(d)\nE\npython3 -I /private/tmp/claude-501/s/785306166865/scratchpad/a.py",
+        "description": "Count cross-team pull requests and show team evidence"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "ls -a build/repos/loyalty-api build/repos/files-api build/repos/pricing-api; git -C build/repos/files-api log --format='%ad %an %s' --date=short",
+        "description": "List sample repositories and history"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "jq -c '.[] | [.id,.name,.role,.active,.team,.manager] + [del(.id,.name,.role,.active,.team,.manager,.email)]' build/hr.json",
+        "description": "List people and teams"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "jq -r '.[] | [.id,.registered_owner] | @tsv' build/services.json",
+        "description": "List service owners"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "jq -r '.[] | select(.date >= \"2026\") | [.date,.service,.number,.author,.ticket,.title,.description[0:90]] | @tsv' build/pull_requests.json",
+        "description": "List pull requests from 2026"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "jq -r '.[] | [.date, .channel, ([.messages[] | .by + \": \" + .text] | join(\" // \"))] | @tsv | select(test(\"team|own|responsib|moved|moving|join|took over|take over|looks after|belong|Checkout|Payments|Invoicing|Integrations|Platform|Messaging|Reports|Catalog|Growth|Loyalty|Identity|Search|Mobile\"))' build/slack.json",
+        "description": "Find Slack conversations about teams and ownership"
+      }
+    }
+  ],
+  "input_tokens": 102226,
+  "output_tokens": 4147,
+  "refused_tools": 3
+}

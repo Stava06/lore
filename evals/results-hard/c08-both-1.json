@@ -1,0 +1,57 @@
+{
+  "id": "c08",
+  "setup": "both",
+  "model": "claude-opus-5-6",
+  "question": "Which features in dashboard-api and reports-api does only one person who works here understand, and who is it? Someone understands a feature if they built, extended or fixed it, or gave a technical comment when reviewing it.\n",
+  "reply": "Three features have only one person still here who understands them:\n\n| Feature | Person | Evidence |\n|---|---|---|\n| Date ranges (dashboard-api) | Eyal Friedman | Extended it (dashboard-api#3) |\n| Report sharing (reports-api) | You, Maayan | Built it (reports-api#8) |\n| Chart colors (dashboard-api) | Eyal, **less certain** | Only a review comment that the name was confusing (dashboard-api#1) |\n\nBen Avital, who has left, also worked on all three. If you don't count Eyal's naming comment as technical, nobody here understands chart colors.\n\nPinned charts, saved reports and report filters each have at least two people.\n\n**Not sure:** this relies on pull requests and reviews, so people may know more than the records show. I didn't count plain approvals, timeout changes or Yael Stern's unused-code cleanup in chart colors (dashboard-api#9).",
+  "seconds": 13.7,
+  "tool_calls": [
+    {
+      "tool": "mcp__lore__company_overview",
+      "input": {}
+    },
+    {
+      "tool": "mcp__lore__who_knows",
+      "input": {
+        "about": "dashboard-api"
+      }
+    },
+    {
+      "tool": "mcp__lore__who_knows",
+      "input": {
+        "about": "reports-api"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cd build; ls -la . repos; head -c 1500 *.json; for r in dashboard-api reports-api; do echo \"== $r\"; git -C repos/$r log --all --format='%h %ad %an <%ae> | %s' --date=short --stat; git -C repos/$r ls-files; done",
+        "description": "List company data and both repositories' history"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "ls -la build build/repos; head -c 1200 build/*.json; git -C build/repos/dashboard-api log --all --format='%h %ad %an | %s' --date=short --stat; git -C build/repos/reports-api log --all --format='%h %ad %an | %s' --date=short --stat",
+        "description": "List company data and both repositories' history"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "grep -rnE -A45 '\"(repo|repository)\": *\"(dashboard-api|reports-api)\"' build --include=*.json | head -c 45000",
+        "description": "Show pull request records for the two services"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cd build && jq -c '.[]|select(.service==\"dashboard-api\" or .service==\"reports-api\")' pull_requests.json; jq -c '.[]|select(.id|IN(\"ben\",\"ziv\",\"eyal\",\"maayan\",\"hagar\"))' hr.json; jq -c '.[]|select(tostring|test(\"chart.?color|date.?range|pinned.?chart|report.?shar|saved.?report|report.?filter|dashboard-api|reports-api\";\"i\"))' slack.json tickets.json documents.json",
+        "description": "Show pull requests, people and mentions for both services"
+      }
+    }
+  ],
+  "input_tokens": 63597,
+  "output_tokens": 1271,
+  "refused_tools": 1
+}

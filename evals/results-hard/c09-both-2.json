@@ -1,0 +1,86 @@
+{
+  "id": "c09",
+  "setup": "both",
+  "model": "claude-opus-5-6",
+  "question": "Which of our documents say something that is no longer true?",
+  "reply": "Two documents are out of date:\n\n1. **\"Signing out a customer's users\"** (May 2025): it says to run `flush_all` in memcached. **Don't follow it.** Sessions moved to Redis in February 2026 (sessions-api#8), so it won't sign anyone out. pricing-api and search-api still use memcached, so it could clear their data if they share that server, which I couldn't confirm. Ask Yael Stern's Identity team for the correct steps.\n2. **\"Who to call about points\"** (August 2025): it names the Loyalty team, which has closed. Dafna Regev wrote in Slack on 2026-05-04 that Checkout now looks after points.\n\n\"Moving a service to Kafka\" still matches the original advice (audit-api#10).\n\n**Not sure:** most other documents say customers can change a feature on the settings page. I found nothing confirming or contradicting that.",
+  "seconds": 17.7,
+  "tool_calls": [
+    {
+      "tool": "mcp__lore__company_overview",
+      "input": {}
+    },
+    {
+      "tool": "mcp__lore__current_state",
+      "input": {}
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cd build; ls -la . repos; wc -c *.json; for f in *doc*.json; do cat \"$f\"; done; find repos -name \"*.md\" -not -path \"*/.git/*\"",
+        "description": "List company data and print documents"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "ls -la build build/repos; wc -c build/*.json; ls build/repos/*",
+        "description": "List company data files"
+      }
+    },
+    {
+      "tool": "Glob",
+      "input": {
+        "pattern": "build/**/*{doc,DOC,README,.md}*"
+      }
+    },
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "/private/var/folders/5f/23j4z96x38schr0fk4x3fcjm0000gn/T/company-4cv6tody/build/documents.json"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "tail -n +1 build/repos/*/README.md build/repos/*/config.yaml build/services.json build/access.json build/hr.json",
+        "description": "Print READMEs, configs, services, access and HR data"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "tail -n +1 build/repos/*/*.py",
+        "description": "Print all service code"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "grep -n -i -B6 -A8 -E \"memcached|redis|flush|loyalty team|consumer group|old queue|settings page|outdated|out of date|runbook|wiki|the doc\" build/slack.json build/tickets.json build/pull_requests.json | cut -c1-600",
+        "description": "Search messages, tickets and PRs for document-related facts"
+      }
+    },
+    {
+      "tool": "mcp__lore__what_happened",
+      "input": {
+        "about": "sessions-api"
+      }
+    },
+    {
+      "tool": "mcp__lore__responsible_team",
+      "input": {
+        "about": "loyalty-api"
+      }
+    },
+    {
+      "tool": "mcp__lore__what_happened",
+      "input": {
+        "about": "kafka"
+      }
+    }
+  ],
+  "input_tokens": 153478,
+  "output_tokens": 1539,
+  "refused_tools": 1
+}

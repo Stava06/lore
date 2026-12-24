@@ -1,0 +1,148 @@
+{
+  "id": "c04",
+  "setup": "raw",
+  "model": "claude-opus-5-6",
+  "question": "In which services has the person who wrote more pull requests than anyone else left the company? Leave out services where two people are tied for first place.\n",
+  "reply": "**Six services have a clear top pull request (PR) author who appears to have left:**\n\n| Service | Top author | PRs | Next highest |\n|---|---|---|---|\n| exports-worker | Ben Avital | 7 | 4 |\n| reports-api | Ben Avital | 6 | 2 |\n| dashboard-api | Ben Avital | 3 | 2 |\n| webhooks-api | Kobi Tzur | 5 | 4 |\n| pricing-api | Shai Elbaz | 4 | 2 |\n| identity-api | Dor Malka | 3 | 2 |\n\n**Left out for ties:** permissions-api (Dor Malka and Noga Weiss, 3 each) and files-api (five people with 1 each, including Kobi).\n\n**Not sure about:**\n- HR data only says \"active: false\", with no leaving dates. I took that to mean they left, but it could also mean long leave.\n- I tallied by hand from pull_requests.json, which starts in January 2025, so earlier work isn't counted.",
+  "seconds": 43.2,
+  "tool_calls": [
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cd build; ls -la . repos; for f in $(find . -name \"*.json\" -not -path \"./repos/*\"); do echo \"== $f\"; python3 -I -c \"\nimport json,sys\nd=json.load(open(sys.argv[1]))\nprint(type(d).__name__,len(d))\nx=d if isinstance(d,list) else list(d.items())\nfor i in x[:2]: print(json.dumps(i)[:900])\n\" $f; done"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "ls -la build build/repos; find build -name \"*.json\" -not -path \"build/repos/*\" | head -50; python3 -I -c '\nimport json,glob\nfor p in sorted(glob.glob(\"build/**/*.json\",recursive=True)):\n    if \"/repos/\" in p: continue\n    d=json.load(open(p))\n    print(\"==\",p,type(d).__name__,len(d))\n    x=d if isinstance(d,list) else list(d.items())\n    for i in x[:2]: print(json.dumps(i)[:900])\n'"
+      }
+    },
+    {
+      "tool": "Glob",
+      "input": {
+        "pattern": "build/*"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "ls -la build build/repos"
+      }
+    },
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "/private/var/folders/5f/23j4z96x38schr0fk4x3fcjm0000gn/T/company-cdga9cyr/build/hr.json"
+      }
+    },
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "/private/var/folders/5f/23j4z96x38schr0fk4x3fcjm0000gn/T/company-cdga9cyr/build/services.json"
+      }
+    },
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "/private/var/folders/5f/23j4z96x38schr0fk4x3fcjm0000gn/T/company-cdga9cyr/build/documents.json"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "head -c 3000 build/pull_requests.json"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "python3 -I -c '\nimport json,collections as C\nP=json.load(open(\"build/pull_requests.json\"));H={h[\"id\"]:h for h in json.load(open(\"build/hr.json\"))}\nprint(len(P),C.Counter(tuple(p) for p in P),len({(p[\"service\"],p[\"number\"]) for p in P}),max(p[\"date\"] for p in P))\nprint({p[\"author\"] for p in P}-set(H))\nd=C.defaultdict(C.Counter)\nfor p in P:d[p[\"service\"]][p[\"author\"]]+=1\nfor s in sorted(d):\n  m=d[s].most_common();t=[a for a,n in m if n==m[0][1]]\n  print(\"TIE\" if len(t)>1 else \"LEFT\" if not H[t[0]][\"active\"] else \"ok\",s,[(a,n,\"\" if H[a][\"active\"] else \"left\") for a,n in m])\n'"
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "(?i)last day|leaving|\\bleft\\b|goodbye|farewell|joined|on behalf|wrote (this|it)|pair|parental|on leave|back from",
+        "path": "build",
+        "glob": "*.json",
+        "output_mode": "content"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git -C build/repos/loyalty-api log --format=\"%h %an %ad %s\" --date=short"
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "\"service\": \"[^\"]+\",\\n\\s+\"number\": \\d+,\\n\\s+\"date\": \"[^\"]+\",\\n\\s+\"author\": \"(gil|dor|kobi|nir|yuval|ran|ben|shai)\"",
+        "path": "build/pull_requests.json",
+        "output_mode": "content",
+        "multiline": true,
+        "-o": true,
+        "-n": false,
+        "head_limit": 0
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "^    \"(service|author)\": ",
+        "path": "build/pull_requests.json",
+        "output_mode": "content",
+        "-n": false,
+        "head_limit": 0
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "(?i)last day|leaving|\\bleft\\b|goodbye|farewell|on behalf|\\b(gil|dor|kobi|nir|yuval|ran|ben|shai)\\b",
+        "path": "build/slack.json",
+        "output_mode": "content"
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "\"service\": \"(exports-worker|reports-api|pricing-api|identity-api|permissions-api|refunds-api|webhooks-api)\",\\n\\s+\"number\": \\d+,\\n\\s+\"date\": \"[^\"]+\",\\n\\s+\"author\": \"[^\"]+\"",
+        "path": "build/pull_requests.json",
+        "output_mode": "content",
+        "multiline": true,
+        "-o": true,
+        "-n": false,
+        "head_limit": 0
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "\"service\": \"(sync-worker|partners-api|organizations-api|dashboard-api|catalog-api|inventory-api|images-worker|fraud-api|payouts-api)\",\\n\\s+\"number\": \\d+,\\n\\s+\"date\": \"[^\"]+\",\\n\\s+\"author\": \"[^\"]+\"",
+        "path": "build/pull_requests.json",
+        "output_mode": "content",
+        "multiline": true,
+        "-o": true,
+        "-n": false,
+        "head_limit": 0
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "\"service\": \"(files-api|settings-api|audit-api|scheduler-worker|email-worker|mobile-api|payments-api|chat-api|templates-api)\",\\n\\s+\"number\": \\d+,\\n\\s+\"date\": \"[^\"]+\",\\n\\s+\"author\": \"[^\"]+\"",
+        "path": "build/pull_requests.json",
+        "output_mode": "content",
+        "multiline": true,
+        "-o": true,
+        "-n": false,
+        "head_limit": 0
+      }
+    }
+  ],
+  "input_tokens": 152425,
+  "output_tokens": 4528,
+  "refused_tools": 3
+}

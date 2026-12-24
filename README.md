@@ -28,7 +28,8 @@ It will be an MCP server, so people can ask from the AI assistant they already u
 - [x] Returning review comments and Slack conversations that may explain a change
 - [x] Ten [harder questions](company/large/hard_questions.yaml) about the whole company, written in advance
 - [x] A tool for questions about the whole company
-- [ ] Comparing the raw files with and without Lore beside them
+- [x] Third comparison: with Lore beside the raw files, [as correct, faster and cheaper](docs/comparison.md)
+- [ ] Updating automatically after every merge
 
 ## Run it
 

@@ -1,0 +1,55 @@
+{
+  "id": "c08",
+  "setup": "raw",
+  "model": "claude-opus-5-6",
+  "question": "Which features in dashboard-api and reports-api does only one person who works here understand, and who is it? Someone understands a feature if they built, extended or fixed it, or gave a technical comment when reviewing it.\n",
+  "reply": "**Two features are understood by only one current employee:**\n- **Date ranges** (dashboard-api): Eyal Friedman, who extended it. Ben Avital built it but has left.\n- **Report sharing** (reports-api): you, Maayan. You built it. Ben fixed it, and Eyal only wrote \"Approved\".\n\n**Possibly worse: chart colors** (dashboard-api). Ben built and extended it, so probably nobody here understands it.\n\n**Not sure about:**\n- Eyal commented on chart colors only that the name was confusing. I didn't count that as technical. If you do, Eyal is the only one.\n- Yael Stern removed Ben's undo line from chart colors as \"unused code\". I counted that as cleanup, not understanding.\n- Saved reports has two people, but one is Ziv Carmi, now Invoicing lead, who built it in July 2025. In your team, only Hagar Lavi has worked on it.",
+  "seconds": 17.2,
+  "tool_calls": [
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cd build; ls -laR . | grep -v '^total' | head -80; for f in $(find . -maxdepth 2 -name '*.json'); do echo \"== $f\"; head -c 1200 $f; echo; done; for r in dashboard-api reports-api; do echo \"## $r\"; git -C repos/$r log --all --format='%h|%an|%ae|%ad|%s|%b' --date=short --stat; done",
+        "description": "Survey company data and the two repo histories"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "ls -la build build/repos; wc -c build/*.json; head -c 1000 build/*.json",
+        "description": "Survey company data files"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git -C build/repos/dashboard-api log --all --format='%n%h|%an|%ae|%ad|%s|%b' --date=short --stat",
+        "description": "Show dashboard-api history"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git -C build/repos/reports-api log --all --format='%n%h|%an|%ae|%ad|%s|%b' --date=short --stat",
+        "description": "Show reports-api history"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "jq -c '.[]|select(.service==\"dashboard-api\" or .service==\"reports-api\")' build/pull_requests.json; jq -c '.[]|[.id,.name,.role,.active,.team]+[del(.id,.name,.email,.role,.active,.team,.manager)]' build/hr.json",
+        "description": "Show relevant pull requests and HR records"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "jq -c '.[]|select(tostring|test(\"dashboard|reports-api|chart|date range|saved report|report filter|report sharing|sharing|\\\\bben\\\\b|handover|leaving|last day|pair\";\"i\"))' build/slack.json build/tickets.json build/documents.json build/services.json; tail -n +1 build/repos/dashboard-api/* build/repos/reports-api/*",
+        "description": "Search messages, tickets, docs and read code"
+      }
+    }
+  ],
+  "input_tokens": 51409,
+  "output_tokens": 1734,
+  "refused_tools": 1
+}

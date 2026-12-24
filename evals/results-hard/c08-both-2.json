@@ -1,0 +1,81 @@
+{
+  "id": "c08",
+  "setup": "both",
+  "model": "claude-opus-5-6",
+  "question": "Which features in dashboard-api and reports-api does only one person who works here understand, and who is it? Someone understands a feature if they built, extended or fixed it, or gave a technical comment when reviewing it.\n",
+  "reply": "Three features are each understood by only one current employee:\n\n- **Chart colors** (dashboard-api): Eyal Friedman, but this is the weakest case. Eyal only gave one review comment, about a confusing name (dashboard-api#1). If you don't count that as technical, nobody here understands it.\n- **Date ranges** (dashboard-api): Eyal Friedman, who extended it (dashboard-api#3).\n- **Report sharing** (reports-api): you, Maayan. You built it (reports-api#8).\n\nBen Avital also worked on all three but has left.\n\nPinned charts, saved reports and report filters each have at least two people. For saved reports, one of them is Ziv Carmi, now in Invoicing; the only one in Reports is Hagar Lavi.\n\n**Not sure:** this is based on pull requests and reviews, so people may know more than those show.",
+  "seconds": 15.6,
+  "tool_calls": [
+    {
+      "tool": "mcp__lore__company_overview",
+      "input": {}
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cd build; ls -la . repos; wc -c *.json; for r in dashboard-api reports-api; do echo \"== $r\"; git -C repos/$r log --all --format='%h %ad %an <%ae> | %s | %(trailers:key=Co-authored-by,separator=%x2C)' --date=short; git -C repos/$r ls-files; done; for f in *.json; do echo \"== $f\"; head -c 700 $f; done",
+        "description": "List company data, commit history and JSON samples"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "ls -la build build/repos; wc -c build/*.json; git -C build/repos/dashboard-api log --all --stat --format='%h %ad %an <%ae> | %s | %b' --date=short; git -C build/repos/dashboard-api ls-files",
+        "description": "List data and dashboard-api history"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git -C build/repos/reports-api log --all --stat --format='%h %ad %an <%ae> | %s | %b' --date=short; git -C build/repos/reports-api ls-files; head -c 1200 build/*.json",
+        "description": "Show reports-api history and JSON samples"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "jq -c '.[]|select(.service==\"dashboard-api\" or .service==\"reports-api\")' build/pull_requests.json; jq -c '.[]|select(.active==false or (.id|IN(\"ben\",\"eyal\",\"maayan\",\"hagar\",\"ziv\",\"yael\",\"lee\",\"liat\")))' build/hr.json; jq -c '.[]|select(tostring|test(\"dashboard-api|reports-api|pinned chart|chart color|date range|saved report|report sharing|report filter\";\"i\"))' build/slack.json build/tickets.json build/documents.json",
+        "description": "Show relevant pull requests, people and mentions"
+      }
+    },
+    {
+      "tool": "mcp__lore__who_knows",
+      "input": {
+        "about": "pinned charts"
+      }
+    },
+    {
+      "tool": "mcp__lore__who_knows",
+      "input": {
+        "about": "date ranges"
+      }
+    },
+    {
+      "tool": "mcp__lore__who_knows",
+      "input": {
+        "about": "chart colors"
+      }
+    },
+    {
+      "tool": "mcp__lore__who_knows",
+      "input": {
+        "about": "report sharing"
+      }
+    },
+    {
+      "tool": "mcp__lore__who_knows",
+      "input": {
+        "about": "saved reports"
+      }
+    },
+    {
+      "tool": "mcp__lore__who_knows",
+      "input": {
+        "about": "report filters"
+      }
+    }
+  ],
+  "input_tokens": 60521,
+  "output_tokens": 1493,
+  "refused_tools": 1
+}

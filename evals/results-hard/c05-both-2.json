@@ -1,0 +1,125 @@
+{
+  "id": "c05",
+  "setup": "both",
+  "model": "claude-opus-5-6",
+  "question": "Which team wrote the most pull requests in 2026 in services that other teams are responsible for?",
+  "reply": "I've listed the 2026 pull requests and matched each author's team to the service's team; here is the result.\n\n**Platform, with 14 pull requests in other teams' services.** Catalog is second with 6, then Mobile with 4.\n\nPlatform's 14:\n- **Kafka moves (7):** metrics-worker#6, orders-api#9, indexer-worker#10, email-worker#9, sms-worker#6, inventory-api#7, webhooks-api#14\n- **pricing-api (3):** #7, #8, #10\n- **Other (4):** metrics-worker#7, notifications-api#8, webhooks-api#13, search-api#14\n\nNot sure:\n- I counted by hand, using today's HR teams. HR has no history of team changes.\n- HR shows no team for people who left, so I didn't count theirs. They mostly worked in one team's services, so this is unlikely to change the winner.\n- Lore decided the teams for files-api and reports-api; people haven't confirmed them. This could only change Catalog's count by one.",
+  "seconds": 35.8,
+  "tool_calls": [
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cd build; ls -la . repos; for f in *.json; do echo \"== $f\"; python3 -I -c \"\nimport json,sys\nd=json.load(open(sys.argv[1]))\nprint(type(d).__name__,len(d))\nif isinstance(d,dict):\n  for k,v in list(d.items())[:6]: print(k,str(v)[:700])\nelse:\n  for x in d[:2]: print(str(x)[:900])\n\" $f; done",
+        "description": "Inspect the structure of the company data"
+      }
+    },
+    {
+      "tool": "mcp__lore__company_overview",
+      "input": {}
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cat > /private/tmp/claude-501/s/062889876699/scratchpad/look.py <<'E'\nimport json,glob\nfor f in sorted(glob.glob('build/**/*.json',recursive=True)):\n  if '/repos/' in f: continue\n  d=json.load(open(f)); print('==',f,type(d).__name__,len(d))\n  s=list(d.items())[:5] if isinstance(d,dict) else d[:2]\n  full = any(k in f.lower() for k in('service','hr','people','team','employee'))\n  if full: s=list(d.items()) if isinstance(d,dict) else d\n  for x in s: print(str(x)[:1500 if not full else 3000])\nE\npython3 -I /private/tmp/claude-501/s/062889876699/scratchpad/look.py",
+        "description": "Print structure of the company JSON files"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "ls -la build build/repos",
+        "description": "List the data folder"
+      }
+    },
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "/private/var/folders/5f/23j4z96x38schr0fk4x3fcjm0000gn/T/company-jht2b3ay/build/hr.json"
+      }
+    },
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "/private/var/folders/5f/23j4z96x38schr0fk4x3fcjm0000gn/T/company-jht2b3ay/build/services.json"
+      }
+    },
+    {
+      "tool": "Read",
+      "input": {
+        "file_path": "/private/var/folders/5f/23j4z96x38schr0fk4x3fcjm0000gn/T/company-jht2b3ay/build/pull_requests.json",
+        "limit": 120
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "jq -c '.[0:2]' build/pull_requests.json",
+        "description": "Show the first two pull requests"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "jq -r --slurpfile h build/hr.json --slurpfile s build/services.json '($h[0]|map({key:.id,value:(.team//\"LEFT\")})|from_entries) as $t | ($s[0]|map({key:.id,value:.registered_owner})|from_entries + {\"files-api\":\"Integrations\",\"loyalty-api\":\"Checkout\",\"reports-api\":\"Reports\"}) as $o | map(select(.date>=\"2026-01-01\")) | \"total \\(length)\", (map(select($t[.author]!=$o[.service]))|sort_by($t[.author],.author,.date)[]|[$t[.author],.author,$o[.service],\"\\(.service)#\\(.number)\",.date,.title,.ticket,.description]|map(tostring)|join(\" | \"))' build/pull_requests.json",
+        "description": "List 2026 pull requests made outside the author's current team"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "jq -c '.[]' build/documents.json",
+        "description": "Show all documents"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "jq -c '.[]|select(tostring|test(\"team|moved|moving|joined|joining|owner|own |responsib|take over|taking over|took over|last day|reorg\";\"i\"))' build/slack.json",
+        "description": "Find Slack messages about team moves and ownership"
+      }
+    },
+    {
+      "tool": "mcp__lore__responsible_team",
+      "input": {
+        "about": "files-api"
+      }
+    },
+    {
+      "tool": "mcp__lore__responsible_team",
+      "input": {
+        "about": "loyalty-api"
+      }
+    },
+    {
+      "tool": "mcp__lore__responsible_team",
+      "input": {
+        "about": "reports-api"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "jq -r '.[]|select(.date>=\"2026-01-01\")|[.service,.number,.date,.author,.title,.ticket,.description]|map(tostring)|join(\"|\")' build/pull_requests.json",
+        "description": "List all 2026 pull requests compactly"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "jq -c '[.[]|select(.author==\"tal\" or .author==\"ofir\" or .author==\"neta\" or .author==\"eli\")|[.service,.number,.date,.author,.title]]|.[]' build/pull_requests.json",
+        "description": "List pull requests by people who may have changed teams"
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "(?i)\\bteam|moved|joined|last day|reorg|used to|Loyalty|Growth",
+        "path": "build/slack.json",
+        "output_mode": "content"
+      }
+    }
+  ],
+  "input_tokens": 116063,
+  "output_tokens": 3559,
+  "refused_tools": 3
+}

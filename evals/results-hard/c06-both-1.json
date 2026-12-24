@@ -1,0 +1,152 @@
+{
+  "id": "c06",
+  "setup": "both",
+  "model": "claude-opus-5-6",
+  "question": "Sivan is going on a long leave. Which features does nobody else who works here understand? Someone understands a feature if they built, extended or fixed it, or gave a technical comment when reviewing it.\n",
+  "reply": "Four features are understood only by Sivan among current employees:\n\n- **Draft products** (catalog-api#9): Sivan built it. The only technical reviewer, Shai Elbaz, has left.\n- **Stock reservations** (inventory-api#6): Sivan built it. Shai only approved it.\n- **Image sizes** (images-worker#1): Sivan built it. Matan Dror only approved it.\n- **Image cropping** (images-worker#4, #9): Shai built it, and Sivan reviewed and later fixed it. Matan only approved the fix.\n\n**Not sure about:**\n- **Product tags** (catalog-api#7): Inbal Katz is the only other person, and their one comment was about a confusing name. If that isn't technical, this is a fifth.\n- People may know more than pull requests show, so ask Matan and Inbal.\n\nSeparately, no current employee, including Sivan, is known to understand **price lists** (pricing-api#1).",
+  "seconds": 31.3,
+  "tool_calls": [
+    {
+      "tool": "mcp__lore__company_overview",
+      "input": {}
+    },
+    {
+      "tool": "mcp__lore__who_knows",
+      "input": {
+        "about": "Sivan"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cd build; ls -la . repos; wc -c *.json; for f in *.json; do echo \"== $f\"; head -c 900 $f; echo; done; grep -il sivan *.json; for r in repos/*; do echo \"## $r\"; git -C $r log --all --format='%h %an <%ae> %ad %s' --date=short | grep -i sivan; done",
+        "description": "Survey company data and Sivan's commits"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "ls -la build build/repos; wc -c build/*.json; grep -il sivan build/*.json; head -c 1200 build/pull_requests.json; grep -i -B3 -A12 \"sivan\" build/hr*.json | head -60",
+        "description": "Survey company data files"
+      }
+    },
+    {
+      "tool": "mcp__lore__who_knows",
+      "input": {
+        "about": "draft products"
+      }
+    },
+    {
+      "tool": "mcp__lore__who_knows",
+      "input": {
+        "about": "image cropping"
+      }
+    },
+    {
+      "tool": "mcp__lore__who_knows",
+      "input": {
+        "about": "image sizes"
+      }
+    },
+    {
+      "tool": "mcp__lore__who_knows",
+      "input": {
+        "about": "stock reservations"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cd build; python3 -I - <<'E'\nimport json\nhr=json.load(open('hr.json'));P=hr if isinstance(hr,list) else hr.get('people',hr)\nprint([ (p['id'],p.get('role'),p.get('team')) for p in P if isinstance(p,dict) and not p.get('active')])\nsvc={'catalog-api','images-worker','inventory-api'}\nfor p in json.load(open('pull_requests.json')):\n  if p['service'] in svc or 'sivan' in json.dumps(p): print(json.dumps(p))\nimport re\nfor f in('slack.json','tickets.json','documents.json'):\n  d=json.load(open(f)); d=d if isinstance(d,list) else sum([v for v in d.values() if isinstance(v,list)],[])\n  for x in d:\n    s=json.dumps(x)\n    if re.search(r'sivan|draft|cropp|image|reservation|catalog-api|inventory-api',s,re.I): print(f,s)\nE\nfor r in catalog-api images-worker inventory-api; do echo \"## $r\"; git -C repos/$r log --all --stat --date=short --format='%h %an %ad %s | %b'; done",
+        "description": "Cross-check Sivan's features in raw pull requests, messages and commits"
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "sivan|draft product|cropping|image size|reservation|catalog-api|inventory-api|images-worker",
+        "path": "build",
+        "glob": "{slack,tickets,documents}.json",
+        "output_mode": "content",
+        "-i": true,
+        "context": 6
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "jq -c '.[] | select((.service==\"catalog-api\") or (.service==\"images-worker\") or (.service==\"inventory-api\") or (tostring|test(\"sivan\")))' build/pull_requests.json",
+        "description": "List pull requests in Sivan's services or involving Sivan"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git -C build/repos/catalog-api log --all --stat --date=short",
+        "description": "Show catalog-api history"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git -C build/repos/images-worker log --all --stat --date=short",
+        "description": "Show images-worker history"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git -C build/repos/inventory-api log --all --stat --date=short",
+        "description": "Show inventory-api history"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "jq -c '.. | objects | select(.active==false)' build/hr.json",
+        "description": "List people who left"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "jq -c '.[] | select(tostring|test(\"sivan|draft|cropp|image|reservation|product tags|catalog-api|inventory-api|CAT-1(10|11|20)\";\"i\"))' build/slack.json build/tickets.json",
+        "description": "Find messages and tickets about these features"
+      }
+    },
+    {
+      "tool": "mcp__lore__who_knows",
+      "input": {
+        "about": "product tags"
+      }
+    },
+    {
+      "tool": "mcp__lore__who_knows",
+      "input": {
+        "about": "price lists"
+      }
+    },
+    {
+      "tool": "mcp__lore__what_happened",
+      "input": {
+        "about": "image sizes"
+      }
+    },
+    {
+      "tool": "mcp__lore__what_happened",
+      "input": {
+        "about": "product images"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "jq -c '.[] | select(tostring|test(\"CAT-915|thumbnail|picture|photo|product images|resiz|webp\";\"i\"))' build/slack.json build/tickets.json build/pull_requests.json build/documents.json",
+        "description": "Find everything about smaller product images"
+      }
+    }
+  ],
+  "input_tokens": 139442,
+  "output_tokens": 3148,
+  "refused_tools": 2
+}

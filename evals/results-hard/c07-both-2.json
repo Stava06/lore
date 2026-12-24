@@ -1,0 +1,88 @@
+{
+  "id": "c07",
+  "setup": "both",
+  "model": "claude-opus-5-6",
+  "question": "Is there a feature in Catalog's services that nobody who works here today understands? Someone understands a feature if they built, extended or fixed it, or gave a technical comment when reviewing it.\n",
+  "reply": "Yes, one: **price lists** in pricing-api (`price_lists.py`).\n\n- Shai Elbaz built it in February 2025 (pricing-api#1, ticket CAT-113) and no longer works here.\n- Matan Dror reviewed it, but only wrote \"Looks good to me\", which doesn't count as understanding.\n- Nobody has changed the file since.\n\nEvery other feature in Catalog's four services (catalog-api, pricing-api, inventory-api, images-worker) has at least one current employee who built, extended, fixed or technically reviewed it.\n\n**Not sure:**\n- This is based on pull requests, commits and review comments. Someone may have learned price lists another way.\n- The price lists document was updated in August 2026. It doesn't name an author, so whoever edited it may know something, but its text is very general.",
+  "seconds": 17.0,
+  "tool_calls": [
+    {
+      "tool": "mcp__lore__company_overview",
+      "input": {}
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cd build; ls -la . repos; for f in *.json; do echo \"== $f\"; head -c 700 $f; echo; done; grep -n -i -B3 -A12 catalog services.json | head -150",
+        "description": "List the company data and show samples"
+      }
+    },
+    {
+      "tool": "mcp__lore__what_happened",
+      "input": {
+        "about": "pricing-api"
+      }
+    },
+    {
+      "tool": "mcp__lore__who_knows",
+      "input": {
+        "about": "price lists"
+      }
+    },
+    {
+      "tool": "mcp__lore__responsible_team",
+      "input": {
+        "about": "pricing-api"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "ls -la build build/repos; head -c 600 build/*.json; grep -n -i -B3 -A8 catalog build/services.json",
+        "description": "List the company data and show samples"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "grep -n -i -B12 -A12 -E \"price.?list\" build/slack.json build/documents.json build/tickets.json; grep -n -A8 -E '\"id\": \"(shai|matan|sivan|inbal)\"' build/hr.json",
+        "description": "Find price list mentions and staff status"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git -C build/repos/pricing-api log --all --stat --format='%h %an %ad %s%n%b' --date=short; git -C build/repos/pricing-api grep -n \"price_lists\"",
+        "description": "Show the pricing service commit history"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "python3 -I -c '\nimport json\nhr={p[\"id\"]:p for p in json.load(open(\"build/hr.json\"))}\nfor p in json.load(open(\"build/pull_requests.json\")):\n  if p[\"service\"] in (\"catalog-api\",\"pricing-api\",\"inventory-api\",\"images-worker\"):\n    f=lambda i:i+(\"\" if hr.get(i,{}).get(\"active\") else \"(LEFT)\")\n    print(p[\"service\"],p[\"number\"],p[\"date\"],f(p[\"author\"]),\"|\",p[\"title\"],\"|\",p[\"description\"],\"|\",[(f(r[\"by\"]),r[\"comment\"]) for r in p[\"reviews\"]])\n'",
+        "description": "List all pull requests in Catalog's services"
+      }
+    },
+    {
+      "tool": "mcp__lore__what_happened",
+      "input": {
+        "about": "catalog-api"
+      }
+    },
+    {
+      "tool": "mcp__lore__what_happened",
+      "input": {
+        "about": "inventory-api"
+      }
+    },
+    {
+      "tool": "mcp__lore__what_happened",
+      "input": {
+        "about": "images-worker"
+      }
+    }
+  ],
+  "input_tokens": 92769,
+  "output_tokens": 1589,
+  "refused_tools": 2
+}

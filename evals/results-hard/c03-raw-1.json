@@ -1,0 +1,107 @@
+{
+  "id": "c03",
+  "setup": "raw",
+  "model": "claude-opus-5-6",
+  "question": "Kobi left. In which services did Kobi build, extend or fix something since January 2025? Do not count cleanups or changes to settings.\n",
+  "reply": "I checked Kobi's commits and pull requests across all 42 repos. Kobi built, extended or fixed something in five services:\n\n- **sync-worker**: built field mapping (Jan 2025), later allowed longer names (Jul 2025)\n- **settings-api**: built settings history (Mar 2025)\n- **files-api**: built upload of large files in parts (Mar 2025)\n- **partners-api**: gave each partner its own key (Aug 2025), fixed partner limits (Feb 2026)\n- **webhooks-api**: extended webhook logs twice (Jun 2026)\n\nI left out Kobi's timeout and retry changes, and PRs Kobi only reviewed.\n\n**Not sure:**\n- The partner limits fix is titled as a time zone fix, but the code only adds a check for empty input.\n- Work not recorded under Kobi's name wouldn't show up.\n\nKobi is also still listed under `partner_admin` in `access.json`.",
+  "seconds": 30.4,
+  "tool_calls": [
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cd build; ls -la . repos; for f in *.json; do echo \"== $f\"; head -c 700 $f; echo; done; grep -io 'kobi[^\"]\\{0,60\\}' *.json | sort | uniq -c | sort -rn | head -80"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "cd build/repos; for r in *; do echo \"== $r\"; git -C $r shortlog -sne --all | grep -i -E 'kob' ; done; for r in *; do git -C $r log --all --format='%an <%ae> | %cn'; done | sort | uniq -c | sort -rn | head -80"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "ls -la build build/repos; head -c 700 build/*.json"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "grep -ioh 'kobi[^\"]\\{0,60\\}' build/*.json | sort | uniq -c | sort -rn | head -60"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "ls build/repos | xargs -I{} git -C build/repos/{} log --all --format='%an <%ae> | %cn' | sort | uniq -c | sort -rn | head -80"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "jq -c '.[]|select(.author==\"kobi\" or (tostring|test(\"kobi\";\"i\")))' build/pull_requests.json; echo; jq -c '.[]|select(tostring|test(\"kobi\";\"i\"))' build/tickets.json build/slack.json build/documents.json build/hr.json"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git -C build/repos/webhooks-api log --all --format='%an <%ae> | %cn | %ad | %s%n%b' --date=short; git -C build/repos/partners-api log --all --format='%an <%ae> | %cn | %ad | %s%n%b' --date=short"
+      }
+    },
+    {
+      "tool": "Grep",
+      "input": {
+        "pattern": "kobi",
+        "path": "build/repos",
+        "-i": true,
+        "output_mode": "content",
+        "glob": "!**/objects/**"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git -C build/repos/sync-worker log --all --author=kobi -i -p --format='## %ad %s' --date=short; git -C build/repos/settings-api log --all --author=kobi -i -p --format='## %ad %s' --date=short; git -C build/repos/files-api log --all --author=kobi -i -p --format='## %ad %s' --date=short"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git -C build/repos/webhooks-api log --all --author=kobi -i -p --format='## %ad %s' --date=short; git -C build/repos/partners-api log --all --author=kobi -i -p --format='## %ad %s' --date=short"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git -C build/repos/audit-api log --all -i --grep=kobi --author=kobi --format='audit %ad %s'; git -C build/repos/cart-api log --all -i --author=kobi --format='cart %ad %s'; git -C build/repos/catalog-api log --all -i --author=kobi --format='catalog %ad %s'; git -C build/repos/chat-api log --all -i --author=kobi --format='chat %ad %s'; git -C build/repos/checkout-api log --all -i --author=kobi --format='checkout %ad %s'; git -C build/repos/dashboard-api log --all -i --author=kobi --format='dashboard %ad %s'; git -C build/repos/devices-api log --all -i --author=kobi --format='devices %ad %s'; git -C build/repos/email-worker log --all -i --author=kobi --format='email %ad %s'; git -C build/repos/exports-worker log --all -i --author=kobi --format='exports %ad %s'; git -C build/repos/fraud-api log --all -i --author=kobi --format='fraud %ad %s'; git -C build/repos/gateway-api log --all -i --author=kobi --format='gateway %ad %s'; git -C build/repos/identity-api log --all -i --author=kobi --format='identity %ad %s'; git -C build/repos/images-worker log --all -i --author=kobi --format='images %ad %s'; git -C build/repos/indexer-worker log --all -i --author=kobi --format='indexer %ad %s'"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git -C build/repos/inventory-api log --all -i --author=kobi --format='inventory %ad %s'; git -C build/repos/invoices-api log --all -i --author=kobi --format='invoices %ad %s'; git -C build/repos/loyalty-api log --all -i --author=kobi --format='loyalty %ad %s'; git -C build/repos/metrics-worker log --all -i --author=kobi --format='metrics %ad %s'; git -C build/repos/mobile-api log --all -i --author=kobi --format='mobile %ad %s'; git -C build/repos/notifications-api log --all -i --author=kobi --format='notifications %ad %s'; git -C build/repos/orders-api log --all -i --author=kobi --format='orders %ad %s'; git -C build/repos/organizations-api log --all -i --author=kobi --format='orgs %ad %s'; git -C build/repos/payments-api log --all -i --author=kobi --format='payments %ad %s'; git -C build/repos/payouts-api log --all -i --author=kobi --format='payouts %ad %s'; git -C build/repos/permissions-api log --all -i --author=kobi --format='permissions %ad %s'; git -C build/repos/pricing-api log --all -i --author=kobi --format='pricing %ad %s'; git -C build/repos/promotions-api log --all -i --author=kobi --format='promotions %ad %s'; git -C build/repos/refunds-api log --all -i --author=kobi --format='refunds %ad %s'"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git -C build/repos/reports-api log --all -i --author=kobi --format='reports %ad %s'; git -C build/repos/scheduler-worker log --all -i --author=kobi --format='scheduler %ad %s'; git -C build/repos/search-api log --all -i --author=kobi --format='search %ad %s'; git -C build/repos/sessions-api log --all -i --author=kobi --format='sessions %ad %s'; git -C build/repos/sms-worker log --all -i --author=kobi --format='sms %ad %s'; git -C build/repos/subscriptions-api log --all -i --author=kobi --format='subs %ad %s'; git -C build/repos/suggestions-api log --all -i --author=kobi --format='suggestions %ad %s'; git -C build/repos/tax-api log --all -i --author=kobi --format='tax %ad %s'; git -C build/repos/templates-api log --all -i --author=kobi --format='templates %ad %s'"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "jq -c '.[]|select(.id|IN(\"INT-114\",\"INT-122\",\"INT-903\",\"INT-117\",\"INT-907\",\"INT-111\",\"INT-107\",\"INT-108\"))' build/tickets.json"
+      }
+    },
+    {
+      "tool": "Bash",
+      "input": {
+        "command": "git -C build/repos/audit-api log --all --format='%an %ad %s' --date=short"
+      }
+    }
+  ],
+  "input_tokens": 87244,
+  "output_tokens": 3635,
+  "refused_tools": 3
+}
