@@ -69,5 +69,5 @@ def classify_all(db, source):
             rows.append((who, "reviewer", *classify_reviewer(texts)))
 
         for row in rows:
-            db.execute("INSERT INTO involvement VALUES (?, ?, ?, ?, ?, ?)", (*key, *row))
+            db.execute("INSERT INTO involvement VALUES (?, ?, ?, ?, ?, ?, 'rules')", (*key, *row))
     db.commit()

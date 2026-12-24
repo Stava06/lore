@@ -6,6 +6,7 @@ from lore.collect import collect
 from lore.database import create
 from lore.detect import detect_topics
 from lore.state import check_all
+from lore.understand import understand_all
 
 SOURCE = Path("build")
 
@@ -38,14 +39,14 @@ def show_history(db, service):
 
 def show_people(db, service):
     rows = db.execute("""
-        SELECT involvement.pr, people.name, people.active, part, kind, reason
+        SELECT involvement.pr, people.name, people.active, part, kind, decided_by, reason
         FROM involvement LEFT JOIN people ON people.id = involvement.person_id
         WHERE involvement.service = ?
         ORDER BY involvement.pr, part
     """, (service,))
-    for pr, name, active, part, kind, reason in rows:
+    for pr, name, active, part, kind, decided_by, reason in rows:
         status = " (left)" if active == 0 else ""
-        print(f"#{pr}  {(name or 'unknown') + status:<20} {part:<9} {kind:<14} {reason or ''}")
+        print(f"#{pr}  {(name or 'unknown') + status:<20} {part:<9} {kind:<14} [{decided_by}] {reason or ''}")
 
 
 def main() -> None:
@@ -69,4 +70,6 @@ def main() -> None:
     elif args.command == "history":
         show_history(db, args.service)
     else:
+        if not understand_all(db, SOURCE):
+            print("The local model is not running, so some cases stay unclear.\n")
         show_people(db, args.service)

@@ -56,8 +56,16 @@ CREATE TABLE involvement (
     pr INTEGER,
     person_id TEXT,
     part TEXT,        -- author or reviewer
-    kind TEXT,        -- introduced, extended, cleaned_up, approved_only or unclear
-    reason TEXT       -- why Lore decided this
+    kind TEXT,        -- what they did, or unclear
+    reason TEXT,      -- why Lore decided this
+    decided_by TEXT   -- rules, or the name of the model
+);
+
+-- Kept between runs, so the model is not asked the same thing twice.
+CREATE TABLE IF NOT EXISTS model_answers (
+    key TEXT PRIMARY KEY,
+    kind TEXT,
+    reason TEXT
 );
 """
 

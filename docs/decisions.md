@@ -37,3 +37,21 @@ These numbers are a starting point and have been tried only on the fictional com
 Some involvement is clear from the change itself: it only removed lines, it added a new file, or it was part of a migration. A review with no detailed comment is only an approval. Ordinary code decides these and stores the reason. It never forces an answer: everything else is marked "unclear" and left for the AI.
 
 In the fictional company the rules decide 14 of 20 cases, all correctly. The rules were written by someone who knew these cases, so this does not show how well they would work elsewhere.
+
+## 11. A small local model, chosen by comparison
+Two local models read 18 cases: the 6 that the rules left unclear, and 12 invented ones from other subjects.
+
+| Model | Correct | Wrong | Left unclear | Time |
+|---|---|---|---|---|
+| **Qwen3 8B** | **16** | 2 | 0 | 30 s |
+| Nemotron Cascade 3 30B | 12 | 6 | 0 | 32 s |
+| Nemotron Cascade 3 30B, thinking | 13 | 1 | 4 | 140 s |
+
+We chose Qwen3 8B. It was the most accurate, and at 5 GB it is much smaller than the other model (24 GB). Nemotron with thinking was wrong less often, because it left more cases open.
+
+This is a small test. We also corrected the quote check and two definitions after seeing the first results, so the numbers are optimistic. They choose between two models for this task and do not say which model is better in general.
+
+Known mistake: Qwen says that Omer "introduced" the currency column, although he extended an existing export. We did not adjust the prompt for this one case. The ownership decision must therefore not depend on a single classification.
+
+## 12. The model must show its evidence
+The model copies a quote from the pull request. Code checks that the quote is really there, and otherwise the case stays unclear. This stops invented evidence, but not a real quote that is understood wrongly. Text in a pull request is treated as data, never as instructions.
