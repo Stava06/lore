@@ -1,0 +1,83 @@
+# The large fictional company's people. All names are invented.
+# "Today" is 2026-12-01. Lore must never read this file.
+#
+# teams: "Team from..to". Without "to", the person is there today.
+# A person whose last team has a "to" has left the company.
+
+# Managers
+- { id: boaz, name: Boaz Lerner, role: Engineering Manager, teams: ["Engineering 2023-01-01.."], manages: [Platform, Identity, Integrations] }
+- { id: dafna, name: Dafna Regev, role: Engineering Manager, teams: ["Engineering 2023-01-01.."], manages: [Checkout, Payments, Invoicing] }
+- { id: roni, name: Roni Azulay, role: Engineering Manager, teams: ["Engineering 2023-05-01.."], manages: [Messaging, Search, Mobile] }
+- { id: hadar, name: Hadar Nevo, role: Engineering Manager, teams: ["Engineering 2023-02-01.."], manages: [Reports, Catalog] }
+
+# Not developers
+- { id: lihi, name: Lihi Barak, role: Product Manager, teams: ["Product 2024-02-01.."] }
+- { id: uri, name: Uri Salomon, role: Product Manager, teams: ["Product 2024-09-01.."] }
+- { id: carmel, name: Carmel Dori, role: Solutions Architect, teams: ["Solutions 2024-04-01.."] }
+- { id: nadav, name: Nadav Pinto, role: Support Lead, teams: ["Support 2023-08-01.."] }
+
+# Platform
+- { id: idan, name: Idan Sela, role: Senior Backend Developer, teams: ["Platform 2023-06-01.."] }
+- { id: shira, name: Shira Golan, role: Backend Developer, teams: ["Platform 2025-02-01.."] }
+- { id: eli, name: Eli Mansour, role: Backend Developer, teams: ["Platform 2024-08-01.."] }
+- { id: mor, name: Mor Biton, role: Senior Backend Developer, teams: ["Platform 2023-11-01.."] }
+- { id: gil, name: Gil Harari, role: Backend Developer, teams: ["Platform 2024-03-01..2026-03-31"] }
+
+# Identity
+- { id: yael, name: Yael Stern, role: Team Lead, teams: ["Identity 2023-04-01.."] }
+- { id: itay, name: Itay Koren, role: Backend Developer, teams: ["Identity 2024-05-01.."] }
+- { id: noga, name: Noga Weiss, role: Backend Developer, teams: ["Identity 2025-06-01.."] }
+- { id: dor, name: Dor Malka, role: Backend Developer, teams: ["Identity 2023-10-01..2025-11-30"] }
+
+# Integrations
+- { id: rotem, name: Rotem Ashkenazi, role: Team Lead, teams: ["Integrations 2023-07-01.."] }
+- { id: alon, name: Alon Vaknin, role: Backend Developer, teams: ["Integrations 2024-10-01.."] }
+- { id: sapir, name: Sapir Levi, role: Backend Developer, teams: ["Integrations 2025-03-01.."] }
+- { id: kobi, name: Kobi Tzur, role: Senior Backend Developer, teams: ["Integrations 2023-03-01..2026-06-30"] }
+
+# Checkout, including people who came from Loyalty when it closed
+- { id: ofir, name: Ofir Navon, role: Backend Developer, teams: ["Loyalty 2024-06-01..2026-05-01", "Checkout 2026-05-01.."] }
+- { id: michal, name: Michal Engel, role: Team Lead, teams: ["Checkout 2023-05-01.."] }
+- { id: barak, name: Barak Shani, role: Backend Developer, teams: ["Checkout 2024-01-01.."] }
+- { id: lee, name: Lee Rosner, role: Backend Developer, teams: ["Checkout 2025-08-01.."] }
+- { id: nir, name: Nir Abutbul, role: Backend Developer, teams: ["Loyalty 2024-02-01..2026-04-15"] }
+
+# Payments
+- { id: hila, name: Hila Mor, role: Senior Backend Developer, teams: ["Payments 2023-09-01.."] }
+- { id: yuval, name: Yuval Adler, role: Senior Backend Developer, teams: ["Payments 2023-02-01..2026-07-31"] }
+- { id: assaf, name: Assaf Tal, role: Team Lead, teams: ["Payments 2023-12-01.."] }
+- { id: keren, name: Keren Yosef, role: Backend Developer, teams: ["Payments 2025-04-01.."] }
+
+# Invoicing
+- { id: ziv, name: Ziv Carmi, role: Team Lead, teams: ["Invoicing 2023-03-01.."] }
+- { id: anat, name: Anat Peled, role: Backend Developer, teams: ["Invoicing 2024-04-01.."] }
+- { id: tomer, name: Tomer Gabay, role: Backend Developer, teams: ["Invoicing 2025-01-01.."] }
+
+# Messaging
+- { id: tal, name: Tal Zohar, role: Senior Backend Developer, teams: ["Loyalty 2023-08-01..2026-05-01", "Messaging 2026-05-01.."] }
+- { id: adi, name: Adi Shalev, role: Team Lead, teams: ["Messaging 2023-06-01.."] }
+- { id: guy, name: Guy Ben-Ami, role: Backend Developer, teams: ["Messaging 2024-05-01.."] }
+- { id: stavit, name: Stavit Raz, role: Backend Developer, teams: ["Messaging 2025-05-01.."] }
+- { id: ran, name: Ran Oved, role: Backend Developer, teams: ["Messaging 2023-12-01..2026-01-31"] }
+
+# Search
+- { id: neta, name: Neta Kaplan, role: Senior Backend Developer, teams: ["Search 2023-05-01.."] }
+- { id: oren, name: Oren Dahan, role: Team Lead, teams: ["Search 2023-01-15.."] }
+- { id: ilan, name: Ilan Segev, role: Backend Developer, teams: ["Search 2025-01-15.."] }
+
+# Reports, including people who came from Growth when it closed
+- { id: maayan, name: Maayan Cohen, role: Team Lead, teams: ["Growth 2023-09-01..2026-02-01", "Reports 2026-02-01.."] }
+- { id: eyal, name: Eyal Friedman, role: Backend Developer, teams: ["Reports 2024-02-01.."] }
+- { id: hagar, name: Hagar Lavi, role: Backend Developer, teams: ["Reports 2025-09-01.."] }
+- { id: ben, name: Ben Avital, role: Senior Backend Developer, teams: ["Reports 2023-04-01..2026-05-31"] }
+
+# Catalog
+- { id: sivan, name: Sivan Hazan, role: Team Lead, teams: ["Catalog 2023-02-01.."] }
+- { id: matan, name: Matan Dror, role: Backend Developer, teams: ["Catalog 2024-05-01.."] }
+- { id: inbal, name: Inbal Katz, role: Backend Developer, teams: ["Catalog 2025-07-01.."] }
+- { id: shai, name: Shai Elbaz, role: Backend Developer, teams: ["Catalog 2023-10-01..2026-08-31"] }
+
+# Mobile
+- { id: liat, name: Liat Amar, role: Team Lead, teams: ["Mobile 2023-06-01.."] }
+- { id: yoav, name: Yoav Tamir, role: Mobile Developer, teams: ["Mobile 2024-04-01.."] }
+- { id: einat, name: Einat Rubin, role: Mobile Developer, teams: ["Mobile 2025-10-01.."] }

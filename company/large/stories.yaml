@@ -1,0 +1,372 @@
+# The hand-written stories that the questions ask about.
+# Everything else in the company is generated around them.
+#
+# settings: changes in config.yaml. files: new content of a file.
+# Pull request numbers are given by date when the company is built.
+
+pull_requests:
+
+  # --- RabbitMQ to Kafka. Eight moved, one of them went back. ---
+  - &kafka
+    service: audit-api
+    date: 2026-01-20
+    author: idan
+    title: Move audit-api to Kafka
+    ticket: PLT-901
+    settings: { queue: kafka }
+    description: First one. The consumer group must be named after the service, otherwise two services take each other's messages.
+    reviews: [{ by: mor, comment: "Keep the old queue running for a day, so messages already in it are not lost." }]
+  - { <<: *kafka, service: metrics-worker, date: 2026-02-17, title: Move metrics-worker to Kafka, description: "", reviews: [{ by: eyal, comment: Looks good }] }
+  - { <<: *kafka, service: orders-api, date: 2026-03-10, title: Move orders-api to Kafka, description: "", reviews: [{ by: barak, comment: LGTM }] }
+  - { <<: *kafka, service: indexer-worker, date: 2026-03-24, title: Move indexer-worker to Kafka, description: "", reviews: [{ by: ilan, comment: Looks good }] }
+  - { <<: *kafka, service: email-worker, date: 2026-04-21, title: Move email-worker to Kafka, description: "", reviews: [{ by: guy, comment: LGTM }] }
+  - { <<: *kafka, service: sms-worker, date: 2026-05-05, title: Move sms-worker to Kafka, description: "", reviews: [{ by: guy, comment: Looks good }] }
+  - { <<: *kafka, service: inventory-api, date: 2026-06-16, author: shira, title: Move inventory-api to Kafka, description: "", reviews: [{ by: matan, comment: Looks good }] }
+  - { <<: *kafka, service: webhooks-api, date: 2026-07-07, title: Move webhooks-api to Kafka, description: "", reviews: [{ by: alon, comment: LGTM }] }
+  - service: metrics-worker
+    date: 2026-04-02
+    author: shira
+    title: Stop falling behind on busy mornings
+    ticket: PLT-934
+    description: One slow message blocked the rest of its partition. Slow messages now go to a side topic.
+    files:
+      consumer.py: |
+        def consume(messages):
+            for message in messages:
+                if takes_too_long(message):
+                    send_to_side_topic(message)
+                    continue
+                count(message)
+    reviews: [{ by: idan, comment: "Alert when the side topic grows, or nobody will notice it." }]
+  - service: sms-worker
+    date: 2026-05-19
+    author: adi
+    title: Put sms-worker back on the old queue
+    ticket: MSG-912
+    settings: { queue: rabbitmq }
+    description: >
+      Customers got login codes late. Our provider allows ten messages a second,
+      and the new consumer reads in large batches. Until we can limit it, we stay on the old queue.
+    reviews: [{ by: idan, comment: "Agreed. We can try again after the consumer supports a rate limit." }]
+
+  # --- Memcached to Redis, sessions-api only ---
+  - service: sessions-api
+    date: 2026-02-24
+    author: itay
+    title: Keep sessions in Redis
+    ticket: IDN-905
+    settings: { store: redis }
+    description: A restart used to sign everyone out. Redis keeps the data on disk.
+    reviews: [{ by: yael, comment: "Set an expiry on every key, otherwise old sessions stay forever." }]
+
+  # --- Loyalty closed on 2026-05-01. Tal wrote most of it and moved to Messaging. ---
+  - service: loyalty-api
+    date: 2025-02-11
+    author: tal
+    title: Add points for every order
+    ticket: LOY-901
+    description: A customer gets one point for each unit of money.
+    files: { points.py: "def points_for(order):\n    return int(order.total)\n" }
+    reviews: [{ by: nir, comment: Looks good }]
+  - service: loyalty-api
+    date: 2025-04-08
+    author: tal
+    title: Let customers pay with points
+    ticket: LOY-902
+    description: ""
+    files: { spend.py: "def spend(customer, points):\n    customer.points -= points\n    return points / 100\n" }
+    reviews: [{ by: ofir, comment: "Lock the balance while spending, or two orders can use the same points." }]
+  - service: loyalty-api
+    date: 2025-07-15
+    author: tal
+    title: Add gold and silver levels
+    ticket: LOY-903
+    description: Levels are calculated once a night.
+    files: { levels.py: "def level(points):\n    return 'gold' if points > 5000 else 'silver'\n" }
+    reviews: [{ by: nir, comment: LGTM }]
+  - service: loyalty-api
+    date: 2025-10-21
+    author: tal
+    title: Points expire after a year
+    ticket: LOY-904
+    description: ""
+    files: { expiry.py: "def expired(entry, today):\n    return (today - entry.date).days > 365\n" }
+    reviews: [{ by: nir, comment: Looks good }]
+  - service: loyalty-api
+    date: 2026-06-09
+    author: ofir
+    title: Do not give points for cancelled orders
+    ticket: CHK-911
+    description: Customers kept points after a cancellation.
+    files: { points.py: "def points_for(order):\n    if order.cancelled:\n        return 0\n    return int(order.total)\n" }
+    reviews: [{ by: michal, comment: "Also take back points when only part of the order is cancelled." }]
+  - service: loyalty-api
+    date: 2026-08-18
+    author: barak
+    title: Stop two orders from using the same points
+    ticket: CHK-918
+    description: The balance was read before the first order finished.
+    files: { spend.py: "def spend(customer, points):\n    with locked(customer):\n        customer.points -= points\n        return points / 100\n" }
+    reviews: [{ by: ofir, comment: "Release the lock when the payment fails, not only when it succeeds." }]
+  - service: loyalty-api
+    date: 2026-10-13
+    author: ofir
+    title: Show points in the order summary
+    ticket: CHK-926
+    description: ""
+    files: { summary.py: "def summary(order):\n    return {'points': points_for(order)}\n" }
+    reviews: [{ by: michal, comment: Looks good }]
+
+  # --- files-api: registered as shared, several teams touched it ---
+  - service: files-api
+    date: 2025-03-18
+    author: kobi
+    title: Upload large files in parts
+    ticket: INT-903
+    description: Files above 100 MB failed on slow connections.
+    files: { upload.py: "def upload(file):\n    for part in split(file, mb=8):\n        store(part)\n" }
+    reviews: [{ by: rotem, comment: "Store the parts under a temporary name until the last one arrives." }]
+  - service: files-api
+    date: 2025-09-02
+    author: eyal
+    title: Allow csv files
+    ticket: REP-907
+    description: ""
+    files: { types.py: "ALLOWED = ['pdf', 'png', 'csv']\n" }
+    reviews: [{ by: kobi, comment: Looks good }]
+  - service: files-api
+    date: 2026-01-13
+    author: rotem
+    title: Delete parts of uploads that never finished
+    ticket: INT-911
+    description: Unfinished uploads filled the disk twice.
+    files: { cleanup.py: "def clean(parts, today):\n    return [p for p in parts if (today - p.date).days < 2]\n" }
+    reviews: [{ by: alon, comment: "Skip parts of an upload that is still running." }]
+  - service: files-api
+    date: 2026-06-23
+    author: matan
+    title: Allow webp images
+    ticket: CAT-915
+    description: ""
+    files: { types.py: "ALLOWED = ['pdf', 'png', 'csv', 'webp']\n" }
+    reviews: [{ by: rotem, comment: Looks good }]
+  - service: files-api
+    date: 2026-09-15
+    author: sapir
+    title: Fix downloads that stop in the middle
+    ticket: INT-924
+    description: The link expired while the file was still downloading.
+    files: { download.py: "def link(file):\n    return sign(file, minutes=60)\n" }
+    reviews: [{ by: rotem, comment: "Check that a longer link does not work after access is removed." }]
+
+  # --- Scheduled summaries. The author left; Hagar fixed the duplicates. ---
+  - service: exports-worker
+    date: 2025-05-13
+    author: ben
+    title: Send a summary to subscribers on a schedule
+    ticket: REP-902
+    description: Every Monday at 08:00 in the customer's time zone.
+    files: { subscribers.py: "def deliver(summary, subscribers):\n    for person in subscribers:\n        send(summary, person)\n" }
+    reviews: [{ by: eyal, comment: Looks good }]
+  - service: exports-worker
+    date: 2026-07-21
+    author: hagar
+    title: Deliver only once per recipient
+    ticket: REP-921
+    description: Someone who subscribed alone and also through a group was counted as two people.
+    files: { subscribers.py: "def deliver(summary, subscribers):\n    for person in {p.email: p for p in subscribers}.values():\n        send(summary, person)\n" }
+    reviews: [{ by: maayan, comment: "Compare addresses without upper and lower case." }]
+
+  # --- Tax rounding. The reason is only in a review comment. ---
+  - service: tax-api
+    date: 2025-06-17
+    author: anat
+    title: Round tax on each line
+    ticket: INV-904
+    description: ""
+    files: { rounding.py: "def total_tax(lines):\n    return sum(round(line.tax, 2) for line in lines)\n" }
+    reviews: [{ by: ziv, comment: "Right. The German tax office rejected totals that were rounded only at the end, because they did not match the printed lines." }]
+
+  # --- A change without a recorded reason ---
+  - service: webhooks-api
+    date: 2026-03-03
+    author: kobi
+    title: Update retry settings
+    ticket: null
+    settings: { max_attempts: 3 }
+    description: ""
+    reviews: [{ by: alon, comment: LGTM }]
+
+  # --- Guest checkout in Brazil. The reason is only in Slack. ---
+  - service: checkout-api
+    date: 2025-04-29
+    author: barak
+    title: Buy without an account
+    ticket: CHK-902
+    description: Guest checkout, in every country.
+    files: { guests.py: "def guest_allowed(country):\n    return True\n" }
+    reviews: [{ by: michal, comment: "Ask for the email first, so we can send the receipt." }]
+  - service: checkout-api
+    date: 2026-08-04
+    author: lee
+    title: Turn off guest checkout in BR
+    ticket: null
+    description: ""
+    files: { guests.py: "def guest_allowed(country):\n    return country != 'BR'\n" }
+    reviews: [{ by: barak, comment: LGTM }]
+
+  # --- Search ranking. Eli only formatted the file. ---
+  - service: search-api
+    date: 2025-03-04
+    author: neta
+    title: Rank results by what customers buy
+    ticket: SRC-902
+    description: Until now results were ordered by name.
+    files: { ranking.py: "def rank(products):\n    return sorted(products, key=lambda p: p.sales, reverse=True)\n" }
+    reviews: [{ by: oren, comment: "Sales alone will bury new products. Mix in a bonus that shrinks during the first month." }]
+  - service: search-api
+    date: 2025-11-11
+    author: neta
+    title: Give new products a chance in the ranking
+    ticket: SRC-911
+    description: ""
+    files: { ranking.py: "def rank(products):\n    return sorted(products, key=lambda p: p.sales + bonus(p.age_days), reverse=True)\n" }
+    reviews: [{ by: oren, comment: "Cap the bonus, so a new product never beats a best seller." }]
+  - service: search-api
+    date: 2026-09-01
+    author: eli
+    title: Format ranking code
+    ticket: null
+    description: ""
+    files: { ranking.py: "def rank(products):\n    return sorted(\n        products,\n        key=lambda p: p.sales + bonus(p.age_days),\n        reverse=True,\n    )\n" }
+    reviews: [{ by: ilan, comment: LGTM }]
+
+  # --- Fraud score. Its author left; Hila only reviewed it, in detail. ---
+  - service: fraud-api
+    date: 2025-05-27
+    author: yuval
+    title: Give every payment a risk score
+    ticket: PAY-903
+    description: The score is between 0 and 100. Above 80 the payment is stopped.
+    files: { score.py: "def score(payment):\n    return 50 * is_new_card(payment) + 40 * is_far_away(payment)\n" }
+    reviews: [{ by: hila, comment: "80 will stop many travellers. Test the limit on last year's payments first." }]
+  - service: fraud-api
+    date: 2026-02-10
+    author: yuval
+    title: Lower the risk score for returning customers
+    ticket: PAY-914
+    description: ""
+    files: { score.py: "def score(payment):\n    points = 50 * is_new_card(payment) + 40 * is_far_away(payment)\n    return points - 30 * is_returning(payment)\n" }
+    reviews: [{ by: hila, comment: "Count only customers with a payment older than 90 days as returning." }]
+
+  # --- Partner keys. One of the two people with access has left. ---
+  - service: partners-api
+    date: 2025-08-12
+    author: kobi
+    title: Give each partner its own key
+    ticket: INT-907
+    description: Keys are replaced from the partner admin page.
+    files: { keys.py: "def new_key(partner):\n    return create_secret(partner.id)\n" }
+    reviews: [{ by: rotem, comment: "Let the old key work for one more day after it is replaced." }]
+
+  # --- An error with a recorded solution ---
+  - service: payouts-api
+    date: 2026-05-12
+    author: keren
+    title: Do not send payouts after the bank's cut-off time
+    ticket: PAY-919
+    description: >
+      The bank returns payouts sent after 16:00. We now stop with a clear error.
+      Do not run the job again the same day. It continues by itself the next business day.
+    files: { window.py: "def check(now):\n    if now.hour >= 16:\n        raise PayoutError('settlement window closed')\n" }
+    reviews: [{ by: assaf, comment: "Use the bank's time zone, not ours." }]
+
+  # --- pricing-api: Platform did a lot of work, but Catalog is responsible ---
+  - service: pricing-api
+    date: 2026-01-27
+    author: mor
+    title: Answer price requests faster
+    ticket: PLT-905
+    description: Prices are calculated together instead of one by one.
+    files: { batch.py: "def prices(ids):\n    return load_many(ids)\n" }
+    reviews: [{ by: sivan, comment: "Keep the order of the ids in the answer." }]
+  - service: pricing-api
+    date: 2026-02-18
+    author: mor
+    title: Fix slow answers for long price requests
+    ticket: PLT-912
+    description: ""
+    files: { batch.py: "def prices(ids):\n    return [p for part in split(ids, 100) for p in load_many(part)]\n" }
+    reviews: [{ by: idan, comment: "Limit how many parts run at the same time." }]
+  - service: pricing-api
+    date: 2026-04-28
+    author: eli
+    title: Fix price requests that never end
+    ticket: PLT-938
+    description: ""
+    files: { limits.py: "MAX_SECONDS = 5\n" }
+    reviews: [{ by: mor, comment: "Return the last known price when time runs out." }]
+
+tickets:
+  - { id: PLT-901, team: Platform, created: 2025-12-15, requested_by: boaz, title: Replace RabbitMQ with Kafka, description: "RabbitMQ stops when there are too many waiting messages. Move every service, one at a time." }
+  - { id: PLT-934, team: Platform, created: 2026-03-30, requested_by: eyal, title: Numbers are late every Monday morning, description: The home page shows old numbers until noon. }
+  - { id: MSG-912, team: Messaging, created: 2026-05-18, requested_by: nadav, title: Login codes arrive too late, description: Customers wait up to ten minutes for a text message. }
+  - { id: IDN-905, team: Identity, created: 2026-02-09, requested_by: nadav, title: Everyone was signed out during an update, description: Support received 300 calls. }
+  - { id: LOY-901, team: Loyalty, created: 2025-01-20, requested_by: lihi, title: Reward customers who buy often, description: "" }
+  - { id: LOY-902, team: Loyalty, created: 2025-03-12, requested_by: lihi, title: Customers want to use their points, description: "" }
+  - { id: LOY-903, team: Loyalty, created: 2025-06-20, requested_by: lihi, title: Customer levels, description: "" }
+  - { id: LOY-904, team: Loyalty, created: 2025-09-30, requested_by: lihi, title: Old points cost us money, description: "" }
+  - { id: CHK-911, team: Checkout, created: 2026-06-02, requested_by: nadav, title: Points remain after an order is cancelled, description: "" }
+  - { id: CHK-918, team: Checkout, created: 2026-08-10, requested_by: nadav, title: A customer used the same points twice, description: "" }
+  - { id: CHK-926, team: Checkout, created: 2026-10-01, requested_by: lihi, title: Customers do not see how many points they get, description: "" }
+  - { id: INT-903, team: Integrations, created: 2025-03-03, requested_by: carmel, title: Large uploads fail, description: "" }
+  - { id: REP-907, team: Reports, created: 2025-08-25, requested_by: eyal, title: Upload spreadsheets, description: "" }
+  - { id: INT-911, team: Integrations, created: 2026-01-05, requested_by: mor, title: The disk of files-api is full again, description: "" }
+  - { id: CAT-915, team: Catalog, created: 2026-06-15, requested_by: matan, title: Smaller product images, description: "" }
+  - { id: INT-924, team: Integrations, created: 2026-09-08, requested_by: nadav, title: Customers cannot download large files, description: "" }
+  - { id: REP-902, team: Reports, created: 2025-04-22, requested_by: uri, title: Managers want numbers without signing in, description: "" }
+  - { id: REP-921, team: Reports, created: 2026-07-14, requested_by: nadav, title: Same message arrives two times, description: "" }
+  - { id: INV-904, team: Invoicing, created: 2025-06-05, requested_by: ziv, title: Change how tax is rounded, description: "" }
+  - { id: CHK-902, team: Checkout, created: 2025-04-07, requested_by: lihi, title: Customers leave when we ask them to register, description: "" }
+  - { id: SRC-902, team: Search, created: 2025-02-10, requested_by: uri, title: Popular products are hard to find, description: "" }
+  - { id: SRC-911, team: Search, created: 2025-10-27, requested_by: uri, title: New products are never seen, description: "" }
+  - { id: PAY-903, team: Payments, created: 2025-05-05, requested_by: assaf, title: Stop stolen cards, description: "" }
+  - { id: PAY-914, team: Payments, created: 2026-01-26, requested_by: nadav, title: Good customers are being stopped, description: "" }
+  - { id: INT-907, team: Integrations, created: 2025-07-28, requested_by: carmel, title: All partners share one key, description: "" }
+  - { id: PAY-919, team: Payments, created: 2026-05-04, requested_by: dafna, title: The bank returned 40 payouts, description: "" }
+  - { id: PLT-905, team: Platform, created: 2026-01-12, requested_by: boaz, title: Make the slowest services faster, description: "" }
+  - { id: PLT-912, team: Platform, created: 2026-02-11, requested_by: boaz, title: Long price requests are slow, description: "" }
+  - { id: PLT-938, team: Platform, created: 2026-04-20, requested_by: boaz, title: Requests that never end, description: "" }
+
+documents:
+  - title: Signing out a customer's users
+    last_updated: 2025-05-06
+    text: To sign out all users of a customer, connect to memcached and run flush_all. sessions-api will ask everyone to sign in again.
+  - title: Moving a service to Kafka
+    last_updated: 2026-02-02
+    text: Change the queue in config.yaml and name the consumer group after the service. Keep the old queue for a day.
+  - title: Who to call about points
+    last_updated: 2025-08-19
+    text: Points and levels belong to the Loyalty team.
+
+slack:
+  - date: 2026-08-03
+    channel: checkout
+    messages:
+      - { by: michal, text: "Legal says that every order in Brazil needs the buyer's tax number, and guests don't give us one." }
+      - { by: lee, text: "OK, I'll turn guests off there until we ask for it." }
+  - date: 2026-05-04
+    channel: engineering
+    messages:
+      - { by: dafna, text: "Loyalty is closed since Friday. From now on Checkout looks after points." }
+      - { by: ofir, text: "I moved with it, so ask me." }
+  - date: 2026-10-06
+    channel: engineering
+    messages:
+      - { by: hagar, text: "Who looks after files-api?" }
+      - { by: boaz, text: "Nobody officially. Integrations fix it when it breaks." }
+
+access:
+  partner_admin: [rotem, kobi]
+  kafka_admin: [idan, shira]
+  fraud_admin: [assaf]

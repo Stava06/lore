@@ -90,3 +90,6 @@ Search is by key words. A question in completely different words finds nothing. 
 
 ## 16. The first comparison does not prove Lore yet
 Lore was clearly correct on 10 of 10 questions and raw files on 8 of 10, with 2 debatable. It was cheaper and faster, but the company is small enough to read whole. The next test is a larger company, before adding more features. Details in [comparison.md](comparison.md).
+
+## 17. Write the questions before running Lore
+The first comparison used questions we knew while building. For the large company, the 16 questions and answers are committed first, and tests check the main facts against the data without using Lore. Some questions need information that Lore does not return today, such as Slack messages and review comments. If the raw files win there, that is a real result.
