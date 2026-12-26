@@ -247,6 +247,8 @@ In the large company the list has 2 questions to settle, about `files-api` and `
 The first version was a dashboard with all the services. People who did not build it could not tell what the product was or what to read first. `company/chat.py` replaces it: one question, one answer.
 
 - **The model does not write answers.** It only says what a question is about: the kind, the service and the change. Code checks this and writes the answer from what Lore knows. A wrong understanding can lead to an answer about the wrong service, so every answer names the service or the change it is about
+- **Rules find names, and the model makes small choices.** The first chat knew only services, so "who is responsible for Keycloak?" was a dead end. Asking the model to choose among 11 kinds and 6 fields at once made it worse: 31 of 44 questions. Now code finds systems, people and teams, also with a spelling mistake, and the model chooses among 5 to 8 kinds: 56 of 58, and 14 of 15 on new questions
+- **No record names a team for a system.** Lore answers from the ticket of the move and from what people did, and says so
 - **The record and the truth appear together.** When the company's record is wrong, the answer says so
 - **Lore speaks first when something changes.** The buttons change the temporary company, and the real `lore watch` notices
 - **Only this computer can open it.** Requests from other sites are refused
@@ -254,4 +256,5 @@ The first version was a dashboard with all the services. People who did not buil
 
 ### Limits
 - It fits the small company only, has no sign-in, and does not remember earlier questions in the conversation
+- It is made for English. Names of people in Hebrew are not understood
 - If another program uses the same local model, both become much slower. Before a presentation, close other programs that use it

@@ -22,10 +22,10 @@ import chat  # noqa: E402
 def fake_gap(model, system, case, schema):
     if system == gaps.PICK:
         return {"number": next((int(number) for number, text in case["sentences"].items()
-                                if "woke customers" in text), 0)}
+                                if "woke customers" in text or "no longer supported" in text), 0)}
     if system == gaps.JUDGE:
         return {"because": "", "verdict": "reason"}
-    return {"change": "Add quiet hours"}
+    return {"change": case["change"]["title"] if "change" in case else "Add quiet hours"}
 
 
 class ChatTest(unittest.TestCase):
@@ -65,9 +65,9 @@ class ChatTest(unittest.TestCase):
             time.sleep(0.2)
         self.fail("Lore did not update")
 
-    def ask(self, kind, service="none", change="none", words=""):
+    def ask(self, kind, service="none", change="none", words="", question="a question"):
         self.route = {"kind": kind, "service": service, "change": change, "words": words}
-        return json.loads(self.send("POST", "/api/ask", {"question": "a question"})[1])
+        return json.loads(self.send("POST", "/api/ask", {"question": question})[1])
 
     def test_the_whole_story(self):
         self.state()
@@ -95,9 +95,32 @@ class ChatTest(unittest.TestCase):
         self.state()
         self.assertIn("woke customers", self.ask("why", change="chat-api#2")["quote"])
 
+    def test_systems_people_and_teams(self):
+        self.state()
+        answer = self.ask("team", question="who is responsible on keycloack?")
+        self.assertEqual(answer["title"], "Identity")
+        self.assertIn("Maya Levin, who moved 5 services and can manage keycloak", answer["text"])
+        self.assertIn("No one else here", answer["record"])
+        self.assertIn("No record names a team", answer["sure"])
+        self.assertEqual(self.ask("explain", question="who knows Keycloak?")["title"], "Maya Levin")
+        self.assertEqual(self.ask("access", question="who can enter Keycloak?")["title"], "Maya Levin")
+        self.assertEqual(self.ask("access", question="who can enter legacy auth?")["title"], "Not known")
+        self.assertIn("no longer supported", self.ask("why", question="why keycloak?")["quote"])
+
+        left = self.ask("state", question="who still uses legacy-auth?")
+        self.assertEqual(left["title"], "5 of 8 services moved to keycloak")
+        self.assertIn("billing-api, payments-api and reports-api", left["list"][1])
+        self.assertEqual(self.ask("state", question="did billing move to keycloak?")["title"],
+                         "billing-api uses legacy-auth")
+
+        self.assertIn("Has left the company", self.ask("explain", question="Is Amir here?")["text"])
+        self.assertEqual(self.ask("team", question="who is in the Reports team?")["list"],
+                         ["Dana Cohen, Backend Developer", "Michal Arbel, Team Lead"])
+        self.assertIn("Creates invoices", self.ask("about", "billing-api")["text"])
+
     def test_what_the_model_invents_is_not_used(self):
         self.state()
-        self.assertEqual(self.ask("team", "no-such-api")["title"], "Which service do you mean?")
+        self.assertEqual(self.ask("team", "no-such-api")["title"], "I am not sure what you mean")
         self.assertEqual(self.ask("why", change="chat-api#99")["title"], "I know of no such change")
         self.assertEqual(self.ask("delete everything")["title"], "I cannot help with that")
 

@@ -19,6 +19,7 @@ from demo import build_company, merge_quiet_hours  # noqa: E402
 
 from lore.collect import collect  # noqa: E402
 from lore.database import create  # noqa: E402
+from lore.detect import detect_topics  # noqa: E402
 
 
 def main():
@@ -30,10 +31,10 @@ def main():
         merge_quiet_hours(source)
         db = create(":memory:")
         collect(db, source)
+        detect_topics(db, source)
         for question, kind, subject in cases:
             found = chat.route(db, question)
-            got = found["change"] if kind == "why" else found["service"]
-            ok = found["kind"] == kind and (subject is None or got == subject)
+            ok = found["kind"] in kind.split("|") and (subject is None or subject in found.values())
             right += ok
             if not ok:
                 print(f"wrong: {question}\n       expected {kind} {subject}, got {found}")

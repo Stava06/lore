@@ -61,12 +61,12 @@ form button:hover { background: var(--deep); }
 <main id="scroll"><div class="column" id="talk" aria-live="polite"></div></main>
 <footer><div class="column">
   <div id="next"></div>
-  <form id="form"><input id="question" maxlength="300" autocomplete="off" dir="auto" aria-label="Your question" placeholder="Ask about this company"><button id="ask">Ask</button></form>
+  <form id="form"><input id="question" maxlength="300" autocomplete="off" dir="auto" aria-label="Your question" placeholder="Ask about this company, in English"><button id="ask">Ask</button></form>
 </div></footer>
 
 <script>
 const $ = id => document.getElementById(id);
-const FIRST = ["A customer can't export a report. Which team should fix it?", "Who can explain how the report export works?", "What needs our attention?"];
+const FIRST = ["A customer can't export a report. Which team should fix it?", "Who can explain how the report export works?", "Who is responsible for Keycloak?", "What needs our attention?"];
 const WHY = "Why is the chatbot silent at night?";
 let state = null, seen = null, asked = new Set(), waiting = false, acting = false, began = Date.now(), visit = 0, chips = "";
 
