@@ -65,9 +65,9 @@ class ChatTest(unittest.TestCase):
             time.sleep(0.2)
         self.fail("Lore did not update")
 
-    def ask(self, kind, service="none", change="none", words="", question="a question"):
+    def ask(self, kind, service="none", change="none", words="", question="a question", before=None):
         self.route = {"kind": kind, "service": service, "change": change, "words": words}
-        return json.loads(self.send("POST", "/api/ask", {"question": question})[1])
+        return json.loads(self.send("POST", "/api/ask", {"question": question, "before": before})[1])
 
     def test_the_whole_story(self):
         self.state()
@@ -117,6 +117,31 @@ class ChatTest(unittest.TestCase):
         self.assertEqual(self.ask("team", question="who is in the Reports team?")["list"],
                          ["Dana Cohen, Backend Developer", "Michal Arbel, Team Lead"])
         self.assertIn("Creates invoices", self.ask("about", "billing-api")["text"])
+
+    def test_the_next_question_continues(self):
+        self.state()
+        first = self.ask("team", "reports-api", question="Who should fix the export?")
+        self.assertIn("Talk to Dana Cohen", first["text"])
+        person = "who is the person to talk to?"
+        self.assertEqual(self.ask("team", question=person, before=first["about"])["title"], "Dana Cohen")
+        self.assertEqual(self.ask("explain", question=person)["title"], "I am not sure what you mean")
+        team = self.ask("team", question="who own reports team?", before=first["about"])
+        self.assertIn("Michal Arbel leads the team", team["text"])
+        self.assertEqual(self.ask("team", question="who fixes kubernetes?", words="kubernetes",
+                                  before=first["about"])["title"], "I found nothing about that")
+        for wrong in ("text", {"service": "no-such"}, {"service": ["x"]}, {"person": 5}):
+            self.assertEqual(self.ask("explain", question=person, before=wrong)["title"],
+                             "I am not sure what you mean")
+
+    def test_how_it_is_built(self):
+        self.state()
+        built = json.loads(self.send("GET", "/api/built")[1])
+        self.assertEqual(built["read"]["pull requests"], 10)
+        self.assertLess(built["by_rules"], built["decisions"])
+        self.assertEqual(built["rule_example"]["name"], "Amir Katz")
+        steps = self.ask("team", question="who is responsible on keycloack?")["steps"]
+        self.assertEqual([step["by"] for step in steps], ["code", "model", "code", "code"])
+        self.assertIn("keycloak", steps[0]["did"])
 
     def test_what_the_model_invents_is_not_used(self):
         self.state()

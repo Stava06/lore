@@ -32,8 +32,8 @@ def main():
         db = create(":memory:")
         collect(db, source)
         detect_topics(db, source)
-        for question, kind, subject in cases:
-            found = chat.route(db, question)
+        for question, kind, subject, *before in cases:
+            found = chat.route(db, question, *before)
             ok = found["kind"] in kind.split("|") and (subject is None or subject in found.values())
             right += ok
             if not ok:

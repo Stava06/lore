@@ -79,6 +79,22 @@ EVIDENCE = {"work": "Built or extended", "failures": "Fixed problems", "reviews"
             "tickets": "Handled tickets"}
 
 
+# A question with only these words continues the conversation: "who is the person to talk to?"
+EMPTY = set("""ok okay well thanks now a about access admin an and any anyone are ask at be broken built can contact could did do does else
+enter explain fix fixed for from go he her here him his how i in is it know knows lead leads let me more my name
+need of on one or our out own owns person please responsible she should so somebody someone speak still talk team
+tell than that the their them then there they this those to understand understands was we were what when where
+which who whom whose why will with work worked works would you your""".split())
+POINTS_BACK = {"it", "that", "this", "them", "they", "their", "there", "he", "she", "him", "her", "his", "those"}
+SUBJECTS = ("service", "system", "person", "team", "change")
+
+
+ASKS = {"team": "who is responsible", "explain": "who can explain it", "why": "the reason for a change",
+        "changes": "what is new", "attention": "what needs care", "state": "which system is used",
+        "about": "what it is", "access": "who may enter", "person": "a person", "members": "a team",
+        "other": "nothing that Lore knows about"}
+
+
 def join(items):
     items = list(items)
     return " and ".join(filter(None, [", ".join(items[:-1]), items[-1]])) if items else ""
@@ -109,7 +125,36 @@ def named(db, text):
         "team": next((teams[pair] for pair in pairs if pair in teams), None)}
 
 
-def route(db, question):
+def continues(asked, names, question, before):
+    """Use the subject of the question before, when this one does not say what it is about."""
+    words = set(re.findall(r"[a-z]+", question.lower().replace("'s", "")))
+    if not before or not words or any(names.values()) or asked["kind"] == "changes":
+        return
+    if words <= EMPTY or (words & POINTS_BACK and not asked["service"] and asked["kind"] != "other"):
+        same_again = asked["kind"] == before["kind"] == "team"
+        asked.update({field: before[field] for field in SUBJECTS})
+        if asked["person"] and asked["kind"] != "why":
+            asked["kind"] = "person"
+        elif asked["team"]:
+            asked["kind"] = "members"
+        elif same_again or asked["kind"] in ("other", "attention"):
+            asked["kind"] = "explain"  # the team was already named, so this asks for a person
+
+
+def checked(db, before):
+    """What the page says that the question before was about. Only known names are used."""
+    if not isinstance(before, dict):
+        return None
+    known = {"service": "SELECT id FROM services", "person": "SELECT name FROM people",
+             "change": "SELECT service || '#' || number FROM pull_requests"}
+    names = {field: {name for name, in db.execute(query)} for field, query in known.items()}
+    names.update(system=set(systems(db)), team=active_teams(db))
+    said = {field: before.get(field) for field in SUBJECTS}
+    subject = {field: name if isinstance(name, str) and name in names[field] else None for field, name in said.items()}
+    return {**subject, "kind": before.get("kind")} if any(subject.values()) else None
+
+
+def route(db, question, before=None):
     """Say what the question is about. The model makes small choices, and everything is checked."""
     services = dict(db.execute("SELECT id, does FROM services ORDER BY id"))
     changes = {f"{service}#{number}": title for service, number, title in db.execute(
@@ -128,19 +173,32 @@ def route(db, question):
              "service": found["service"] if found["service"] in services else None,
              "change": found["change"] if found["change"] in changes else None,
              "words": found["words"], "system": names["system"], "person": None, "team": None}
+    steps = [("code", f"Found the name {name} in the question") for name in names.values() if name]
 
     if names["system"]:
         kind = ask(MODEL, SYSTEM_ROUTE, {"question": question}, {
             "type": "object", "required": ["kind"],
             "properties": {"kind": {"type": "string", "enum": SYSTEM_KINDS}}})["kind"]
         asked.update(kind=kind if kind in SYSTEM_KINDS else "other", service=names["service"])
-    elif asked["kind"] not in ("why", "changes"):
+    chosen = asked["change"] if asked["kind"] == "why" else asked["service"]
+    steps.append(("model", f"Read the question: it asks about {ASKS[asked['kind']]}"
+                  + (f", and it is about {chosen}" if chosen and not names["service"] else "")))
+    if not names["system"] and asked["kind"] not in ("why", "changes"):
         if names["person"]:
             asked.update(kind="person", person=names["person"])
         elif names["team"]:
             asked.update(kind="members", team=names["team"])
         elif asked["kind"] in ("attention", "other") and asked["service"]:
             asked["kind"] = "team"  # a problem in one service
+        elif asked["kind"] == "state" and asked["service"] and not re.search(
+                "mov|migrat|use|sign|log|auth|switch", question.lower()):
+            asked["kind"] = "team"  # nothing about a system, so it is a report of a problem
+    subject = {field: asked[field] for field in SUBJECTS}
+    continues(asked, names, question, checked(db, before))
+    if subject != {field: asked[field] for field in SUBJECTS} and not any(names.values()):
+        steps.append(("code", "The question names nothing, so it continues from the one before: "
+                      + next(asked[field] for field in reversed(SUBJECTS) if asked[field])))
+    asked["steps"] = steps
     return asked
 
 
@@ -258,7 +316,13 @@ def about_person(db, source, name):
 def about_members(db, team):
     if team is None:
         return {"title": "I know of no such team", "text": f"The teams are {join(sorted(active_teams(db)))}."}
-    return {"title": team, "list": [f"{name}, {role}" for name, role in db.execute(
+    lead = team_lead(db, team)
+    managers = [name for name, in db.execute("""
+        SELECT DISTINCT boss.name FROM people JOIN people AS boss ON boss.id = people.manager
+        WHERE people.team = ? AND people.active = 1""", (team,))]
+    text = f"{lead} leads the team. " if lead else "No one has the role of team lead. "
+    text += f"{join(managers)} manages it." if len(managers) == 1 else ""
+    return {"title": team, "text": text.strip(), "list": [f"{name}, {role}" for name, role in db.execute(
         "SELECT name, role FROM people WHERE team = ? AND active = 1 ORDER BY name", (team,))],
         "proof": ["The company's HR list"]}
 
@@ -270,6 +334,20 @@ def about_service(db, source, service, words):
     team = responsible_team(db, service)["services"][0]["team"]
     return {"title": service, "text": f"{does}.", "list": [
         f"Responsible team: {team or 'not known'}", about_state(db, source, service, None)["title"]]}
+
+
+def who_can_explain(db, service):
+    """Return (people here who understand the service, people who left), with what they did."""
+    people = {}
+    for name, team, active, kind, number in db.execute("""
+        SELECT name, team, active, kind, pr FROM involvement JOIN people ON people.id = person_id
+        WHERE service = ? ORDER BY pr
+    """, (service,)):
+        people.setdefault((name, team, active), []).append((kind, f"{service}#{number}"))
+    can = [(name, team, [d for d in did if d[0] in KNOWS])
+           for (name, team, active), did in people.items() if active]
+    return (sorted((p for p in can if p[2]), key=lambda p: -len(p[2])),
+            [(name, did) for (name, _, active), did in people.items() if not active])
 
 
 def about_team(db, service):
@@ -288,13 +366,26 @@ def about_team(db, service):
         "title": team,
         "text": f"This is about {service}. " + (
             f"The {team} team {join(did)}." if did and not real else
-            f"The company's record names the {team} team, and nothing clearly says otherwise."),
+            f"The company's record names the {team} team, and nothing clearly says otherwise.") + talk_to(db, service, team),
         "record": None if real else
         f"The company's record says \"{found['ownership_record_says']}\", but there is no such team.",
         "proof": [f"{EVIDENCE[kind]}: " + ", ".join(
             f"{name} ({', '.join(f'{service}#{n}' for n in numbers)})" for name, numbers in teams.items())
             for kind, teams in evidence.items()],
         "sure": found["how_we_know"][0].upper() + found["how_we_know"][1:]}
+
+
+def team_lead(db, team):
+    return next((name for name, in db.execute(
+        "SELECT name FROM people WHERE team = ? AND active = 1 AND role = 'Team Lead'", (team,))), None)
+
+
+def talk_to(db, service, team):
+    """The person to start with: someone in the team who knows the service, or its lead."""
+    person = next((name for name, where, _ in who_can_explain(db, service)[0] if where == team), None)
+    if person:
+        return f" Talk to {person}, who knows it best in the team."
+    return f" Talk to {lead}, who leads the team." if (lead := team_lead(db, team)) else ""
 
 
 def about_people(db, source, service, words):
@@ -310,16 +401,7 @@ def about_people(db, source, service, words):
     elif service is None:
         return nothing_about(db, words)
     else:
-        people = {}
-        for name, team, active, kind, number in db.execute("""
-            SELECT name, team, active, kind, pr FROM involvement JOIN people ON people.id = person_id
-            WHERE service = ? ORDER BY pr
-        """, (service,)):
-            people.setdefault((name, team, active), []).append((kind, f"{service}#{number}"))
-        can = [(name, team, [d for d in did if d[0] in KNOWS])
-               for (name, team, active), did in people.items() if active]
-        can = sorted((p for p in can if p[2]), key=lambda p: -len(p[2]))
-        left = [(name, did) for (name, _, active), did in people.items() if not active]
+        can, left = who_can_explain(db, service)
     if not can:
         team = responsible_team(db, service)["services"][0]["team"]
         return {"title": "Nobody is known to understand it",
@@ -349,6 +431,10 @@ def about_reason(db, source, change, service, system):
             "SELECT service, number FROM pull_requests WHERE ticket = ? ORDER BY date", (ticket,))]
         change = next((move for move in moves if move.split("#")[0] == service),
                       None if service else next(iter(moves), None))
+    if change is None and service:
+        return {"title": "Which change do you mean?", "text": f"These are the changes in {service}:", "list": [
+            title for title, in db.execute("SELECT title FROM pull_requests WHERE service = ? ORDER BY date DESC",
+                                           (service,))]}
     if change is None:
         return {"title": "I know of no such change", "text": "Nothing in the code matches what you describe."}
     service, number = change.split("#")
@@ -401,8 +487,23 @@ def about_attention(db, source):
           for person, files in found["files_only_one_person_here_understands"].items())]}
 
 
-def reply(db, source, question):
-    asked = route(db, question)
+def reply(db, source, question, before=None):
+    """The answer, and what it was about, so that the next question can continue from it."""
+    asked = route(db, question, before)
+    if asked["kind"] == "why" and asked["change"] and not asked["system"]:
+        asked["service"] = asked["change"].split("#")[0]
+    elif asked["kind"] != "why":
+        asked["change"] = None
+    about = {field: asked[field] for field in ("kind", *SUBJECTS)}
+    found = {**write(db, source, asked), "about": about if any(asked[field] for field in SUBJECTS) else None}
+    steps = [*asked["steps"], ("code", f"Looked up {ASKS[asked['kind']]} in the facts that Lore saved"),
+             ("code", "Wrote the answer from them. The model did not write any of it")]
+    if asked["kind"] == "other":
+        steps = asked["steps"]
+    return {**found, "steps": [{"by": by, "did": text} for by, text in steps]}
+
+
+def write(db, source, asked):
     kind, service, system, words = (asked[key] for key in ("kind", "service", "system", "words"))
     if kind in ("team", "explain"):
         if system:
@@ -428,6 +529,29 @@ def reply(db, source, question):
         return about_attention(db, source)
     return {"title": "I cannot help with that", "text": "I know the software of this company: who is responsible for "
             "something, who can explain it, why it was done, who may enter, and what changed."}
+
+
+def how_it_is_built(db, source):
+    """The real numbers and examples of this run, for the page that explains Lore."""
+    def count(table):
+        return db.execute(f"SELECT COUNT(*) FROM {table}").fetchone()[0]
+
+    def example(where):
+        row = db.execute(f"""
+            SELECT name, kind, reason, service || '#' || pr FROM involvement
+            JOIN people ON people.id = person_id WHERE {where} LIMIT 1
+        """).fetchone()
+        return row and {"name": row[0], "did": DID[row[1]], "why": row[2], "source": row[3]}
+    by_rules, = db.execute("SELECT COUNT(*) FROM involvement WHERE decided_by = 'rules' AND kind != 'unclear'").fetchone()
+    return {
+        "read": {"commits": count("commits"), "pull requests": count("pull_requests"),
+                 "tickets": len(read_json(source / "tickets.json")),
+                 "Slack conversations": len(read_json(source / "slack.json")),
+                 "documents": len(read_json(source / "documents.json")), "people": count("people")},
+        "decisions": count("involvement"), "by_rules": by_rules, "model": MODEL,
+        "rule_example": example("decided_by = 'rules' AND kind = 'cleaned_up'"),
+        "model_example": example("decided_by != 'rules' AND kind = 'designed'"),
+    }
 
 
 class Show:
@@ -475,17 +599,27 @@ class Show:
                 db.close()
             return result
 
-    def ask(self, question):
+    def ask(self, question, before=None):
         with self.lock:
             db, source = self.open(), self.source
         if db is None:
             return {"title": "One moment", "text": "I am still reading the company for the first time."}
         try:
-            return reply(db, source, question[:LONGEST])
+            return reply(db, source, question[:LONGEST], before)
         except (OSError, ValueError, KeyError, sqlite3.Error):
             return {"title": "I could not read the question", "text": "The local model did not answer. Try again."}
         finally:
             db.close()
+
+    def built(self):
+        with self.lock:
+            db = self.open()
+            if db is None:
+                return {}
+            try:
+                return how_it_is_built(db, self.source)
+            finally:
+                db.close()
 
     def merge(self):
         with self.lock:
@@ -525,6 +659,8 @@ def make_handler(show, port):
                 return self.reply(200, PAGE.read_bytes(), "text/html")
             if self.path == "/api/state":
                 return self.reply(200, show.state())
+            if self.path == "/api/built":
+                return self.reply(200, show.built())
             self.reply(404, {})
 
         def do_POST(self):
@@ -532,7 +668,7 @@ def make_handler(show, port):
                 return self.reply(403, {})
             data = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 10000)) or b"{}")
             if self.path == "/api/ask":
-                return self.reply(200, show.ask(str(data.get("question", ""))))
+                return self.reply(200, show.ask(str(data.get("question", "")), data.get("before")))
             actions = {"/api/merge": show.merge, "/api/slack": show.write,
                        "/api/restart": show.restart}
             if self.path not in actions:

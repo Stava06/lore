@@ -13,7 +13,7 @@ Lore works out the answers from what really happened: Git, pull requests, ticket
 You need [uv](https://docs.astral.sh/uv/), Git, and [Ollama](https://ollama.com) with the `qwen3:8b` model.
 
 ```bash
-uv run python company/chat.py    # talk to Lore in the browser
+uv run python company/chat.py    # talk to Lore in the browser, and see how it is built
 uv run python company/demo.py    # the same story in the terminal
 ```
 

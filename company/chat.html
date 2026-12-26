@@ -39,6 +39,41 @@ h1 { font-size: clamp(30px, 4.6vw, 46px); line-height: 1.1; letter-spacing: -.02
 .record { border-left: 4px solid var(--fresh); padding-left: 12px; }
 details { font-size: 17px; color: var(--on-board); }
 summary { cursor: pointer; width: fit-content; text-decoration: underline; text-underline-offset: 3px; }
+.steps { list-style: none; padding: 0 !important; }
+.steps b { display: inline-block; min-width: 104px; margin-right: 10px; padding: 0 8px; border-radius: 3px; background: var(--plate); color: var(--ink); font-size: 15px; font-weight: 600; }
+.steps b.model { background: var(--fresh); }
+.steps li { display: flex; align-items: baseline; }
+.lore h3 { font-size: 17px; margin-top: 14px; color: var(--plate); }
+nav { display: flex; gap: 4px; }
+nav button { padding: 5px 13px; border-radius: 6px; font-weight: 600; }
+nav button[aria-pressed=true] { background: var(--board); color: #fff; }
+[hidden] { display: none !important; }
+
+#built { padding: 20px 0 48px; }
+body.wide .column { width: min(1020px, 100% - 40px); }
+#built > .column > p { font-size: 21px; max-width: 62ch; }
+.key { display: inline-block; padding: 1px 10px; border-radius: 3px; background: var(--board); color: #fff; font-weight: 600; }
+.key.model { background: var(--fresh); color: var(--ink); }
+.path { list-style: none; padding: 0; margin: 28px 0 36px; }
+.path > li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 32px; padding: 20px 24px; background: var(--board); color: var(--plate); }
+.path > li + li { border-top: 2px solid var(--wall); }
+.path > li:first-child { border-radius: 8px 8px 0 0; }
+.path > li:last-child { border-radius: 0 0 8px 8px; }
+.path > li.model { background: var(--fresh); color: var(--ink); }
+.path h2 { font-size: 23px; line-height: 1.25; margin-bottom: 4px; }
+.path .real { font-size: 17px; }
+.path .real p + p { margin-top: 6px; }
+.bar { display: flex; height: 34px; border-radius: 4px; overflow: hidden; margin-bottom: 8px; font-weight: 600; font-size: 16px; }
+.bar span { display: flex; align-items: center; padding-left: 10px; background: var(--plate); color: var(--ink); white-space: nowrap; }
+.bar span + span { background: var(--fresh); }
+.facts { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; }
+.facts h2 { font-size: 21px; margin-bottom: 6px; }
+.facts ul { padding-left: 20px; }
+.facts li + li { margin-top: 6px; }
+@media (max-width: 700px) {
+  .path > li, .facts { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  header .column { flex-wrap: wrap; gap: 8px 14px; }
+}
 .event { align-self: center; text-align: center; color: var(--quiet); max-width: 60ch; }
 .event b { display: block; color: var(--ink); }
 
@@ -57,8 +92,8 @@ form button:hover { background: var(--deep); }
 </style>
 </head>
 <body>
-<header><div class="column"><strong>Lore</strong><span id="status" role="status"></span><button id="restart">Start over</button></div></header>
-<main id="scroll"><div class="column" id="talk" aria-live="polite"></div></main>
+<header><div class="column"><strong>Lore</strong><nav><button id="tab-talk" aria-pressed="true">Ask</button><button id="tab-built" aria-pressed="false">How it is built</button></nav><span id="status" role="status"></span><button id="restart">Start over</button></div></header>
+<main id="scroll"><div class="column" id="talk" aria-live="polite"></div><div id="built" hidden></div></main>
 <footer><div class="column">
   <div id="next"></div>
   <form id="form"><input id="question" maxlength="300" autocomplete="off" dir="auto" aria-label="Your question" placeholder="Ask about this company, in English"><button id="ask">Ask</button></form>
@@ -68,7 +103,7 @@ form button:hover { background: var(--deep); }
 const $ = id => document.getElementById(id);
 const FIRST = ["A customer can't export a report. Which team should fix it?", "Who can explain how the report export works?", "Who is responsible for Keycloak?", "What needs our attention?"];
 const WHY = "Why is the chatbot silent at night?";
-let state = null, seen = null, asked = new Set(), waiting = false, acting = false, began = Date.now(), visit = 0, chips = "";
+let state = null, seen = null, asked = new Set(), waiting = false, acting = false, began = Date.now(), visit = 0, chips = "", before = null;
 
 function el(tag, className, ...children) {
   const node = document.createElement(tag);
@@ -86,13 +121,16 @@ function answer(a) {
   return el("div", "lore",
     a.title && el("p", "title", a.title), a.quote && el("p", "quote", `“${a.quote}”`), a.text && el("p", "", a.text),
     a.list?.length > 0 && el("ul", "", a.list.map(item => el("li", "", item))), a.record && el("p", "record", a.record),
-    proof.length > 0 && el("details", "", el("summary", "", "How does Lore know?"), el("ul", "", proof.map(item => el("li", "", item)))));
+    (proof.length > 0 || a.steps) && el("details", "", el("summary", "", "How does Lore know?"),
+      proof.length > 0 && el("ul", "", proof.map(item => el("li", "", item))),
+      a.steps && el("h3", "", "How this answer was made"),
+      a.steps && el("ul", "steps", a.steps.map(step => el("li", "", el("b", step.by, step.by === "model" ? "Local model" : "Code"), el("span", "", step.did))))));
 }
 function hello() {
   $("talk").replaceChildren(el("div", "hello",
     el("h1", "", "Ask who to talk to, and why things are the way they are"),
     el("p", "", "At work, records get old: teams close, people leave, and nobody writes down why. Lore reads what people really did in code, tickets and Slack, and answers with proof."),
-    el("p", "", "This is an invented company with 8 services. Choose a question below, or write your own.")));
+    el("p", "", "This is an invented company with 8 services. Choose a question below, or write your own. Open “How does Lore know?” under any answer to see how it was made.")));
 }
 
 async function post(path, data = {}) {
@@ -108,9 +146,10 @@ async function ask(question) {
   add(el("div", "me", question)).dir = "auto";
   const wait = add(el("div", "lore wait", "Looking"));
   let found;
-  try { found = await post("ask", { question }); }
+  try { found = await post("ask", { question, before }); }
   catch { found = { title: "Lore's program is not answering", text: "Start it again in the terminal." }; }
   if (mine !== visit) return;
+  if (found.about) before = found.about;
   wait.remove(); add(answer(found));
   waiting = false; draw();
 }
@@ -118,6 +157,7 @@ async function happen(name, title, text) {
   acting = true; draw();
   add(el("div", "event", el("b", "", title), text));
   try { await post(name); } finally { acting = false; }
+  before = { kind: "change", service: "chat-api", change: "chat-api#2" };
   await refresh();
 }
 
@@ -135,6 +175,7 @@ async function refresh() {
     if (fresh.length) add(answer({ text: "I noticed something by myself:", list: fresh }));
   }
   draw();
+  if (!$("built").hidden) drawBuilt();
 }
 
 function draw() {
@@ -166,12 +207,64 @@ $("form").onsubmit = event => {
   ask(question);
 };
 $("restart").onclick = async () => {
-  visit++; state = seen = null; asked = new Set(); waiting = false; acting = true; began = Date.now(); chips = "";
+  show("talk");
+  visit++; state = seen = before = null; asked = new Set(); waiting = false; acting = true; began = Date.now(); chips = "";
   hello(); draw();
   try { await post("restart"); } finally { acting = false; }
   visit++;
   refresh();
 };
+const stage = (by, title, text, ...real) => el("li", by, el("div", "", el("h2", "", title), el("p", "", text)), el("div", "real", ...real));
+let builtKey = "";
+async function drawBuilt() {
+  let b;
+  try { b = await (await fetch("/api/built")).json(); } catch { return; }
+  const key = JSON.stringify(b);
+  if (key === builtKey) return;
+  builtKey = key;
+  if (!b.read) return $("built").replaceChildren(el("div", "column", el("h1", "", "How Lore is built"), el("p", "", "Lore is still reading the company. This page shows its real numbers when it is done.")));
+  const left = b.decisions - b.by_rules, r = b.rule_example, m = b.model_example;
+  const rules = el("span", "", `Rules: ${b.by_rules}`), model = el("span", "", `Model: ${left}`);
+  rules.style.flex = b.by_rules; model.style.flex = Math.max(left, b.decisions * .2);
+  const quote = m && (m.why.match(/\("(.+)"\)/) || [])[1];
+  $("built").replaceChildren(el("div", "column",
+    el("h1", "", "How Lore is built"),
+    el("p", "", "Most of the work is ", el("span", "key", "ordinary code"), ". A small ", el("span", "key model", "local AI model"),
+      " gets only the cases that code cannot settle, and code checks what it says. The numbers are from the company in this chat."),
+    el("ol", "path",
+      stage("", "1. Read what people really did", "Git and copies of the company's other systems. All of it is read and decided on this computer.",
+        el("p", "", Object.entries(b.read).map(([name, n]) => `${n} ${n === 1 ? name.replace(/s$/, "") : name}`).join(", "))),
+      stage("", "2. Rules decide the clear cases", "What did each person do in each change? Often the code itself shows it.",
+        el("div", "bar", rules, model),
+        r && el("p", "", `Example: ${r.name}, ${r.source}: ${r.why}. So: ${r.did}.`)),
+      stage("model", "3. The local model reads the rest", `${b.model} reads comments and conversations, and must point to the words it relied on.`,
+        m && el("p", "", quote ? `“${quote}”` : m.why), m && el("p", "", `So ${m.name} ${m.did} (${m.source}).`)),
+      stage("", "4. Code checks the model", "It may choose only names that exist, and a quote must appear in the source.",
+        el("p", "", "If a check fails, the answer is “not known”. Lore does not guess.")),
+      stage("", "5. Save facts with their source", "Team, people, reasons and systems go into one SQLite file.",
+        el("p", "", "A person can correct any decision. People win over Lore, and it remembers.")),
+      stage("", "6. Answer, and keep watching", "Claude asks Lore through MCP, with 6 tools that can only read, and gets only the answer. This chat reads the same facts.",
+        el("p", "", "“lore watch” notices a new merge or message by itself, and reads only what is new."))),
+    el("div", "facts",
+      el("div", "", el("h2", "", "What I measured"), el("ul", "",
+        el("li", "", "On 10 hard questions asked twice, Claude was right 19 of 20 times without Lore, and 20 of 20 with it. That is not a clear difference."),
+        el("li", "", "With Lore it used 31% fewer input tokens and 22% less time."),
+        el("li", "", "So Lore does not compete with search. It notices changes, and remembers what people decided."))),
+      el("div", "", el("h2", "", "What is missing"), el("ul", "",
+        el("li", "", "Connections to GitHub, Slack and an HR system. Today it reads local copies."),
+        el("li", "", "A real sign-in and permissions."),
+        el("li", "", "A test on a real company. All the data here is invented."))))));
+}
+function show(view) {
+  const built = view === "built";
+  document.body.classList.toggle("wide", built);
+  $("built").hidden = !built; $("talk").hidden = built; document.querySelector("footer").hidden = built;
+  $("tab-built").setAttribute("aria-pressed", built); $("tab-talk").setAttribute("aria-pressed", !built);
+  $("scroll").scrollTop = built ? 0 : $("scroll").scrollHeight;
+  if (built) drawBuilt();
+}
+$("tab-talk").onclick = () => show("talk");
+$("tab-built").onclick = () => show("built");
 hello(); draw();
 (async function loop() { if (!acting) await refresh(); setTimeout(loop, 1000); })();
 </script>

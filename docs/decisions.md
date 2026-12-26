@@ -249,12 +249,14 @@ The first version was a dashboard with all the services. People who did not buil
 - **The model does not write answers.** It only says what a question is about: the kind, the service and the change. Code checks this and writes the answer from what Lore knows. A wrong understanding can lead to an answer about the wrong service, so every answer names the service or the change it is about
 - **Rules find names, and the model makes small choices.** The first chat knew only services, so "who is responsible for Keycloak?" was a dead end. Asking the model to choose among 11 kinds and 6 fields at once made it worse: 31 of 44 questions. Now code finds systems, people and teams, also with a spelling mistake, and the model chooses among 5 to 8 kinds: 56 of 58, and 14 of 15 on new questions
 - **No record names a team for a system.** Lore answers from the ticket of the move and from what people did, and says so
+- **The conversation has a subject.** "Who is the person to talk to?" after a question about reports is about reports. The page sends back what the last answer was about, and code checks it. Only the last subject is remembered
+- **It shows how it is built.** A second view gives the six steps from the sources to the answer, with the real numbers of the run: how many cases rules decided, and how many went to the model. Under every answer there is a list of what the code did and what the model did
 - **The record and the truth appear together.** When the company's record is wrong, the answer says so
 - **Lore speaks first when something changes.** The buttons change the temporary company, and the real `lore watch` notices
 - **Only this computer can open it.** Requests from other sites are refused
 - **It is in `company/` and not in `src/lore/`.** At work, people ask Lore from the assistant they already use
 
 ### Limits
-- It fits the small company only, has no sign-in, and does not remember earlier questions in the conversation
+- It fits the small company only, has no sign-in, and remembers only the last subject
 - It is made for English. Names of people in Hebrew are not understood
 - If another program uses the same local model, both become much slower. Before a presentation, close other programs that use it
