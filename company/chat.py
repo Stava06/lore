@@ -10,6 +10,7 @@ from what Lore knows, so the chat cannot invent one.
 This is a way to show Lore. At work, people ask through the assistant they already use.
 """
 
+import asyncio
 import difflib
 import json
 import re
@@ -32,6 +33,7 @@ from lore.model import ask
 from lore.overview import company_overview
 from lore.ownership import active_teams
 from lore.pipeline import last_update, sources_version, watch
+from lore.server import create_server
 from lore.understand import MODEL
 
 PORT = 8717
@@ -531,6 +533,12 @@ def write(db, source, asked):
             "something, who can explain it, why it was done, who may enter, and what changed."}
 
 
+def mcp_tools(source):
+    """The tools that an assistant sees, asked from the MCP server itself."""
+    return [{"name": tool.name, "does": " ".join(tool.description.split("\n\n")[0].split())}
+            for tool in asyncio.run(create_server(source).list_tools())]
+
+
 def how_it_is_built(db, source):
     """The real numbers and examples of this run, for the page that explains Lore."""
     def count(table):
@@ -551,6 +559,11 @@ def how_it_is_built(db, source):
         "decisions": count("involvement"), "by_rules": by_rules, "model": MODEL,
         "rule_example": example("decided_by = 'rules' AND kind = 'cleaned_up'"),
         "model_example": example("decided_by != 'rules' AND kind = 'designed'"),
+        "fingerprint": db.execute("SELECT sources FROM collected").fetchone()[0][:12],
+        "updated": db.execute("SELECT time FROM collected").fetchone()[0][11:19],
+        "noticed": [{"time": item["noticed_at"][11:19], "text": plain(db, item["change"])} for item in recent(db, 3)],
+        "tools": mcp_tools(source),
+        "tool_answer": responsible_team(db, "reports-api"),
     }
 
 

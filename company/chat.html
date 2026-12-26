@@ -44,9 +44,9 @@ summary { cursor: pointer; width: fit-content; text-decoration: underline; text-
 .steps b.model { background: var(--fresh); }
 .steps li { display: flex; align-items: baseline; }
 .lore h3 { font-size: 17px; margin-top: 14px; color: var(--plate); }
-nav { display: flex; gap: 4px; }
-nav button { padding: 5px 13px; border-radius: 6px; font-weight: 600; }
-nav button[aria-pressed=true] { background: var(--board); color: #fff; }
+header nav { display: flex; gap: 4px; }
+header nav button { padding: 5px 13px; border-radius: 6px; font-weight: 600; }
+header nav button[aria-pressed=true] { background: var(--board); color: #fff; }
 [hidden] { display: none !important; }
 
 #built { padding: 20px 0 48px; }
@@ -66,12 +66,39 @@ body.wide .column { width: min(1020px, 100% - 40px); }
 .bar { display: flex; height: 34px; border-radius: 4px; overflow: hidden; margin-bottom: 8px; font-weight: 600; font-size: 16px; }
 .bar span { display: flex; align-items: center; padding-left: 10px; background: var(--plate); color: var(--ink); white-space: nowrap; }
 .bar span + span { background: var(--fresh); }
+#topics { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 4px 0 30px; border-bottom: 2px solid #c3cfd2; }
+#topics button { padding: 6px 0 8px; margin-bottom: -2px; border-bottom: 4px solid transparent; color: var(--quiet); font-weight: 600; font-size: 18px; }
+#topics button[aria-pressed=true] { border-color: var(--board); color: var(--ink); }
+.topic h1 { font-size: clamp(28px, 3.8vw, 40px); }
+.topic > p { font-size: 21px; max-width: 64ch; }
+.topic > h2 { font-size: 23px; margin: 32px 0 10px; }
+.path .real code, .topic code { font-size: 16px; }
+.parts { display: grid; grid-template-columns: 1fr 1.45fr .85fr 1.1fr; gap: 34px; margin-top: 28px; }
+.part { position: relative; background: var(--board); color: var(--plate); border-radius: 8px; padding: 16px 18px; }
+.part + .part::before { content: ""; position: absolute; left: -25px; top: 40px; border: 9px solid transparent; border-left: 14px solid var(--board); }
+.part h3 { font-size: 20px; margin-bottom: 6px; }
+.part ul { list-style: none; padding: 0; font-size: 17px; }
+.part li + li { margin-top: 5px; }
+.part .ai { background: var(--fresh); color: var(--ink); border-radius: 4px; padding: 6px 10px; margin: 8px -4px; }
+.choices { border-collapse: collapse; width: 100%; font-size: 18px; }
+.choices th { text-align: left; font-weight: 600; color: var(--quiet); padding: 0 18px 6px 0; }
+.choices td { vertical-align: top; padding: 11px 18px 11px 0; border-top: 1.5px solid #c3cfd2; }
+.choices td:first-child { font-weight: 700; width: 30%; }
+pre { background: var(--deep); color: var(--plate); font: 15px/1.5 ui-monospace, Menlo, monospace; padding: 14px 16px; border-radius: 6px; overflow: auto; max-height: 330px; }
+.tools { display: grid; grid-template-columns: max-content 1fr; gap: 7px 22px; }
+.tools dt { font: 600 16px/1.7 ui-monospace, Menlo, monospace; }
 .facts { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; }
 .facts h2 { font-size: 21px; margin-bottom: 6px; }
 .facts ul { padding-left: 20px; }
 .facts li + li { margin-top: 6px; }
 @media (max-width: 700px) {
-  .path > li, .facts { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .path > li, .facts, .parts, .tools { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .parts { gap: 28px; }
+  .part + .part::before { left: 24px; top: -21px; border: 9px solid transparent; border-top: 14px solid var(--board); }
+  .tools dd { margin-bottom: 8px; }
+  .choices th { display: none; }
+  .choices td, .choices td:first-child { display: block; width: auto; padding: 0 0 6px; border: 0; }
+  .choices td:first-child { border-top: 1.5px solid #c3cfd2; padding-top: 10px; }
   header .column { flex-wrap: wrap; gap: 8px 14px; }
 }
 .event { align-self: center; text-align: center; color: var(--quiet); max-width: 60ch; }
@@ -215,45 +242,116 @@ $("restart").onclick = async () => {
   refresh();
 };
 const stage = (by, title, text, ...real) => el("li", by, el("div", "", el("h2", "", title), el("p", "", text)), el("div", "real", ...real));
-let builtKey = "";
+const TOPICS = {
+  "Sources to answer": b => {
+    const left = b.decisions - b.by_rules, r = b.rule_example, m = b.model_example;
+    const rules = el("span", "", `Rules: ${b.by_rules}`), model = el("span", "", `Model: ${left}`);
+    rules.style.flex = b.by_rules; model.style.flex = Math.max(left, b.decisions * .2);
+    const quote = m && (m.why.match(/\("(.+)"\)/) || [])[1];
+    return [el("h1", "", "From what people did, to an answer"),
+      el("p", "", "Most of the work is ", el("span", "key", "ordinary code"), ". A small ", el("span", "key model", "local AI model"),
+        " gets only the cases that code cannot settle, and code checks what it says. The numbers are from the company in this chat."),
+      el("ol", "path",
+        stage("", "1. Read what people really did", "Git and copies of the company's other systems. All of it is read and decided on this computer.",
+          el("p", "", Object.entries(b.read).map(([name, n]) => `${n} ${n === 1 ? name.replace(/s$/, "") : name}`).join(", "))),
+        stage("", "2. Rules decide the clear cases", "What did each person do in each change? Often the code itself shows it.",
+          el("div", "bar", rules, model),
+          r && el("p", "", `Example: ${r.name}, ${r.source}: ${r.why}. So: ${r.did}.`)),
+        stage("model", "3. The local model reads the rest", `${b.model} reads comments and conversations, and must point to the words it relied on.`,
+          m && el("p", "", quote ? `“${quote}”` : m.why), m && el("p", "", `So ${m.name} ${m.did} (${m.source}).`)),
+        stage("", "4. Code checks the model", "It may choose only names that exist, and a quote must appear in the source.",
+          el("p", "", "If a check fails, the answer is “not known”. Lore does not guess.")),
+        stage("", "5. Save facts with their source", "Teams, people, reasons and systems go into one SQLite file.",
+          el("p", "", "A person can correct a decision about a team. People win over Lore, and it remembers.")),
+        stage("", "6. Answer", "Every answer comes from these saved facts, whether Claude or this chat asks.",
+          el("p", "", "Under each answer here, “How does Lore know?” shows its sources and how it was made.")))];
+  },
+  "Staying up to date": b => [
+    el("h1", "", "Nobody tells Lore that something changed"),
+    el("p", "", "Lore looks for changes by itself: every second in this chat, and every 5 seconds in normal use."),
+    el("ol", "path",
+      stage("", "1. Take a fingerprint", "A short code made from every source file and the newest merged commit of every service.",
+        el("p", "", `The fingerprint now: ${b.fingerprint}`), el("p", "", `Last update: ${b.updated}`)),
+      stage("", "2. Same fingerprint? Stop", "Nothing changed, so the saved facts are still true.",
+        el("p", "", "0.3 seconds in the large test company, with 42 services.")),
+      stage("", "3. Different? Decide again", "All conclusions are worked out again, because one merge can affect several services. Git and the model are asked only about what is new.",
+        el("p", "", "Large test company, measured once: 5 seconds after one merge, 12 when the model had to read it. A full reading took 25.")),
+      stage("", "4. Replace everything in one step", "Lore works on a copy, and swaps the file at the end.",
+        el("p", "", "Nobody ever sees half an update.")),
+      stage("", "5. Say what is different", "Lore compares what it knew before with what it knows now.",
+        ...(b.noticed.length ? b.noticed.map(n => el("p", "", `${n.time}  ${n.text}`))
+          : [el("p", "", "Nothing yet. Go to Ask, let someone change the chatbot, and come back here.")]))),
+    el("h2", "", "When Claude asks"), el("p", "", "Lore checks the fingerprint before every answer too, so an answer is not older than the question."),
+    el("h2", "", "In a real company"), el("p", "", "Today Lore watches local copies. GitHub could call the same update after each merge, instead of Lore looking every few seconds. That is not built yet.")],
+  "Architecture": b => [
+    el("h1", "", "Four parts, on one computer"),
+    el("p", "", "Python and SQLite, with only two outside libraries: one for MCP, and one that reads settings files."),
+    el("div", "parts",
+      el("div", "part", el("h3", "", "Sources"), el("ul", "", ["Git", "Pull requests", "Tickets", "Slack", "Documents", "HR list", "Access lists"].map(t => el("li", "", t)))),
+      el("div", "part", el("h3", "", "Analysis"), el("ul", "",
+        el("li", "", "Collect, and link each commit to a person"), el("li", "", "Find moves between systems"), el("li", "", "Decide what each person did"),
+        el("li", "ai", `${b.model} reads the unclear cases, through Ollama`),
+        el("li", "", "Search for missing reasons"), el("li", "", "Decide the responsible team"))),
+      el("div", "part", el("h3", "", "Facts"), el("ul", "", el("li", "", "One SQLite file"), el("li", "", "Every fact has a source"), el("li", "", "Corrections by people are kept"))),
+      el("div", "part", el("h3", "", "Ways to ask"), el("ul", "", el("li", "", "Claude, through MCP"), el("li", "", "Terminal: lore owners, lore people"), el("li", "", "lore watch, which speaks first"), el("li", "", "This chat, only for showing Lore")))),
+    el("h2", "", "How it became this way"),
+    table(["I chose", "Why"], [
+      ["Rules first, a model for the rest", "Rules decided 14 of the first 20 cases in this company, and the reason is always visible."],
+      ["A small model on this computer", "Company data is analysed here. Qwen3 8B was right in 16 of 18 cases, and a model almost five times its size in 12 or 13."],
+      ["A database, not RAG", "“Which services have no real team?” means checking every service. Searching for similar text can miss one, and nobody would notice."],
+      ["Claude through MCP, not a new product screen", "People ask where they already work. Claude chooses the tool, so another agent framework would do that job twice."],
+      ["No agent that searches in rounds", "I built one and measured it. In 25 cases the extra rounds found nothing new and more than doubled the time, so I removed it."],
+      ["Noticing changes, not better search", "My own test showed that Claude finds answers well without Lore. So Lore does what search does not: notice and remember."]])],
+  "Connection to Claude (MCP)": b => [
+    el("h1", "", "Claude gets six new tools"),
+    el("p", "", "MCP is a common way to give an AI assistant tools. Lore is a small server that offers them, and Claude decides when to use one."),
+    el("ol", "path",
+      stage("", "1. One file connects them", "Claude Code reads .mcp.json in the project, asks for your approval, and starts Lore on this computer.",
+        el("pre", "", '"lore": {\n  "command": "uv",\n  "args": ["run", "lore", "serve"]\n}')),
+      stage("", "2. Lore introduces itself", "It sends its list of tools, and rules for a good answer.",
+        el("p", "", "One of the rules: “If you find no reason, say that you did not find one.”")),
+      stage("", "3. You ask in your own words", "“Who should fix the report export?”", el("p", "", "Claude chooses a tool and sends:"),
+        el("pre", "", 'responsible_team(about="reports-api")')),
+      stage("", "4. Lore answers with facts", "Lore checks for changes first, and then returns facts with their sources. The tools can only read.",
+        el("pre", "", JSON.stringify(b.tool_answer, null, 2).replace(/\[\s+([\d,\s]+?)\s+\]/g, (_, n) => `[${n.replace(/\s+/g, " ")}]`))),
+      stage("", "5. Claude writes the answer", "It can combine several tools, and mention the source.",
+        el("p", "", "What a tool returns goes to Claude. It can include text from pull requests, tickets and Slack."))),
+    el("h2", "", "The tools, as the server lists them now"),
+    el("dl", "tools", b.tools.flatMap(t => [el("dt", "", t.name), el("dd", "", t.does)]))],
+  "Results and limits": () => [
+    el("h1", "", "What I measured, and what is missing"),
+    el("div", "facts",
+      el("div", "", el("h2", "", "Measured"), el("ul", "",
+        el("li", "", "On 10 hard questions asked twice, Claude was right 19 of 20 times without Lore, and 20 of 20 with it. That is not a clear difference."),
+        el("li", "", "With Lore it used 31% fewer input tokens and 22% less time."),
+        el("li", "", "Lore's search for missing reasons was right in 9 of 10 final cases."),
+        el("li", "", "So Lore does not compete with search. It notices changes, and remembers what people decided."))),
+      el("div", "", el("h2", "", "Missing"), el("ul", "",
+        el("li", "", "Connections to GitHub, Slack and an HR system. Today it reads local copies."),
+        el("li", "", "A real sign-in and permissions."),
+        el("li", "", "Better protection from text that tries to give the model orders."),
+        el("li", "", "A test on a real company. All the data here is invented."))))],
+};
+function table(head, body) {
+  return el("table", "choices", el("thead", "", el("tr", "", head.map(h => el("th", "", h)))),
+    el("tbody", "", body.map(row => el("tr", "", row.map(cell => el("td", "", cell))))));
+}
+let builtKey = "", topic = Object.keys(TOPICS)[0];
 async function drawBuilt() {
   let b;
   try { b = await (await fetch("/api/built")).json(); } catch { return; }
-  const key = JSON.stringify(b);
+  const key = topic + JSON.stringify(b);
   if (key === builtKey) return;
   builtKey = key;
-  if (!b.read) return $("built").replaceChildren(el("div", "column", el("h1", "", "How Lore is built"), el("p", "", "Lore is still reading the company. This page shows its real numbers when it is done.")));
-  const left = b.decisions - b.by_rules, r = b.rule_example, m = b.model_example;
-  const rules = el("span", "", `Rules: ${b.by_rules}`), model = el("span", "", `Model: ${left}`);
-  rules.style.flex = b.by_rules; model.style.flex = Math.max(left, b.decisions * .2);
-  const quote = m && (m.why.match(/\("(.+)"\)/) || [])[1];
-  $("built").replaceChildren(el("div", "column",
-    el("h1", "", "How Lore is built"),
-    el("p", "", "Most of the work is ", el("span", "key", "ordinary code"), ". A small ", el("span", "key model", "local AI model"),
-      " gets only the cases that code cannot settle, and code checks what it says. The numbers are from the company in this chat."),
-    el("ol", "path",
-      stage("", "1. Read what people really did", "Git and copies of the company's other systems. All of it is read and decided on this computer.",
-        el("p", "", Object.entries(b.read).map(([name, n]) => `${n} ${n === 1 ? name.replace(/s$/, "") : name}`).join(", "))),
-      stage("", "2. Rules decide the clear cases", "What did each person do in each change? Often the code itself shows it.",
-        el("div", "bar", rules, model),
-        r && el("p", "", `Example: ${r.name}, ${r.source}: ${r.why}. So: ${r.did}.`)),
-      stage("model", "3. The local model reads the rest", `${b.model} reads comments and conversations, and must point to the words it relied on.`,
-        m && el("p", "", quote ? `“${quote}”` : m.why), m && el("p", "", `So ${m.name} ${m.did} (${m.source}).`)),
-      stage("", "4. Code checks the model", "It may choose only names that exist, and a quote must appear in the source.",
-        el("p", "", "If a check fails, the answer is “not known”. Lore does not guess.")),
-      stage("", "5. Save facts with their source", "Team, people, reasons and systems go into one SQLite file.",
-        el("p", "", "A person can correct any decision. People win over Lore, and it remembers.")),
-      stage("", "6. Answer, and keep watching", "Claude asks Lore through MCP, with 6 tools that can only read, and gets only the answer. This chat reads the same facts.",
-        el("p", "", "“lore watch” notices a new merge or message by itself, and reads only what is new."))),
-    el("div", "facts",
-      el("div", "", el("h2", "", "What I measured"), el("ul", "",
-        el("li", "", "On 10 hard questions asked twice, Claude was right 19 of 20 times without Lore, and 20 of 20 with it. That is not a clear difference."),
-        el("li", "", "With Lore it used 31% fewer input tokens and 22% less time."),
-        el("li", "", "So Lore does not compete with search. It notices changes, and remembers what people decided."))),
-      el("div", "", el("h2", "", "What is missing"), el("ul", "",
-        el("li", "", "Connections to GitHub, Slack and an HR system. Today it reads local copies."),
-        el("li", "", "A real sign-in and permissions."),
-        el("li", "", "A test on a real company. All the data here is invented."))))));
+  const topics = el("nav", "", Object.keys(TOPICS).map(name => {
+    const button = el("button", "", name);
+    button.setAttribute("aria-pressed", name === topic);
+    button.onclick = async () => { topic = name; await drawBuilt(); $("scroll").scrollTop = 0; [...$("topics").children].find(x => x.textContent === name).focus(); };
+    return button;
+  }));
+  topics.id = "topics";
+  $("built").replaceChildren(el("div", "column", topics, el("div", "topic", ...(b.read ? TOPICS[topic](b)
+    : [el("h1", "", "How Lore is built"), el("p", "", "Lore is still reading the company. This page shows its real numbers when it is done.")]))));
 }
 function show(view) {
   const built = view === "built";

@@ -139,6 +139,15 @@ class ChatTest(unittest.TestCase):
         self.assertEqual(built["read"]["pull requests"], 10)
         self.assertLess(built["by_rules"], built["decisions"])
         self.assertEqual(built["rule_example"]["name"], "Amir Katz")
+        self.assertEqual({tool["name"] for tool in built["tools"]},
+                         {"who_knows", "responsible_team", "current_state", "what_happened",
+                          "recent_changes", "company_overview"})
+        self.assertEqual(built["tool_answer"]["services"][0]["team"], "Reports")
+        self.send("POST", "/api/merge")
+        self.state()
+        later = json.loads(self.send("GET", "/api/built")[1])
+        self.assertNotEqual(later["fingerprint"], built["fingerprint"])
+        self.assertIn("Only Noa Friedman", later["noticed"][0]["text"])
         steps = self.ask("team", question="who is responsible on keycloack?")["steps"]
         self.assertEqual([step["by"] for step in steps], ["code", "model", "code", "code"])
         self.assertIn("keycloak", steps[0]["did"])
