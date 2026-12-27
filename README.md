@@ -4,7 +4,7 @@
 
 In a growing company the records answer these questions wrongly. Teams close, people move, and `git blame` shows who cleaned up the code, not who understands it.
 
-Lore works out the answers from what really happened: Git, pull requests, tickets, Slack, documents and the HR list. It can read an invented company, or a real project from GitHub. It runs on your computer with a small local model, and an AI assistant can ask it through MCP.
+Lore works out the answers from what really happened: Git, pull requests, tickets, Slack, documents and the HR list. The demo is an invented company, and its code can come from a real project on GitHub. It runs on your computer with a small local model, and an AI assistant can ask it through MCP.
 
 > A working prototype. All companies, people and data here are invented.
 
@@ -27,14 +27,15 @@ uv run python company/demo.py    # the same story in the terminal
 ollama pull qwen3:8b
 ```
 
-**Choose what Lore reads** at the top of the page:
+**Choose where the code comes from** at the top of the page. Only the code changes:
 
-| | Needs | What you see |
+| | Invented services | A real project on GitHub |
 |---|---|---|
-| **An invented company** | Nothing more | The full story: teams, tickets, Slack, people who leave, warnings |
-| **A real project from GitHub** | [`gh`](https://cli.github.com), signed in | Who to ask about a folder or a file, and what depends on one person |
+| Code, pull requests, reviews | Written for this demo | Real. New ones arrive by themselves, checked every minute |
+| People, HR, Slack, tickets, documents, access | The same invented company | The same invented company |
+| Needs | Nothing more | [`gh`](https://cli.github.com), signed in |
 
-For a real project, write any `owner/name`, or use the suggested [llama.cpp](https://github.com/ggml-org/llama.cpp). Lore only reads from GitHub, and the result stays on your computer. More in [open source](docs/open-source.md).
+Write any public `owner/name`, or use the suggested [llama.cpp](https://github.com/ggml-org/llama.cpp). The six invented developers play its six most active contributors, so nobody real is shown by name. Rules answer within seconds, and the local model reads the unclear cases in the background. Lore only reads from GitHub, and the result stays on your computer. More in [open source](docs/open-source.md).
 
 The two commands above build a small company in a temporary folder. In it, Lore:
 
@@ -132,6 +133,8 @@ uv run lore slack read                       # read again now
 uv run lore slack disconnect                 # delete the token and the messages
 ```
 
+To see it in the browser, start the page with `uv run python company/chat.py --slack`. It reads the channels every 15 seconds, and anyone who sees the page can see quotes from them.
+
 After that `lore watch` and the MCP server read Slack again every 10 minutes. A person is recognized by the email in the HR list. Messages of others are shown, but never decide who is responsible. What Lore quotes reaches your AI assistant's provider, so get approval for the channels first.
 
 | Tool | What it answers |
@@ -146,7 +149,7 @@ After that `lore watch` and the MCP server read Slack again every 10 minutes. A 
 
 ## What is missing for a real product
 
-- A connection to GitHub and an HR system. Today Lore reads those from local files and repositories
+- A connection to a company's own GitHub and HR system. The demo can read a public GitHub project, and `lore` itself still reads local files and repositories
 - A real sign-in. `--as` believes whoever runs the command
 - Permissions for reading. Today everyone sees everything. People should get only answers whose sources they may open
 - A test on data that was not invented for this project

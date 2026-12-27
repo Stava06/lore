@@ -2,7 +2,8 @@
 
     uv run python company/chat.py             # opens the browser
     uv run python company/chat.py --no-open
-    uv run python company/chat.py --project    # open the page of a real project from GitHub
+    uv run python company/chat.py --slack     # also read the Slack channels that Lore is connected to
+    uv run python company/chat.py --code ggml-org/llama.cpp    # start with the code of an imported project
     uv run python company/chat.py --saved     # without the local model, also when it is installed
 
 It builds a new copy of the small company in a temporary folder and runs the real `lore watch`
@@ -10,6 +11,9 @@ on it. The local model only works out what a question is about. Ordinary code wr
 from what Lore knows, so the chat cannot invent one.
 
 Without the local model it uses answers that the model gave earlier (saved.py), and says so.
+
+On the page, the code can also come from a real project on GitHub (project.py). The people, Slack,
+tickets and everything else stay the same.
 
 This is a way to show Lore. At work, people ask through the assistant they already use.
 """
@@ -22,6 +26,7 @@ import sqlite3
 import sys
 import tempfile
 import threading
+import time
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -32,25 +37,31 @@ import project
 import saved
 from demo import MESSAGE, build_company, merge_billing, merge_quiet_hours, set_who_works_here, write_in_slack
 
-from lore.answers import (KNOWS, asked_for, current_state, key_words, known_services, responsible_team, talked_about,
+from lore import model, slack
+from lore.answers import (KNOWS, STATUS, asked_for, current_state, key_words, known_services, responsible_team, talked_about,
                           who_asked, who_knows, work_of)
 from lore.changes import recent
 from lore.collect import read_json
 from lore.gaps import shown_reason
 from lore.model import ask
-from lore.overview import company_overview, knowledge_at_risk, understood_by
+from lore.overview import NOT_CODE, company_overview, knowledge_at_risk, understood_by
 from lore.ownership import active_teams, manager_to_ask
 from lore.personal import said_about_themselves, stepped_back
-from lore.pipeline import last_update, sources_version, watch
+from lore.pipeline import answers_to_come, last_update, sources_version, watch
 from lore.repos import files_of, git, merged
 from lore.server import create_server
 from lore.understand import MODEL
 
 PORT = 8717
+CONNECTED = Path(__file__).parent.parent / "build"  # where `lore slack connect` keeps its copy
+SLACK_EVERY = 15  # seconds. Whoever writes a message is waiting to see it here
 PAGE = Path(__file__).with_name("chat.html")
-FILES = {"/": ("chat.html", "text/html"), "/project": ("project.html", "text/html"), "/style.css": ("style.css", "text/css")}
+FILES = {"/": ("chat.html", "text/html"), "/style.css": ("style.css", "text/css")}
 MERGES = {"merge": "chat-api", "billing": "billing-api"}  # what happened, and in which service
 LONGEST_FILE = 5000
+MOST_SERVICES = 9  # on the map. A real project can have dozens
+MOST_CHOICES = 60  # changes that the model can choose from in one question
+MOST_FILES = 5  # of one kind, in the list of what needs attention
 LATEST = 5  # changes of one person in an answer
 MOST_KNOWN = 3  # services in the summary of one person
 MOST_ASKED = 2  # tickets in the summary of one person
@@ -197,8 +208,9 @@ def checked(db, before):
 def route(db, question, before=None):
     """Say what the question is about. The model makes small choices, and everything is checked."""
     services = dict(db.execute("SELECT id, does FROM services ORDER BY id"))
-    changes = {f"{service}#{number}": title for service, number, title in db.execute(
-        "SELECT service, number, title FROM pull_requests ORDER BY service, number")}
+    changes = {f"{service}#{number}": title for service, number, title in db.execute("""
+        SELECT service, number, title FROM (SELECT * FROM pull_requests ORDER BY date DESC, number DESC LIMIT ?)
+        ORDER BY service, number""", (MOST_CHOICES,))}
     schema = {"type": "object", "required": ["kind", "service", "change", "words"], "properties": {
         "kind": {"type": "string", "enum": KINDS},
         "service": {"type": "string", "enum": [*services, "none"]},
@@ -446,16 +458,19 @@ def about_team(db, service):
                              times("reviews") and "reviewed its changes") if text]
     real = db.execute("SELECT 1 FROM people WHERE active = 1 AND team = ?",
                       (found["ownership_record_says"],)).fetchone()
+    said = next((s for s in found["said_in_slack"] if s["can_change_the_decision"] and s["team"] == team), None) \
+        if found["how_we_know"] == STATUS["stated"] else None
     return {
         "title": team,
         "text": f"This is about {service}. " + (
+            f"{said['by']} said so in Slack: “{said['quote']}”." if said else
             f"The {team} team {join(did)}." if did and not real else
             f"The company's record names the {team} team, and nothing clearly says otherwise.") + talk_to(db, service, team),
         "record": None if real else
         f"The company's record says \"{found['ownership_record_says']}\", but there is no such team.",
-        "proof": [f"{EVIDENCE[kind]}: " + ", ".join(
+        "proof": [*([f"Slack, #{said['channel']}, {said['date']}: {said['by']}"] if said else []), *(f"{EVIDENCE[kind]}: " + ", ".join(
             f"{name} ({', '.join(f'{service}#{n}' for n in numbers)})" for name, numbers in teams.items())
-            for kind, teams in evidence.items()],
+            for kind, teams in evidence.items())],
         "sure": found["how_we_know"][0].upper() + found["how_we_know"][1:]}
 
 
@@ -607,6 +622,8 @@ def sources_of(db, text):
                 f"The company's record says \"{found['ownership_record_says']}\".",
                 *(f"{EVIDENCE[kind]}: {match[3]} ({', '.join(f'{match[1]}#{n}' for n in teams[match[3]])})."
                   for kind, teams in found["evidence_by_pull_request"].items() if match[3] in teams),
+                *(f"{said['by']} in Slack, #{said['channel']}: “{said['quote']}”" for said in found["said_in_slack"]
+                  if said["can_change_the_decision"] and said["team"] == match[3]),
                 f"This is {found['how_we_know']}.",
                 *([f"{found['manager_to_ask']} is the manager who can decide."]
                   if found.get("manager_to_ask") else [])]
@@ -652,29 +669,34 @@ def learned(db, source, service):
             "source": f"{service}#{last['number']}"}
 
 
-def story(source):
+def story(source, with_code=True):
     """Everything a person can choose from when they write their own event."""
     return {"people": [{"id": p["id"], "name": p["name"]} for p in read_json(source / "hr.json") if p["active"]],
             "services": {repo.name: {file: git(repo, "show", f"{merged(repo)}:{file}") or ""
                                      for file in files_of(repo).splitlines()}
-                         for repo in sorted((source / "repos").iterdir())}}
+                         for repo in sorted((source / "repos").iterdir())} if with_code else {}}
 
 
-def company_map(db, source, gone, since, last, own=None):
-    """Who here has shown that they understand which service, and what Lore noticed since the last event."""
+def company_map(db, source, gone, since, last, own=None, took_part=False):
+    """Who here has shown that they understand which service, and what Lore noticed since the last event.
+
+    took_part: also show who worked on a service when it is not clear what they understand.
+    """
+    kinds = (*KNOWS, "unclear") if took_part else KNOWS
     code = {(service, name) for (service, _), names in understood_by(db).items() for name in names}
     if gone:  # understood_by leaves out people who left, and the map still shows this one
         code |= set(db.execute(f"""
             SELECT changed_files.service, name FROM changed_files
             JOIN involvement ON involvement.service = changed_files.service AND involvement.pr = changed_files.pr
             JOIN people ON people.id = person_id
-            WHERE people.id = ? AND file LIKE '%.py' AND kind IN ({", ".join("?" * len(KNOWS))})
-        """, (gone, *KNOWS)))
+            WHERE people.id = ? AND {" AND ".join("file NOT LIKE ?" for _ in NOT_CODE)}
+                  AND kind IN ({", ".join("?" * len(KNOWS))})
+        """, (gone, *(f"%{end}" for end in NOT_CODE), *KNOWS)))
     people, links, back = {}, [], stepped_back(db)
     for who, name, team, service in db.execute(f"""
         SELECT DISTINCT people.id, name, people.team, service FROM involvement JOIN people ON people.id = person_id
-        WHERE (active = 1 OR people.id = ?) AND kind IN ({", ".join("?" * len(KNOWS))})
-    """, (gone, *KNOWS)):
+        WHERE (active = 1 OR people.id = ?) AND kind IN ({", ".join("?" * len(kinds))})
+    """, (gone, *kinds)):
         people[who] = {"id": who, "name": name, "team": team}
         if (service, who) in back and (service, name) not in code:
             continue  # changed only a setting there, and does not take care of it any more
@@ -685,11 +707,17 @@ def company_map(db, source, gone, since, last, own=None):
     others = [(link["service"], sorted(name for service, name in code
                                        if service == link["service"] and name != people[gone]["name"]))
               for link in links if link["person"] == gone and link["code"]]
+    busy = [service for service, in db.execute("""
+        SELECT service FROM pull_requests GROUP BY service ORDER BY COUNT(*) DESC, service""")]
+    shown = {link["service"] for link in links}
+    shown = set(sorted(shown, key=busy.index)[:MOST_SERVICES]) if len(does) > MOST_SERVICES else set(does)
+    links = [link for link in links if link["service"] in shown]
     return {
+        "hidden": len(does) - len(shown),
         "people": sorted(people.values(), key=lambda p: (-sum(link["person"] == p["id"] for link in links), p["name"])),
         "services": [{"id": service, "does": does[service], "team": team, "sure": status != "needs_manager"}
                      for service, team, status in db.execute(
-                         "SELECT service, team, status FROM ownership ORDER BY rowid")],
+                         "SELECT service, team, status FROM ownership ORDER BY rowid") if service in shown],
         "links": links,
         "found": [{"text": plain(db, text), "proof": sources_of(db, text)} for text in noticed] if last else [],
         "still": [f"{join(names)} still understand{'s' if len(names) == 1 else ''} {service}."
@@ -707,23 +735,38 @@ def about_changes(db):
             "list": [plain(db, item["change"]) for item in noticed]}
 
 
+def few(items):
+    """The first items, and how many more there are."""
+    items = list(items)
+    return items if len(items) <= MOST_FILES + 1 else [*items[:MOST_FILES], f"And {len(items) - MOST_FILES} more like this."]
+
+
 def about_attention(db, source):
     found = company_overview(db, source)
+    # A file that nobody changed in the pull requests that Lore has says nothing about who understands it.
+    # Neither does one where it is still unclear what somebody did.
+    changed = {f"{service}/{file}" for service, file in db.execute("""
+        SELECT service, file FROM changed_files EXCEPT
+        SELECT changed_files.service, file FROM changed_files
+        JOIN involvement ON involvement.service = changed_files.service AND involvement.pr = changed_files.pr
+        JOIN people ON people.id = person_id WHERE active = 1 AND kind = 'unclear'""")}
     return {"title": "This needs attention", "list": [
-        *(f"{item['service']} is registered to \"{item['record_says']}\", which is not a team. "
-          f"{item['responsible_today'] or 'Nobody'} looks after it."
-          for item in found["services_without_a_valid_team_on_record"]),
+        *few(f"{item['service']} is registered to \"{item['record_says']}\", which is not a team. "
+             f"{item['responsible_today'] or 'Nobody'} looks after it." if item["record_says"] else
+             f"{item['service']} has no team on record. Lore thinks it is {item['responsible_today']}."
+             for item in found["services_without_a_valid_team_on_record"]
+             if item["record_says"] or item["responsible_today"]),
         *(f"{service} needs a new person in the {now['team']} team." for service, now in
           found["services_that_need_a_new_person"].items()),
         *(f"{item['person']} left and still has access: {item['access']}."
           for item in found["access_of_people_who_left"]),
         *(f"The document \"{item['title']}\" is out of date." for item in found["documents_that_are_out_of_date"]),
-        *(f"Nobody here understands {file}." for file in found["files_nobody_here_understands"]),
-        *(f"Only {person} understands {join(files)}."
+        *few(f"Nobody here understands {file}." for file in found["files_nobody_here_understands"] if file in changed),
+        *(f"Only {person} understands {join(few(files)) if len(files) <= MOST_FILES + 1 else f'{len(files)} files, for example {join(files[:3])}'}."
           for person, files in found["files_only_one_person_here_understands"].items())]}
 
 
-def reply(db, source, question, before=None):
+def reply(db, source, question, before=None, route=route):
     """The answer, and what it was about, so that the next question can continue from it."""
     asked = route(db, question, before)
     if asked["kind"] == "why" and asked["change"] and not asked["system"]:
@@ -789,7 +832,7 @@ def how_it_is_built(db, source):
     return {
         "read": {"commits": count("commits"), "pull requests": count("pull_requests"),
                  "tickets": len(read_json(source / "tickets.json")),
-                 "Slack conversations": len(read_json(source / "slack.json")),
+                 "Slack conversations": len(slack.read_threads(source)),
                  "documents": len(read_json(source / "documents.json")), "people": count("people")},
         "decisions": count("involvement"), "by_rules": by_rules, "model": MODEL,
         "model_example": example("decided_by != 'rules' AND kind = 'designed'"),
@@ -800,10 +843,43 @@ def how_it_is_built(db, source):
     }
 
 
+def questions_about(db):
+    """Questions that fit the code of a real project: about its busiest services."""
+    busy = [service for service, in db.execute(f"""
+        SELECT involvement.service FROM involvement JOIN people ON people.id = person_id
+        WHERE active = 1 AND kind IN ({", ".join("?" * len(KNOWS))})
+        GROUP BY involvement.service ORDER BY COUNT(*) DESC, involvement.service LIMIT 2""", KNOWS)]
+    return [*(f"Who can explain {service}?" for service in busy[:1]),
+            *(f"Which team is responsible for {service}?" for service in busy[1:]),
+            "What changed lately?", "What needs our attention?"]
+
+
+def route_by_names(db, question, before=None):
+    """Without the model: understand a question that uses exact names and simple words."""
+    names, text = named(db, question), question.lower()
+    asked = {"kind": "other", "change": None, "words": "", **names, "latest": False}
+    if names["person"]:
+        asked.update(kind="person", latest=bool(re.search(CHANGES, text)))
+    elif names["team"]:
+        asked["kind"] = "members"
+    elif names["service"]:
+        asked["kind"] = "team" if re.search(r"team|responsible|fix|own", text) else "explain"
+    elif re.search(r"attention|risk", text):
+        asked["kind"] = "attention"
+    elif re.search(CHANGES, text):
+        asked["kind"] = "changes"
+    asked["steps"] = [("code", "Looked for exact names and simple words, because the local model is not running")]
+    return asked
+
+
 class Show:
     """The temporary company, and Lore watching it in the background."""
 
-    def __init__(self, saved_answers=False):
+    def __init__(self, saved_answers=False, connected=None, projects=None, code=None):
+        self.projects = projects or project.Projects()
+        self.code = code  # the GitHub project whose code the company has, or None for the invented code
+        self.ask_model = model.answer_from
+        self.connected = connected  # the folder whose Slack connection is used too
         self.saved_answers = saved_answers  # the model is not here, so nothing new can be read
         self.lock = threading.RLock()
         self.folder = self.watcher = None
@@ -814,14 +890,48 @@ class Show:
             self.close()
             self.folder = tempfile.TemporaryDirectory()
             self.source = build_company(self.folder.name)
+            if self.connected:
+                slack.use_connection_of(self.connected, self.source)
             self.merged = self.moved = self.written = False
             self.gone, self.since, self.last, self.own = None, 0, None, None
             self.running = running = threading.Event()
             running.set()
+            model.answer_from, model.answer_about_code = project.while_needed(self.ask_model, running.is_set), None
+            if self.code:
+                code = project.folder_of(self.code, self.projects.root)
+                project.put_code(self.source, code)
+                reading = project.Reading(code / "answers.jsonl", self.source, model.answer_from)
+                model.answer_about_code = reading.answer
+                if self.saved_answers:
+                    model.answer_from = project.not_yet
+                else:
+                    model.answer_from = reading.ask_first
+                    threading.Thread(target=reading.run, args=(running.is_set,), daemon=True).start()
+                threading.Thread(target=self.look_for_new_code, args=(self.code, self.source, running), daemon=True).start()
             self.watcher = threading.Thread(
                 target=watch, args=(self.source, lambda time, text: print(f"{time[11:19]}  {text}"),
-                                    1, running.is_set, False), daemon=True)  # nobody else uses this company
+                                    1, running.is_set, False, SLACK_EVERY), daemon=True)  # nobody else uses this company
             self.watcher.start()
+
+    def look_for_new_code(self, name, source, running):
+        """Follow the project on GitHub. Lore itself is not told: it notices that the code changed."""
+        while running.is_set():
+            if last_update(source / "lore.db") and self.projects.look(name):
+                with self.lock:
+                    if running.is_set():
+                        self.happens("github")
+                        project.put_code(source, project.folder_of(name, self.projects.root))
+            for _ in range(project.LOOK_EVERY if self.projects.looked or self.projects.problem else 1):
+                if running.is_set():
+                    time.sleep(1)
+
+    def choose_code(self, name):
+        """Take the code of an imported project, or the invented code when there is no name. Return what is wrong."""
+        if name is not None and name not in project.imported(self.projects.root):
+            return "Read this project from GitHub first."
+        with self.lock:
+            self.code = name
+            self.restart()
 
     def close(self):
         if self.watcher:
@@ -842,10 +952,14 @@ class Show:
                       "saved_answers": self.saved_answers,
                       "last": self.last, "own": self.own, "moved": self.moved,
                       "up_to_date": bool(updated) and updated[0] == sources_version(self.source),
-                      "merged": self.merged, "written": self.written, "message": MESSAGE, "noticed": []}
+                      "merged": self.merged, "written": self.written, "message": MESSAGE, "noticed": [],
+                      "code": self.code, "projects": self.projects.state(), "slack": slack.status(self.source),
+                      "to_read": answers_to_come(self.source / "lore.db")}
             db = self.open()
             if db:
                 result["noticed"] = [plain(db, item["change"]) for item in reversed(recent(db, 50))]
+                if self.code:
+                    result["questions"] = questions_about(db)
                 db.close()
             return result
 
@@ -855,7 +969,8 @@ class Show:
         if db is None:
             return {"title": "One moment", "text": "I am still reading the company for the first time."}
         try:
-            answer = reply(db, source, question[:LONGEST], before)
+            by_names = self.code and self.saved_answers
+            answer = reply(db, source, question[:LONGEST], before, route_by_names if by_names else route)
             if last_update(source / "lore.db")[0] != sources_version(source):
                 answer["text"] = f"{answer.get('text', '')} I am still reading the last change, so ask again in a moment.".strip()
             return answer
@@ -881,7 +996,7 @@ class Show:
         return self.read(how_it_is_built)
 
     def map(self):
-        return self.read(company_map, self.gone, self.since, self.last, self.own)
+        return self.read(company_map, self.gone, self.since, self.last, self.own, bool(self.code))
 
     def happens(self, what):
         """Remember what Lore knew before something happens, so the page can show what is new."""
@@ -903,12 +1018,14 @@ class Show:
 
     def story(self):
         with self.lock:
-            return story(self.source)
+            return story(self.source, with_code=not self.code)
 
     def own_merge(self, by="", service="", file="", text="", title="", why=""):
         """Merge what a person wrote on the page. Return what is wrong with it, or None."""
         if self.saved_answers:
             return NEEDS_MODEL
+        if self.code:
+            return "This code comes from GitHub. New pull requests arrive by themselves."
         by, service, file, title, why = (str(value).strip() for value in (by, service, file, title, why))
         title, text = " ".join(title.split()), str(text).replace("\r\n", "\n").rstrip() + "\n"
         with self.lock:
@@ -939,7 +1056,7 @@ class Show:
             return NEEDS_MODEL
         text = str(text).strip()
         with self.lock:
-            names = {person["id"]: person["name"] for person in story(self.source)["people"]}
+            names = {person["id"]: person["name"] for person in self.story()["people"]}
             if by not in names:
                 return "Choose a person."
             if not text or len(text) > LONGEST:
@@ -953,14 +1070,14 @@ class Show:
 
     def merge(self):
         with self.lock:
-            if not self.merged:
+            if not self.merged and not self.code:
                 self.happens("merge")
                 merge_quiet_hours(self.source)
                 self.merged = True
 
     def move_billing(self):
         with self.lock:
-            if not self.moved:
+            if not self.moved and not self.code:
                 self.happens("billing")
                 merge_billing(self.source)
                 self.moved = True
@@ -973,9 +1090,7 @@ class Show:
                 self.written = True
 
 
-def make_handler(show, port, projects=None):
-    projects = projects or project.Projects()
-
+def make_handler(show, port):
     class Handler(BaseHTTPRequestHandler):
         def reply(self, status, data, kind="application/json"):
             body = data if isinstance(data, bytes) else json.dumps(data).encode()
@@ -999,8 +1114,6 @@ def make_handler(show, port, projects=None):
             if self.path in FILES:
                 name, kind = FILES[self.path]
                 return self.reply(200, PAGE.with_name(name).read_bytes(), kind)
-            if self.path == "/api/projects":
-                return self.reply(200, projects.state())
             if self.path == "/api/state":
                 return self.reply(200, show.state())
             if self.path == "/api/built":
@@ -1019,14 +1132,11 @@ def make_handler(show, port, projects=None):
             if own:
                 fields = own.__code__.co_varnames[1:own.__code__.co_argcount]
                 return self.reply(200, {"error": own(**{key: data[key] for key in fields if key in data})})
-            name, asked = str(data.get("project", "")), str(data.get("about", ""))[:LONGEST]
-            if self.path == "/api/project/import":
-                return self.reply(200, {"error": projects.start(name, data.get("count"))})
-            looks = {"/api/project/map": (project.project_map,), "/api/project/without": (project.without, asked),
-                     "/api/project/help": (project.who_can_help, asked)}
-            if self.path in looks:
-                found = projects.ask(name, *looks[self.path])
-                return self.reply(404 if found is None else 200, found or {})
+            if self.path == "/api/import":
+                return self.reply(200, {"error": show.projects.start(str(data.get("project", "")), data.get("count"))})
+            if self.path == "/api/code":
+                name = data.get("project")
+                return self.reply(200, {"error": show.choose_code(name if name is None else str(name))})
             if self.path == "/api/ask":
                 return self.reply(200, show.ask(str(data.get("question", "")), data.get("before")))
             if self.path == "/api/leave":
@@ -1048,6 +1158,11 @@ def make_handler(show, port, projects=None):
 
 def main():
     saved_answers = "--saved" in sys.argv or not saved.model_is_ready()
+    if "--slack" in sys.argv:
+        if saved_answers:
+            sys.exit("Reading new Slack messages needs the local model. The README says how to install it.")
+        if slack.status(CONNECTED) is None:
+            sys.exit("Slack is not connected in this folder. Run: uv run lore slack connect CHANNEL")
     port = int(sys.argv[sys.argv.index("--port") + 1]) if "--port" in sys.argv else PORT
     address = f"http://127.0.0.1:{port}"
     try:
@@ -1058,11 +1173,15 @@ def main():
     if saved_answers:
         saved.use_saved_answers()
         print(f"Using answers that the model {MODEL} gave earlier. {NEEDS_MODEL}")
-    show = Show(saved_answers)
+    code = sys.argv[sys.argv.index("--code") + 1] if "--code" in sys.argv else None
+    if code and code not in project.imported():
+        sys.exit(f"{code} was not imported yet. Choose it on the page, or run:\n"
+                 f"uv run python sources/github.py {code} --prs 100 --into {project.folder_of(code)}")
+    show = Show(saved_answers, CONNECTED if "--slack" in sys.argv else None, code=code)
     server.RequestHandlerClass = make_handler(show, port)
     print(f"Lore is reading the company. Open {address}\nPress Ctrl+C to stop.", flush=True)
     if "--no-open" not in sys.argv:
-        webbrowser.open(address + ("/project" if "--project" in sys.argv else ""))
+        webbrowser.open(address)
     try:
         server.serve_forever()
     except KeyboardInterrupt:

@@ -216,6 +216,15 @@ def link(source, email, person):
     replace(links_of(source), {**links, email.strip().lower(): person})
 
 
+def use_connection_of(connected, source):
+    """Let another copy of the company read the same channels, with the same people."""
+    if not copy_of(connected).exists():
+        raise SlackProblem("Slack is not connected here. Run: uv run lore slack connect CHANNEL")
+    for file in (links_of, copy_of):
+        if file(connected).exists():
+            replace(file(source), read_json(file(connected)))
+
+
 def disconnect(source):
     for path in (copy_of(source), links_of(source), status_of(source), TOKEN):
         path.unlink(missing_ok=True)

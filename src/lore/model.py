@@ -11,6 +11,15 @@ def ask(model, system, data, schema, think=False):
     return answer_from(model, system, data, schema, think)
 
 
+class NotYet(Exception):
+    """This answer comes later. Until then Lore continues with what it knows, and says less."""
+
+
+def ask_about_code(model, system, data, schema, think=False):
+    """For the many questions about old code. Someone who shows Lore can let them wait (company/project.py)."""
+    return (answer_about_code or answer_from)(model, system, data, schema, think)
+
+
 def ask_ollama(model, system, data, schema, think):
     body = {
         "model": model,
@@ -30,3 +39,4 @@ def ask_ollama(model, system, data, schema, think):
 
 
 answer_from = ask_ollama  # company/saved.py replaces it when there is no model
+answer_about_code = None  # the same as answer_from

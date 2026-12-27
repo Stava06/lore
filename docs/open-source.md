@@ -32,6 +32,9 @@ It needs `gh`, signed in. It only reads from GitHub. Every page is saved, so a s
 - **Everyone is a team of one.** The teams are not public, and taking them from CODEOWNERS would give away the answer. So where Lore names a team, it names a person here
 - **A linked issue is a ticket.** There is no Slack and there are no documents or access lists. Conversations below a pull request, outside its reviews, are not imported
 - Long descriptions and comments are cut, because the model can read only so much
+- **`--update` adds only what is new**, and keeps the same areas. An interrupted update changes nothing
+
+The page (`company/chat.py`) uses the same import, but puts the code into the invented company: its developers play the contributors, and its teams, Slack, tickets and access lists stay. See number 37 in [decisions](decisions.md). The comparison below does not use that. It reads the project itself.
 
 ### Hiding the answer
 - CODEOWNERS, OWNERS, MAINTAINERS and AUTHORS files are removed from every commit of the history. Lore's repositories hold no trace of them

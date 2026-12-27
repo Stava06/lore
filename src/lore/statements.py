@@ -10,7 +10,7 @@ import re
 from urllib.error import URLError
 
 from lore.corrections import may_speak_for
-from lore.model import ask
+from lore.model import NotYet, ask
 from lore.slack import read_threads
 from lore.understand import MODEL, squeeze
 
@@ -114,6 +114,8 @@ def read_statements(db, source, model=MODEL):
         if saved is None:
             try:
                 answer = read_thread(model, thread, services, teams, people)
+            except NotYet:
+                continue
             except (URLError, TimeoutError):
                 return False
             db.execute("INSERT INTO model_answers VALUES (?, 'statement', ?)",

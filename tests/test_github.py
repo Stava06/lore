@@ -93,6 +93,35 @@ class DownloadTest(unittest.TestCase):
                 self.assertEqual(seen, 2)
         self.assertEqual(asked, [None, "after 2", "after 2"])
 
+    def test_an_update_downloads_only_what_is_new(self):
+        def page(numbers, more=False):
+            return {"rateLimit": {"remaining": 5000}, "repository": {"defaultBranchRef": {"target": {"history": {
+                "pageInfo": {"endCursor": "next", "hasNextPage": more}, "nodes": [
+                    {"oid": f"c{n}", "associatedPullRequests": {"nodes": []}} for n in numbers]}}}}}
+
+        def saved():
+            return [commit["oid"] for commit in github.saved_commits(downloads)]
+
+        with tempfile.TemporaryDirectory() as folder:
+            downloads = Path(folder)
+            github.download("a", "b", 5, downloads / "pages", lambda *_: page([2, 1]))
+            answers = iter([page([5, 4], more=True), KeyboardInterrupt])
+
+            def stopped(*_):
+                if (answer := next(answers)) is KeyboardInterrupt:
+                    raise answer
+                return answer
+            with self.assertRaises(KeyboardInterrupt):
+                github.download_new("a", "b", downloads, stopped)
+            self.assertEqual(saved(), ["c2", "c1"])  # half an update would leave a hole
+
+            answers = iter([page([5, 4], more=True), page([3, 2], more=True)])
+            self.assertEqual(github.download_new("a", "b", downloads, lambda *_: next(answers)), 3)
+            self.assertEqual(saved(), ["c5", "c4", "c3", "c2", "c1"])
+            self.assertEqual(github.download_new("a", "b", downloads, lambda *_: page([5, 4])), 0)
+            self.assertEqual(github.download_new("a", "b", downloads, lambda *_: page([6, 5])), 1)
+            self.assertEqual(saved()[:2], ["c6", "c5"])
+
 
 class ImportTest(unittest.TestCase):
     """A small invented project, from its Git history to what Lore learns."""

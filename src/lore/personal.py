@@ -9,7 +9,7 @@ import json
 import re
 from urllib.error import URLError
 
-from lore.model import ask
+from lore.model import NotYet, ask
 from lore.ownership import EVIDENCE, manager_to_ask
 from lore.slack import read_threads
 from lore.understand import MODEL
@@ -86,6 +86,8 @@ def read_personal(db, source, model=MODEL):
             if saved is None:
                 try:
                     saved = (read_message(model, text, service),)
+                except NotYet:
+                    continue
                 except (URLError, TimeoutError):
                     return False
                 db.execute("INSERT INTO model_answers VALUES (?, ?, 'personal')", (key, saved[0]))

@@ -1,6 +1,7 @@
 """Import a real GitHub project, so that Lore can read it like a company.
 
     uv run python sources/github.py owner/name --prs 500 --into build-github
+    uv run python sources/github.py owner/name --into build-github --update    # only what is new
     LORE_SOURCE=build-github/lore uv run lore owners
 
 It only reads from GitHub, through `gh`. The output folder has two parts:
@@ -24,6 +25,7 @@ from pathlib import Path
 
 PAGE = 25           # commits in one request
 TRIES = 5           # for one request
+MOST_NEW = 40       # pages in one update
 DEEPEST = 3         # ggml/src/ggml-cuda is three folders deep
 AREA_SHARE = 0.02   # a folder with this share of the pull requests is an area of its own
 MAX_TEXT = 3000     # characters of a description or an issue. The model can read only so much
@@ -111,6 +113,41 @@ def download(owner, name, count, folder, ask=ask_github):
     return found[:count], seen
 
 
+def saved_commits(downloads):
+    """Every downloaded commit once, newest first: the last update, the ones before it, and the first download."""
+    folders = [*sorted((downloads / "updates").glob("[0-9]*"), reverse=True), downloads / "pages"]
+    found = {}
+    for file in (file for folder in folders for file in sorted(folder.glob("page-*.json"))):
+        for commit in json.loads(file.read_text(encoding="utf-8"))["nodes"]:
+            found.setdefault(commit["oid"], commit)
+    return list(found.values())
+
+
+def download_new(owner, name, downloads, ask=ask_github):
+    """Download the commits that are newer than the saved ones. Return how many there are."""
+    known = {commit["oid"] for commit in saved_commits(downloads)}
+    updates = downloads / "updates"
+    draft = updates / "next"  # counts only when it is complete, so an interruption leaves no hole
+    shutil.rmtree(draft, ignore_errors=True)
+    draft.mkdir(parents=True)
+    new, after = 0, None
+    for number in range(1, MOST_NEW + 1):
+        data = ask(after, owner, name)
+        page = data["repository"]["defaultBranchRef"]["target"]["history"]
+        fresh = [commit for commit in page["nodes"] if commit["oid"] not in known]
+        new += len(fresh)
+        write_json(draft / f"page-{number:04}.json", {**page, "nodes": fresh})
+        if len(fresh) < len(page["nodes"]) or not page["pageInfo"]["hasNextPage"]:
+            break
+        after = page["pageInfo"]["endCursor"]
+        wait_for_limit(data["rateLimit"])
+    else:
+        sys.exit("Too much is new. Import the project again into another folder.")
+    if new:
+        draft.rename(updates / f"{len(list(updates.glob('[0-9]*'))) + 1:04}")
+    return new
+
+
 def git(repo, *args, text=None, env=None):
     result = subprocess.run(["git", *args], cwd=repo, input=text, capture_output=True, check=True,
                             env={**os.environ, "GIT_CONFIG_GLOBAL": os.devnull, **(env or {})})
@@ -123,7 +160,8 @@ def fetch_history(owner, name, newest, oldest, depth, folder):
         folder.mkdir(parents=True)
         git(folder, "init", "--quiet", "--bare")
     try:
-        git(folder, "cat-file", "-e", f"{oldest}^")
+        for commit in (f"{oldest}^", newest):
+            git(folder, "cat-file", "-e", commit)
     except subprocess.CalledProcessError:
         print(f"  Git history, {depth} commits", flush=True)
         git(folder, "-c", "credential.helper=!gh auth git-credential", "fetch", "--quiet", "--no-tags",
@@ -331,12 +369,17 @@ def copy_repos(repo, lore, last, changed):
             "+refs/copy/now:refs/heads/main")
 
 
-def build(repo, pull_requests, into):
-    """Write everything that Lore reads. Pull requests are oldest first."""
+def build(repo, pull_requests, into, areas_before=None):
+    """Write everything that Lore reads. Pull requests are oldest first.
+
+    areas_before: the folders of an earlier import. They stay areas, so that an update does not move code between them.
+    """
     files = {pr["number"]: [file for file in git(
         repo, "diff-tree", "-r", "-z", "--no-renames", "--name-only", pr["commit"] + "^", pr["commit"],
     ).split("\0") if file and not ANSWER_FILE.search(file)] for pr in pull_requests}
     folders = split_folders(files)
+    if areas_before is not None:
+        folders = areas_before | {folder for folder in folders if "/" not in folder}
     names = [service_name(folder) for folder in folders]
     if len(set(names)) < len(names):
         sys.exit("Two folders would get the same service name. This project needs another naming rule.")
@@ -355,6 +398,7 @@ def main():
     parser.add_argument("project", help="owner/name")
     parser.add_argument("--prs", type=int, default=500, help="how many merged pull requests, newest first")
     parser.add_argument("--into", type=Path, default=Path("build-github"), help="the output folder")
+    parser.add_argument("--update", action="store_true", help="add only the pull requests that are new")
     args = parser.parse_args()
     if not re.fullmatch(r"[\w.-]+/[\w.-]+", args.project):
         sys.exit("Write the project as owner/name.")
@@ -367,15 +411,32 @@ def main():
     note.write_text(args.project, encoding="utf-8")
 
     print(f"Reading {args.project}")
-    pull_requests, seen = download(owner, name, args.prs, downloads / "pages")
+    areas_file, areas_before = args.into / "areas.json", None
+    if args.update:
+        if not areas_file.exists():
+            sys.exit("This project was not imported yet. Run it once without --update.")
+        areas_before = set(json.loads(areas_file.read_text(encoding="utf-8")).values()) - {""}
+        print(f"{download_new(owner, name, downloads)} new commits", flush=True)
+    else:
+        download(owner, name, args.prs, downloads / "pages")
+    commits = saved_commits(downloads)
+    pull_requests = {pr["number"]: pr for pr in pull_requests_in({"nodes": commits}) if is_person(pr["author"])}
     if not pull_requests:
         sys.exit("No merged pull requests were found.")
-    first = json.loads((downloads / "pages" / "page-0001.json").read_text(encoding="utf-8"))
+    count_file = downloads / "count.txt"  # the first download can hold a few more than were asked for
+    if not args.update:
+        count_file.write_text(str(args.prs), encoding="utf-8")
+    first = {commit["oid"] for file in (downloads / "pages").glob("page-*.json")
+             for commit in json.loads(file.read_text(encoding="utf-8"))["nodes"]}
+    count = int(count_file.read_text(encoding="utf-8")) if count_file.exists() else args.prs
+    since = [pr for pr in pull_requests.values() if pr["commit"] not in first]
+    pull_requests = since + [pr for pr in pull_requests.values() if pr["commit"] in first][:count]
     repo = downloads / "history.git"
-    fetch_history(owner, name, first["nodes"][0]["oid"], pull_requests[-1]["commit"], seen + 1, repo)
+    fetch_history(owner, name, commits[0]["oid"], pull_requests[-1]["commit"], len(commits) + 1, repo)
 
     pull_requests.reverse()
-    changed, records, people = build(repo, pull_requests, args.into)
+    changed, records, people = build(repo, pull_requests, args.into, areas_before)
+    (args.into / "newest.txt").write_text(commits[0]["oid"], encoding="utf-8")
     print(f"{len(pull_requests)} pull requests, {pull_requests[0]['mergedAt'][:10]} to "
           f"{pull_requests[-1]['mergedAt'][:10]}, in {len(changed)} areas ({len(records)} records), "
           f"{len(people)} people")

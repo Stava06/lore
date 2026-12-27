@@ -3,6 +3,7 @@
 import http.client
 import json
 import sys
+import tempfile
 import threading
 import time
 import unittest
@@ -17,6 +18,8 @@ from lore import gaps
 sys.path.insert(0, str(Path(__file__).parent.parent / "company"))
 
 import chat  # noqa: E402
+
+from tests.helpers import Repo  # noqa: E402
 
 
 def fake_gap(model, system, case, schema):
@@ -171,6 +174,63 @@ class ChatTest(unittest.TestCase):
         self.assertIn("no longer responsible for identity-api",
                       " ".join(self.ask("other", question="who is Maya?")["list"]))
         self.assertIn("identity-api needs a new person", " ".join(self.ask("attention")["list"]))
+
+    def test_a_message_in_the_connected_slack_changes_the_team(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        connected = Path(folder.name)
+        text = "Billing is responsible for reports-api now"
+        (connected / "slack_people.json").write_text('{"me@home.example": "tamar"}')
+        saved = {"channels": {"C1": "lore-testing"}, "people": {}, "threads": []}
+        (connected / "slack_live.json").write_text(json.dumps(saved))
+
+        def read(source, channels=None):  # what Slack returns once the message is there
+            saved["people"] = {"U1": {"name": "Me", "email": "me@home.example"}}
+            saved["threads"] = [{"channel_id": "C1", "channel": "lore-testing", "ts": "1798403000.0", "replies": 0,
+                                 "last_reply": None, "messages": [{"user": "U1", "ts": "1798403000.0", "text": text}]}]
+            (source / "slack_live.json").write_text(json.dumps(saved))
+            (source / "slack.status").write_text('{"read_at": "now", "problem": null}')
+        said = {"quote": text, "kind": "states", "service": "reports-api", "team": "Billing"}
+        with patch("lore.slack.read_slack", side_effect=read), \
+             patch("lore.statements.read_thread", side_effect=lambda model, thread, *_:
+                   said if text in str(thread) else NOTHING_SAID):
+            show = chat.Show(connected=connected)
+            self.addCleanup(show.close)
+            self.server.RequestHandlerClass = chat.make_handler(show, self.port)
+            self.state()
+            answer = self.ask("team", "reports-api")
+        self.assertEqual(answer["title"], "Billing")
+        self.assertIn(f"Tamar Golan said so in Slack: “{text}”", answer["text"])
+        self.assertIn("Slack, #lore-testing", answer["proof"][0])
+
+    def test_the_code_can_come_from_a_real_project_and_the_company_stays(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        code = Path(folder.name) / "acme__engine"
+        repo = Repo(code / "lore" / "repos" / "fast-gpu")
+        repo.commit("a.c", "int a;\n", "Add a (#1)")
+        for name, data in {
+            "lore/pull_requests": [{"service": "fast-gpu", "number": 1, "date": "2026-12-01", "author": "real-ann",
+                                    "title": "Add a", "description": "", "ticket": None, "approved_by": [], "reviews": []}],
+            "lore/tickets": [], "lore/hr": [{"id": "real-ann"}], "areas": {"fast-gpu": "fast-gpu"},
+            "lore/services": [{"id": "fast-gpu", "does": "The files in fast-gpu/", "registered_owner": None}]}.items():
+            (code / f"{name}.json").write_text(json.dumps(data))
+        with patch("project.Projects.look", return_value=False):
+            show = chat.Show(projects=chat.project.Projects(Path(folder.name)))
+            self.addCleanup(show.close)
+            self.server.RequestHandlerClass = chat.make_handler(show, self.port)
+            wrong = json.loads(self.send("POST", "/api/code", {"project": "not/imported"})[1])
+            self.assertIn("Read this project", wrong["error"])
+            self.assertIsNone(json.loads(self.send("POST", "/api/code", {"project": "acme/engine"})[1])["error"])
+            state = self.state()
+            found = json.loads(self.send("GET", "/api/map")[1])
+            self.assertEqual(state["code"], "acme/engine")
+            self.assertEqual([service["id"] for service in found["services"]], ["fast-gpu"])
+            self.assertEqual([person["name"] for person in found["people"]], ["Maya Levin"])
+            self.assertEqual(len(json.loads(self.send("GET", "/api/story")[1])["people"]), 10)
+            self.assertIn("comes from GitHub", show.own_merge())
+            self.send("POST", "/api/code", {"project": None})
+            self.assertIn("reports-api", json.loads(self.send("GET", "/api/story")[1])["services"])
 
     def test_the_next_question_continues(self):
         self.state()

@@ -35,7 +35,7 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
         folder = tempfile.TemporaryDirectory()
         cls.addClassCleanup(folder.cleanup)
         cls.source = Path(folder.name) / "build"
-        shutil.copytree(ROOT / "build", cls.source, ignore=shutil.ignore_patterns("lore.db"))
+        shutil.copytree(ROOT / "build", cls.source, ignore=shutil.ignore_patterns("lore.*", "slack_*", "slack.status"))
 
     async def ask(self, tool, **arguments):
         with patch("lore.understand.understand", side_effect=fake_model), \
