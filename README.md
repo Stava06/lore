@@ -26,6 +26,7 @@ Both build a small company in a temporary folder. In it, Lore:
 5. Reacts to a merge or a Slack message that you write yourself (browser only)
 6. Notices what breaks when someone leaves: open access, services with no team, code that nobody understands (browser only)
 7. Finds in Slack the missing reason for a change
+8. Hears when someone writes that they are no longer responsible, and says who should choose the next person (browser only)
 
 ## How it works
 
@@ -47,6 +48,7 @@ Git, pull requests, tickets, Slack, documents, HR
 
 - **It works alone.** People are asked once, during the setup. After that Lore updates after every merge
 - **Every answer has a source.** "Not known" is a valid answer
+- **It keeps what it learned.** When Git is missing, Lore answers from its last good update and says that the answer may be old
 - **People win.** A correction is always possible, and it is remembered
 
 ## Does it help?
@@ -83,6 +85,12 @@ uv run python -m unittest discover tests    # run the checks
 
 `.mcp.json` connects Lore to Claude Code. Open Claude Code in this folder, approve the `lore` server, and ask, for example, "Who can help me with Keycloak?"
 
+Claude Code can also read the files in this folder. To see what Lore knows by itself, start it with only Lore's tools:
+
+```bash
+claude --tools "" --mcp-config .mcp.json --strict-mcp-config
+```
+
 | Tool | What it answers |
 |---|---|
 | `who_knows` | Who can explain this, and who has access |
@@ -97,6 +105,7 @@ uv run python -m unittest discover tests    # run the checks
 
 - A connection to GitHub, Slack and an HR system. Today Lore reads local files and repositories
 - A real sign-in. `--as` believes whoever runs the command
+- Permissions for reading. Today everyone sees everything. People should get only answers whose sources they may open
 - A test on data that was not invented for this project
 - Better protection from text that tries to give the model orders
 
