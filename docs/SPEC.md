@@ -1,6 +1,6 @@
 # Lore: what is true today, who can explain it, and what lives in one person's head
 
-**Status:** short design, 2026-12-24. Working name. This describes the goal; see the [README](../README.md) for what is built so far. Nothing has been measured yet.
+**Status:** the original design, 2026-12-24. It describes the goal, and some of it was built differently or not at all. See the [README](../README.md) for what is built, [decisions](decisions.md) for what changed and why, and [comparison](comparison.md) for what was measured.
 
 ## 1. Problem
 
