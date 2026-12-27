@@ -13,16 +13,18 @@ Lore works out the answers from what really happened: Git, pull requests, ticket
 You need [uv](https://docs.astral.sh/uv/), Git, and [Ollama](https://ollama.com) with the `qwen3:8b` model.
 
 ```bash
-uv run python company/demo.py
+uv run python company/chat.py    # a live map, a chat, and how Lore is built
+uv run python company/demo.py    # the same story in the terminal
 ```
 
-The demo builds a small company in a temporary folder, and then:
+Both build a small company in a temporary folder. In it, Lore:
 
 1. Finds the responsible team, although the record names a team that no longer exists
 2. Finds who can explain a feature, and skips the person who only removed old code and left
-3. Asks a manager the only two questions that it could not settle alone
-4. Notices what changed after two merges
-5. Finds in Slack the missing reason for a change
+3. Asks a manager the only two questions that it could not settle alone (terminal only)
+4. Notices by itself what changed after a merge: who understands the new code, and what depends on one person
+5. Notices what breaks when someone leaves: open access, services with no team, code that nobody understands (browser only)
+6. Finds in Slack the missing reason for a change
 
 ## How it works
 

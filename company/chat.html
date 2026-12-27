@@ -1,0 +1,438 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lore</title>
+<style>
+:root { --wall: #e4eaed; --board: #17443f; --deep: #0f332f; --plate: #fbfcf8; --ink: #14211f;
+  --quiet: #4c5f5c; --on-board: #cfe0dc; --fresh: #f4c445; }
+* { box-sizing: border-box; margin: 0; }
+body { height: 100dvh; display: grid; grid-template-rows: auto 1fr auto; background: var(--wall); color: var(--ink);
+  font: 19px/1.45 "Avenir Next", Avenir, "Segoe UI", system-ui, sans-serif; }
+button, input { font: inherit; color: inherit; }
+button { background: none; border: 0; cursor: pointer; }
+:focus-visible { outline: 3px solid var(--fresh); outline-offset: 2px; }
+.column { width: min(820px, 100% - 40px); margin-inline: auto; }
+
+header { padding: 16px 0 12px; }
+header .column { display: flex; align-items: baseline; gap: 16px; }
+header strong { font-size: 26px; letter-spacing: -.02em; }
+#status { color: var(--quiet); font-size: 16px; }
+#restart { margin-left: auto; color: var(--quiet); font-size: 16px; text-decoration: underline; text-underline-offset: 3px; }
+
+#scroll { overflow-y: auto; scrollbar-gutter: stable both-edges; }
+#talk { display: flex; flex-direction: column; gap: 18px; padding: 12px 0 28px; }
+.hello { padding: 20px 0 6px; }
+h1 { font-size: clamp(30px, 4.6vw, 46px); line-height: 1.1; letter-spacing: -.02em; text-wrap: balance; margin-bottom: 14px; }
+.hello p { font-size: 21px; max-width: 58ch; }
+.hello p + p { margin-top: 10px; color: var(--quiet); font-size: 18px; }
+
+.me { align-self: flex-end; background: var(--plate); padding: 11px 18px; border-radius: 16px 16px 3px 16px; max-width: 82%; overflow-wrap: anywhere; }
+.lore { align-self: flex-start; background: var(--board); color: var(--plate); padding: 18px 24px; border-radius: 3px 16px 16px 16px; max-width: 92%; }
+.lore.wait { color: var(--on-board); }
+.title { font-size: 30px; line-height: 1.2; font-weight: 700; letter-spacing: -.01em; }
+.quote { font-size: 23px; line-height: 1.35; font-weight: 600; }
+.lore p + p, .lore ul, .lore details { margin-top: 10px; }
+.lore ul { padding-left: 20px; }
+.lore li + li { margin-top: 5px; }
+.record { border-left: 4px solid var(--fresh); padding-left: 12px; }
+details { font-size: 17px; color: var(--on-board); }
+summary { cursor: pointer; width: fit-content; text-decoration: underline; text-underline-offset: 3px; }
+.steps { list-style: none; padding: 0 !important; }
+.steps b { display: inline-block; min-width: 104px; margin-right: 10px; padding: 0 8px; border-radius: 3px; background: var(--plate); color: var(--ink); font-size: 15px; font-weight: 600; }
+.steps b.model { background: var(--fresh); }
+.steps li { display: flex; align-items: baseline; }
+.lore h3 { font-size: 17px; margin-top: 14px; color: var(--plate); }
+header nav { display: flex; gap: 4px; }
+header nav button { padding: 5px 13px; border-radius: 6px; font-weight: 600; }
+header nav button[aria-pressed=true] { background: var(--board); color: #fff; }
+[hidden] { display: none !important; }
+
+body.wide .column { width: min(1200px, 100% - 40px); }
+#map, #built { padding: 6px 0 32px; }
+#map h1, #built h1 { font-size: clamp(28px, 3.2vw, 38px); margin-bottom: 4px; }
+.lead { color: var(--quiet); max-width: 80ch; }
+.scene { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 36px; margin-top: 18px; align-items: start; }
+.web { display: grid; grid-template-columns: 178px minmax(30px, 1fr) minmax(0, 300px); height: 512px; }
+.web svg { width: 100%; height: 512px; display: block; }
+.web line { stroke: #8da19f; stroke-width: 1.5; stroke-dasharray: 2 5; vector-effect: non-scaling-stroke; }
+.web line.code { stroke: var(--board); stroke-width: 4; stroke-dasharray: none; }
+.web line.fresh { stroke: #d9a514; }
+.web line.gone { opacity: .22; }
+.nodes { display: grid; grid-auto-rows: minmax(0, 1fr); align-items: center; }
+.node { width: 100%; height: 54px; padding: 0 13px; border-radius: 6px; text-align: left; font-size: 17px; line-height: 1.25; display: grid; align-content: center; }
+.node small { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.person { background: var(--board); color: var(--plate); }
+.person small { color: var(--on-board); }
+button.person:not(:disabled):hover { background: var(--deep); }
+.person:disabled { opacity: 1; }
+.person.gone { background: none; color: var(--quiet); box-shadow: inset 0 0 0 1.5px #8da19f; text-decoration: line-through; }
+.person.gone small { color: var(--quiet); }
+.service { background: var(--plate); grid-template-columns: 1fr auto; column-gap: 10px; }
+.service small { color: var(--quiet); grid-column: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.service em { font-style: normal; font-size: 15px; grid-row: 1 / 3; grid-column: 2; align-self: center; }
+.service.lost { background: #a8321f; color: #fff; }
+.service.lost small { color: #fff; }
+.service.fresh { box-shadow: inset 0 0 0 3px var(--fresh); }
+.legend { display: flex; flex-wrap: wrap; gap: 2px 24px; margin-top: 10px; font-size: 15px; color: var(--quiet); }
+.legend i { display: inline-block; width: 30px; border-top: 4px solid var(--board); vertical-align: middle; margin-right: 8px; }
+.legend i.thin { border-top: 2px dotted #748a87; }
+.side h2 { font-size: 24px; line-height: 1.2; }
+.side > p { margin-top: 4px; }
+.side .actions { display: grid; gap: 8px; margin-top: 16px; justify-items: start; }
+.actions button { padding: 9px 16px; border-radius: 6px; font-size: 17px; font-weight: 600; text-align: left; box-shadow: inset 0 0 0 1.5px var(--board); }
+.actions button:not(:disabled):hover { background: var(--plate); }
+.actions button.first { background: var(--fresh); box-shadow: none; }
+.actions button.first:not(:disabled):hover { background: #e9b92f; }
+.actions p { color: var(--quiet); font-size: 16px; }
+.code { margin-top: 12px; background: var(--deep); color: var(--plate); border-radius: 6px; padding: 10px 14px; font: 14px/1.55 ui-monospace, Menlo, monospace; overflow-x: auto; }
+.code div { white-space: pre; }
+.code .plus { color: #a5e3b5; }
+.code .minus { color: #ffb3a4; }
+.count { font-weight: 700; margin-top: 14px !important; }
+.found { list-style: none; padding: 0; margin-top: 6px; }
+.found li { padding: 9px 0; border-top: 1.5px solid #b9c7ca; font-size: 18px; line-height: 1.35; }
+.found details, .detail details { color: var(--quiet); font-size: 15px; margin-top: 3px; }
+.found ul { padding-left: 18px; margin-top: 4px; }
+.found details li { border: 0; padding: 2px 0; font-size: 15px; }
+@media (prefers-reduced-motion: no-preference) {
+  .found > li { animation: arrive .35s ease-out backwards; animation-delay: calc(var(--n) * .3s); }
+  @keyframes arrive { from { opacity: 0; } }
+}
+
+.parts { display: grid; grid-template-columns: 1fr 1.3fr 1fr 1.1fr; gap: 34px; margin-top: 22px; }
+.part { position: relative; background: var(--board); color: var(--plate); border-radius: 8px; padding: 14px 18px; text-align: left; display: flex; flex-direction: column; gap: 4px; font-size: 17px; line-height: 1.35; }
+.part b { font-size: 21px; }
+.part:hover { background: var(--deep); }
+.part[aria-pressed=true] { box-shadow: 0 0 0 4px var(--wall), 0 0 0 7px var(--board); }
+.parts .part + .part::before { content: ""; position: absolute; left: -26px; top: 50%; margin-top: -9px; border: 9px solid transparent; border-left: 14px solid var(--board); }
+.part .ai { background: var(--fresh); color: var(--ink); border-radius: 4px; padding: 5px 10px; margin: 4px -4px 0; }
+.loop { width: 100%; margin-top: 20px; }
+.detail { margin-top: 30px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; min-height: 180px; }
+.detail h2 { font-size: 25px; margin-bottom: 4px; }
+.detail p + p { margin-top: 8px; }
+.bar { display: flex; height: 36px; border-radius: 4px; overflow: hidden; margin-bottom: 10px; font-weight: 600; font-size: 16px; }
+.bar span { display: flex; align-items: center; padding-left: 10px; background: var(--board); color: #fff; white-space: nowrap; }
+.bar span + span { background: var(--fresh); color: var(--ink); }
+@media (max-width: 900px) {
+  header .column { flex-wrap: wrap; gap: 8px 14px; }
+  .scene, .detail { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+  .parts { grid-template-columns: minmax(0, 1fr); gap: 26px; }
+  .parts .part + .part::before { left: 24px; top: -20px; margin: 0; border: 9px solid transparent; border-top: 14px solid var(--board); }
+}
+@media (max-width: 560px) {
+  .web { grid-template-columns: 118px minmax(24px, 1fr) minmax(0, 176px); }
+  .node { padding: 0 9px; font-size: 15px; }
+  .service { grid-template-columns: 1fr; }
+  .service small { display: none; }
+  .service em { grid-area: auto; justify-self: start; font-size: 14px; }
+}
+.event { align-self: center; text-align: center; color: var(--quiet); max-width: 60ch; }
+.event b { display: block; color: var(--ink); }
+
+footer { background: var(--plate); padding: 14px 0 18px; }
+#next { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 12px; }
+#next button { padding: 8px 15px; border-radius: 18px; box-shadow: inset 0 0 0 1.5px var(--board); font-size: 17px; text-align: left; }
+#next button:hover { background: var(--wall); }
+#next button.happen { background: var(--fresh); box-shadow: none; font-weight: 600; }
+#next button.happen:hover { background: #e9b92f; }
+button:disabled { opacity: .5; cursor: default; }
+form { display: flex; gap: 10px; }
+input { flex: 1; min-width: 0; padding: 12px 16px; border: 1.5px solid #8b9c99; border-radius: 6px; background: #fff; }
+input::placeholder { color: #5f716e; }
+form button { background: var(--board); color: #fff; font-weight: 600; padding: 0 24px; border-radius: 6px; }
+form button:hover { background: var(--deep); }
+</style>
+</head>
+<body class="wide">
+<header><div class="column"><strong>Lore</strong><nav><button id="tab-map" aria-pressed="true">Map</button><button id="tab-talk" aria-pressed="false">Ask</button><button id="tab-built" aria-pressed="false">How it is built</button></nav><span id="status" role="status"></span><button id="restart">Start over</button></div></header>
+<main id="scroll"><div id="map"></div><div class="column" id="talk" aria-live="polite" hidden></div><div id="built" hidden></div></main>
+<footer hidden><div class="column">
+  <div id="next"></div>
+  <form id="form"><input id="question" maxlength="300" autocomplete="off" dir="auto" aria-label="Your question" placeholder="Ask about this company, in English"><button id="ask">Ask</button></form>
+</div></footer>
+
+<script>
+const $ = id => document.getElementById(id);
+const FIRST = ["A customer can't export a report. Which team should fix it?", "Who can explain how the report export works?", "Who is responsible for Keycloak?", "What needs our attention?"];
+const WHY = "Why is the chatbot silent at night?";
+let state = null, seen = null, asked = new Set(), waiting = false, acting = false, began = Date.now(), visit = 0, chips = "", before = null;
+
+function el(tag, className, ...children) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  node.append(...children.flat().filter(Boolean));
+  return node;
+}
+function add(node) {
+  $("talk").append(node);
+  if (!$("talk").hidden) $("scroll").scrollTo({ top: $("scroll").scrollHeight, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  return node;
+}
+function answer(a) {
+  const proof = [...(a.proof || []), a.sure].filter(Boolean);
+  return el("div", "lore",
+    a.title && el("p", "title", a.title), a.quote && el("p", "quote", `“${a.quote}”`), a.text && el("p", "", a.text),
+    a.list?.length > 0 && el("ul", "", a.list.map(item => el("li", "", item))), a.record && el("p", "record", a.record),
+    (proof.length > 0 || a.steps) && el("details", "", el("summary", "", "How does Lore know?"),
+      proof.length > 0 && el("ul", "", proof.map(item => el("li", "", item))),
+      a.steps && el("h3", "", "How this answer was made"),
+      a.steps && el("ul", "steps", a.steps.map(step => el("li", "", el("b", step.by, step.by === "model" ? "Local model" : "Code"), el("span", "", step.did))))));
+}
+function hello() {
+  $("talk").replaceChildren(el("div", "hello",
+    el("h1", "", "Ask who to talk to, and why things are the way they are"),
+    el("p", "", "At work, records get old: teams close, people leave, and nobody writes down why. Lore reads what people really did in code, tickets and Slack, and answers with proof."),
+    el("p", "", "This is an invented company with 8 services. Choose a question below, or write your own. Open “How does Lore know?” under any answer to see how it was made.")));
+}
+
+async function post(path, data = {}) {
+  const reply = await fetch("/api/" + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+  if (!reply.ok) throw new Error(reply.status);
+  return reply.json();
+}
+async function ask(question) {
+  question = question.trim();
+  if (!question || waiting || !state?.ready) return;
+  const mine = visit;
+  waiting = true; asked.add(question + state.written); draw();
+  add(el("div", "me", question)).dir = "auto";
+  const wait = add(el("div", "lore wait", "Looking"));
+  let found;
+  try { found = await post("ask", { question, before }); }
+  catch { found = { title: "Lore's program is not answering", text: "Start it again in the terminal." }; }
+  if (mine !== visit) return;
+  if (found.about) before = found.about;
+  wait.remove(); add(answer(found));
+  waiting = false; draw();
+}
+async function happen(name, title, text) {
+  acting = true; draw();
+  add(el("div", "event", el("b", "", title), text));
+  try { await post(name); } finally { acting = false; }
+  before = { kind: "change", service: "chat-api", change: "chat-api#2" };
+  await refresh();
+}
+
+async function refresh() {
+  const mine = visit;
+  let now;
+  try { now = await (await fetch("/api/state")).json(); }
+  catch { $("status").textContent = "Lore's program has stopped"; return; }
+  if (mine !== visit) return;
+  state = now;
+  if (state.ready) {
+    if (seen === null) seen = state.noticed.length;
+    const fresh = state.noticed.slice(seen);
+    seen = state.noticed.length;
+    if (fresh.length) add(answer({ text: "I noticed something by myself:", list: fresh }));
+  }
+  draw();
+  if (!$("built").hidden) drawBuilt();
+  await drawMap();
+}
+
+function draw() {
+  const locked = !state?.ready || waiting || acting;
+  $("status").textContent = !state?.ready ? `Reading the company for the first time, ${Math.round((Date.now() - began) / 1000)} s`
+    : state.up_to_date ? "Up to date" : "Something changed. Reading it";
+  $("ask").disabled = locked;
+  const list = FIRST.filter(q => !asked.has(q + false) && !asked.has(q + true)).map(q => [q, () => ask(q)]);
+  if (state?.merged && !asked.has(WHY + state.written)) list.unshift([WHY, () => ask(WHY)]);
+  const knows = state?.up_to_date;
+  if (state && !state.merged && asked.size > 1) list.push(["Now someone changes the chatbot", () => happen("merge", "Noa makes the chatbot silent at night", "The change does not say why, and nobody tells Lore."), true]);
+  else if (state && !state.written && asked.has(WHY + false)) list.push(["A week later, someone mentions it in Slack", () => happen("slack", "Daniel writes in Slack", `“${state.message}”`), true]);
+  const key = JSON.stringify([list.map(i => i[0]), locked, knows]);
+  if (key === chips) return;
+  chips = key;
+  $("next").replaceChildren(...list.map(([label, run, event]) => {
+    const button = el("button", event ? "happen" : "", label);
+    button.disabled = locked || (!knows && (event || label === WHY));
+    button.onclick = run;
+    return button;
+  }));
+}
+
+$("form").onsubmit = event => {
+  event.preventDefault();
+  if ($("ask").disabled) return;
+  const question = $("question").value;
+  $("question").value = "";
+  ask(question);
+};
+$("restart").onclick = async () => {
+  visit++; state = seen = before = null; asked = new Set(); waiting = false; acting = true; began = Date.now(); chips = "";
+  shown = base = took = null; mapKey = ""; hello(); draw(); paint();
+  try { await post("restart"); } finally { acting = false; }
+  visit++;
+  refresh();
+};
+
+const EVENTS = {
+  merge: ["Noa merges a change to chat-api", "Lore was not told. It saw a new commit on main."],
+  billing: ["Omer merges a change to billing-api", "Lore was not told. It saw a new commit on main."],
+  slack: ["Daniel writes in Slack", "Lore was not told. It saw a new conversation."],
+};
+let shown = null, base = null, mapKey = "", clicked = 0, took = null;
+const first = name => name.split(" ")[0];
+
+async function drawMap() {
+  if (!state?.ready) return paint();
+  const key = [state.version, state.gone, state.last, state.up_to_date].join();
+  if (key === mapKey) return;
+  const mine = visit;
+  let now;
+  try { now = await (await fetch("/api/map")).json(); } catch { return; }
+  if (mine !== visit || !now.people) return;
+  mapKey = key; shown = now;
+  if (clicked && state.up_to_date) { took = Math.max(1, Math.round((Date.now() - clicked) / 1000)); clicked = 0; }
+  paint();
+}
+async function cause(path, data) {
+  base = shown; clicked = Date.now(); took = null; acting = true; paint(); draw();
+  try { await post(path, data); } finally { acting = false; }
+  await refresh();
+}
+function lines(m) {
+  const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 100 100"); svg.setAttribute("preserveAspectRatio", "none"); svg.setAttribute("aria-hidden", "true");
+  const at = (list, id) => (list.findIndex(x => x.id === id) + .5) / list.length * 100;
+  for (const link of m.links) {
+    const line = document.createElementNS(NS, "line");
+    line.setAttribute("x1", 0); line.setAttribute("y1", at(m.people, link.person));
+    line.setAttribute("x2", 100); line.setAttribute("y2", at(m.services, link.service));
+    const isNew = base && !base.links.some(l => l.person === link.person && l.service === link.service);
+    line.setAttribute("class", [link.code && "code", isNew && "fresh", link.person === state.gone && "gone"].filter(Boolean).join(" "));
+    svg.append(line);
+  }
+  return svg;
+}
+function web(m, busy) {
+  const people = m.people.map(p => {
+    const gone = p.id === state.gone;
+    const node = el("button", "node person" + (gone ? " gone" : ""), el("span", "", p.name), el("small", "", gone ? "Left" : `${p.team} team`));
+    const does = m.links.filter(l => l.person === p.id).map(l => l.service).join(", ");
+    node.title = gone ? "" : `Show what happens if ${p.name} leaves`;
+    node.setAttribute("aria-label", gone ? `${p.name} left` : `${p.name}, ${p.team} team. Knows ${does}. Choose to see what happens if ${p.name} leaves`);
+    node.disabled = busy || !!state.gone;
+    node.onclick = () => cause("leave", { person: p.id });
+    return node;
+  });
+  const services = m.services.map(s => {
+    const old = base?.services.find(x => x.id === s.id);
+    const fresh = old && (old.team !== s.team || m.links.some(l => l.service === s.id && !base.links.some(b => b.person === l.person && b.service === l.service)));
+    return el("div", "node service" + (s.team ? fresh ? " fresh" : "" : " lost"), el("span", "", s.id), el("small", "", s.does), el("em", "", s.team ? s.team + (s.sure ? "" : "?") : "No team"));
+  });
+  return el("div", "web", el("div", "nodes", people), lines(m), el("div", "nodes", services));
+}
+function side(m, busy) {
+  const gone = m.people.find(p => p.id === state.gone), last = state.last, parts = [];
+  if (last === "leave" && gone) parts.push(el("h2", "", `${gone.name} leaves the company`), el("p", "", "Only the HR list changed. Nobody told Lore."));
+  else if (EVENTS[last]) parts.push(el("h2", "", EVENTS[last][0]), el("p", "", EVENTS[last][1]));
+  else parts.push(el("h2", "", "Change something, and watch the map"), el("p", "", "Lore is not told what happened. It notices, and works out what it means."));
+  if (m.code && last === m.last) parts.push(el("div", "code", el("div", "", m.code.file),
+    m.code.lines.map(l => el("div", l[0] === "+" ? "plus" : l[0] === "-" ? "minus" : "", l))));
+  if (last) {
+    const n = m.found.length, inTime = took ? `, in ${took} second${took === 1 ? "" : "s"}` : "";
+    const count = el("p", "count", busy ? "Lore is working it out" : n ? `Lore noticed ${n} thing${n === 1 ? "" : "s"}${inTime}` : `Lore checked, and nothing needs attention${inTime}`);
+    count.setAttribute("role", "status");
+    parts.push(count);
+    if (!busy) parts.push(el("ul", "found", [...m.found, ...(n ? [] : m.still.map(text => ({ text, proof: [] })))].map((f, i) => {
+      const item = el("li", "", f.text, f.proof.length > 0 && el("details", "", el("summary", "", "How does Lore know?"), el("ul", "", f.proof.map(x => el("li", "", x)))));
+      item.style.setProperty("--n", i);
+      return item;
+    })));
+  }
+  const act = (label, run, main) => { const b = el("button", main ? "first" : "", label); b.disabled = busy; b.onclick = run; return b; };
+  parts.push(el("div", "actions",
+    gone && act(`${first(gone.name)} comes back`, () => cause("leave", { person: null })),
+    !gone && act(`${first(m.people[0].name)} leaves the company`, () => cause("leave", { person: m.people[0].id }), !last),
+    !state.merged && act("Noa merges quiet hours into chat-api", () => cause("merge")),
+    !state.moved && act("Omer merges billing-api's move to Keycloak", () => cause("billing")),
+    !gone && el("p", "", "Or choose any person on the map to see what happens if they leave.")));
+  return el("section", "side", ...parts);
+}
+function paint() {
+  const m = state?.ready && shown;
+  if (!m) return $("map").replaceChildren(el("div", "column", el("h1", "", "Who understands what, and what happens when that changes"),
+    el("p", "lead", "Lore is reading the Git history, pull requests, tickets, Slack and HR list of an invented company. The map appears when it is done, in about 15 seconds.")));
+  const busy = acting || !state.up_to_date;
+  $("map").replaceChildren(el("div", "column", el("h1", "", "Who understands what, and what happens when that changes"),
+    el("p", "lead", "Lore worked out these links from what people did in Git and in reviews. Nobody filled them in."),
+    el("div", "scene", el("div", "", web(m, busy),
+      el("div", "legend", el("span", "", el("i"), "Understands the code"), el("span", "", el("i", "thin"), "Changed only its settings"), el("span", "", "On the right: the responsible team"))),
+      side(m, busy))));
+}
+
+const PARTS = {
+  "Sources": b => [
+    [el("p", "", "Git says what changed and who did it. The other sources say why, and who works here."), el("p", "", "Lore only reads them. It never writes back.")],
+    [el("p", "", "In this company: " + Object.entries(b.read).map(([name, n]) => `${n} ${n === 1 ? name.replace(/s$/, "") : name}`).join(", ") + ".")]],
+  "Analysis": b => {
+    const left = b.decisions - b.by_rules, m = b.model_example;
+    const rules = el("span", "", `Rules: ${b.by_rules}`), model = el("span", "", `Model: ${left}`);
+    rules.style.flex = b.by_rules; model.style.flex = Math.max(left, b.decisions * .2);
+    const quote = m && (m.why.match(/\("(.+)"\)/) || [])[1];
+    return [[el("p", "", "Rules decide the clear cases. A small model on this computer reads only the rest."),
+      el("p", "", "Code checks the model: its quote must really appear in the source. If not, the answer is “not known”.")],
+      [el("div", "bar", rules, model), m && el("p", "", quote ? `The model read: “${quote}”` : m.why), m && el("p", "", `So ${m.name} ${m.did} (${m.source}).`)]];
+  },
+  "Facts": b => [
+    [el("p", "", "Everything Lore decided is in one SQLite file, and every fact keeps its source."), el("p", "", "People can correct a responsible team. Their answer wins, and Lore remembers it.")],
+    [el("p", "", `${b.decisions} decisions about what people did in ${b.read["pull requests"]} pull requests.`)]],
+  "Claude and people": b => [
+    [el("p", "", "Claude Code starts Lore from this small file, and gets six tools that can only read."), el("p", "", "You ask in your own words. Claude chooses a tool, and gets facts with their sources."),
+      el("p", "", b.tools.map(t => t.name).join(", "))],
+    [el("div", "code", ['.mcp.json', '"lore": {', '  "command": "uv",', '  "args": ["run", "lore", "serve"]', '}'].map(l => el("div", "", l)))]],
+  "Stays up to date by itself": b => [
+    [el("p", "", "Lore makes a fingerprint of all the sources: every second here, every 5 seconds in normal use."),
+      el("p", "", "If it is different, Lore decides again on a copy, replaces the file in one step, and says what changed.")],
+    [el("p", "", `Fingerprint now: ${b.fingerprint}, last update ${b.updated}`),
+      ...(b.noticed.length ? b.noticed.map(n => el("p", "", `${n.time}  ${n.text}`)) : [el("p", "", "Nothing has changed yet. Change something on the map, and come back.")])]],
+};
+let builtKey = "", part = "Analysis";
+async function drawBuilt() {
+  let b;
+  try { b = await (await fetch("/api/built")).json(); } catch { return; }
+  const key = part + JSON.stringify(b);
+  if (key === builtKey) return;
+  builtKey = key;
+  const box = (name, className, ...inside) => {
+    const button = el("button", className, el("b", "", name), ...inside);
+    button.setAttribute("aria-pressed", name === part);
+    button.onclick = async () => { part = name; await drawBuilt(); document.querySelector("#built [aria-pressed=true]").focus(); };
+    return button;
+  };
+  const text = t => el("span", "", t);
+  const detail = b.read && PARTS[part](b);
+  $("built").replaceChildren(el("div", "column",
+    el("h1", "", "Ordinary code does most of the work"),
+    el("p", "lead", "A small AI model reads only what code cannot settle. Lore runs on one computer. Choose a part to see it at work."),
+    el("div", "parts",
+      box("Sources", "part", text("Git and pull requests"), text("Tickets, Slack, documents"), text("HR and access lists")),
+      box("Analysis", "part", text("Rules decide the clear cases"), el("span", "ai", "Local model reads the rest"), text("Code checks the model")),
+      box("Facts", "part", text("One SQLite file"), text("Every fact has a source"), text("People can correct it")),
+      box("Claude and people", "part", text("Claude asks through MCP"), text("Terminal commands"), text("Says what changed"))),
+    box("Stays up to date by itself", "part loop", text("Looks for a change, decides again, and says what is different")),
+    detail ? el("div", "detail", el("div", "", el("h2", "", part), ...detail[0]), el("div", "", ...detail[1]))
+      : el("p", "lead", "Lore is still reading the company.")));
+}
+function show(view) {
+  document.body.classList.toggle("wide", view !== "talk");
+  for (const name of ["map", "talk", "built"]) {
+    $(name).hidden = name !== view;
+    $("tab-" + name).setAttribute("aria-pressed", name === view);
+  }
+  document.querySelector("footer").hidden = view !== "talk";
+  $("scroll").scrollTop = view === "talk" ? $("scroll").scrollHeight : 0;
+  if (view === "built") drawBuilt();
+}
+$("tab-map").onclick = () => show("map");
+$("tab-talk").onclick = () => show("talk");
+$("tab-built").onclick = () => show("built");
+hello(); draw(); paint();
+(async function loop() { if (!acting) await refresh(); setTimeout(loop, 1000); })();
+</script>
+</body>
+</html>

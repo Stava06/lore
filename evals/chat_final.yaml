@@ -1,0 +1,11 @@
+# New questions, written together with the memory of the conversation. Do not tune on them.
+- ["ok, who do I ask?", explain, billing-api, {kind: team, service: billing-api}]
+- ["who should I contact about this", explain|team, keycloak, {kind: why, system: keycloak}]
+- ["why was it done?", why, reports-api#4, {kind: why, service: reports-api, change: reports-api#4}]
+- ["is he still here?", person, Lior Mizrahi, {kind: person, person: Lior Mizrahi}]
+- ["which services still use it?", state, legacy-auth, {kind: why, system: legacy-auth}]
+- ["who is the manager of that team?", members, Billing, {kind: members, team: Billing}]
+- ["Who understands the home page numbers?", explain, dashboard-api, {kind: team, service: reports-api}]
+- ["who owns payments?", team, payments-api, {kind: team, service: reports-api}]
+- ["what is new?", changes, null, {kind: team, service: reports-api}]
+- ["is it going to rain?", other, null, {kind: team, service: reports-api}]
