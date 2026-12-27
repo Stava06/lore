@@ -1,9 +1,11 @@
 import argparse
+import getpass
 import json
 import os
 import sys
 from pathlib import Path
 
+from lore import slack
 from lore.corrections import NotAllowed, record, what_people_said
 from lore.overview import company_overview
 from lore.pipeline import after_a_correction, only_one_writer, prepare_to_answer, update, watch
@@ -100,6 +102,16 @@ def main() -> None:
     commands.add_parser("gaps", help="important changes, and why they were made if it is known")
     setup = commands.add_parser("setup", help="once: settle what Lore could not settle alone")
     setup.add_argument("--as", dest="person", help="your id. Without it, only show the questions")
+    talk = commands.add_parser("slack", help="read approved public Slack channels")
+    actions = talk.add_subparsers(dest="action", required=True)
+    connect = actions.add_parser("connect", help="choose the channels, and read them")
+    connect.add_argument("channels", nargs="+", metavar="channel")
+    same = actions.add_parser("link", help="say who a Slack account is, when HR has another email")
+    same.add_argument("email")
+    same.add_argument("person", help="the id in the HR list")
+    actions.add_parser("read", help="read the chosen channels again now")
+    actions.add_parser("status", help="which channels are read, and when that last worked")
+    actions.add_parser("disconnect", help="delete the token and the copy of the messages")
     commands.add_parser("watch", help="update after every merge and print what changed")
     commands.add_parser("serve", help="start the MCP server for an AI assistant")
     args = parser.parse_args()
@@ -114,6 +126,9 @@ def main() -> None:
             watch(SOURCE, lambda time, text: print(f"{time[11:19]}  {text}", flush=True))
         except KeyboardInterrupt:
             pass
+        return
+    if args.command == "slack":
+        run_slack(args)
         return
     if args.command in ("confirm", "not-ours", "assign"):
         correct(args)
@@ -141,6 +156,46 @@ def main() -> None:
         show_people(db, args.service)
     else:
         show_owners(db)
+
+
+def run_slack(args):
+    if args.action == "disconnect":
+        slack.disconnect(SOURCE)
+        print("Disconnected. The token and the messages are deleted here. Remove the app in Slack too.\n"
+              "Quotes that Lore already used may stay in its database, build/lore.db.")
+        return
+    if args.action == "status":
+        state = slack.status(SOURCE)
+        if state is None:
+            print("Slack is not connected.")
+            return
+        saved = json.loads(slack.copy_of(SOURCE).read_text(encoding="utf-8"))
+        print(f"Channels: {', '.join('#' + name for name in saved['channels'].values())}")
+        print(f"Conversations: {len(saved['threads'])}. Last read: {state['read_at']}")
+        if state["problem"]:
+            print(f"Problem: {state['problem']}")
+        return
+    try:
+        if args.action == "link":
+            slack.link(SOURCE, args.email, args.person)
+            print(f"Messages from {args.email} now count as written by {args.person}.")
+            return
+        channels = None
+        if args.action == "connect":
+            token = slack.saved_token()
+            new = token is None
+            if new:
+                token = getpass.getpass("Bot token of the Slack app (xoxb-..., it is not shown): ").strip()
+            if not token.startswith("xoxb-"):
+                sys.exit("Use the bot token, which starts with xoxb-. Other tokens can see more than Lore should.")
+            channels = slack.find_channels(token, args.channels)
+            if new:
+                slack.save_token(token)
+        print("Reading Slack. The first time can take a few minutes.", flush=True)
+        count = slack.read_slack(SOURCE, channels)
+    except (OSError, ValueError) as problem:
+        sys.exit(str(problem))
+    print(f"Read {count} conversations. Lore uses them from the next question.")
 
 
 def show_gaps(db):

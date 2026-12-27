@@ -1,0 +1,20 @@
+# The Slack app that lets Lore read. It cannot write, and cannot see private channels or direct messages.
+# https://api.slack.com/apps -> Create New App -> From a manifest -> paste this file.
+display_information:
+  name: Lore
+  description: Reads approved public channels, to know who is responsible and why things changed
+features:
+  bot_user:
+    display_name: Lore
+    always_online: false
+oauth_config:
+  scopes:
+    bot:
+      - channels:read      # find the channels by name
+      - channels:history   # read the public channels it was invited to
+      - users:read         # who wrote a message
+      - users:read.email   # find the same person in the HR list
+settings:
+  org_deploy_enabled: false
+  socket_mode_enabled: false
+  token_rotation_enabled: false

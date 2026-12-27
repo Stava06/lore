@@ -18,6 +18,7 @@ from lore.detect import is_tuning
 from lore.model import ask
 from lore.overview import knowledge_at_risk
 from lore.setup import told_reasons
+from lore.slack import read_threads
 from lore.understand import MODEL
 
 TRIES = 3        # sentences the model may choose from one group of sources
@@ -111,7 +112,7 @@ def read_sources(source, people):
     for ticket in read_json(source / "tickets.json"):
         add(ticket["id"], ticket.get("created"), ticket["title"],
             [(None, ticket["title"]), (None, ticket.get("description"))])
-    for thread in read_json(source / "slack.json"):
+    for thread in read_threads(source):
         parts = [(people.get(m["by"], m["by"]), m["text"]) for m in thread["messages"]]
         mark = hashlib.sha256(json.dumps(parts).encode()).hexdigest()[:4]
         add(f"slack-{thread['channel']}-{thread['date']}-{mark}", thread["date"], "", parts,

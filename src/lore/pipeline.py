@@ -20,6 +20,7 @@ from lore.gaps import fill_gaps, use_what_people_told
 from lore.ownership import decide_all
 from lore.personal import read_personal
 from lore.repos import merged, remember_commits
+from lore.slack import SlackProblem, read_when_due
 from lore.state import check_all, remember_today
 from lore.statements import read_statements
 from lore.understand import understand_all
@@ -183,7 +184,7 @@ def analyze(db, source, with_model=True):
 
 
 def watch(source, notice, every=5, keep_going=lambda: True, shared=True):
-    """Update after every merge, and pass each noticed change to notice().
+    """Update after every merge and new Slack messages, and pass each noticed change to notice().
 
     shared: another Lore may use the same database, so stop when the code is newer than this one.
 
@@ -195,6 +196,10 @@ def watch(source, notice, every=5, keep_going=lambda: True, shared=True):
         if shared and code_version() != RUNNING:
             notice(now(), "Lore itself was updated. Start it again to continue.")
             return
+        try:
+            read_when_due(source)
+        except (SlackProblem, OSError, ValueError) as problem:
+            notice(now(), f"Slack was not read, will try again: {problem}")
         try:
             db, model_ready = prepare(source)
             if not model_ready:
