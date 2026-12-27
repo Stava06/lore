@@ -26,6 +26,7 @@ import sys
 import tempfile
 import threading
 import time
+import weakref
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
@@ -906,14 +907,16 @@ def route_by_names(db, question, before=None):
 class Show:
     """The temporary company, and Lore watching it in the background."""
 
-    def __init__(self, saved_answers=False, connected=None, projects=None, code=None):
+    def __init__(self, saved_answers=False, connected=None, projects=None, code=None, known=None):
         self.projects = projects or project.Projects()
         self.code = code  # the GitHub project whose code the company has, or None for the invented code
         self.ask_model = model.answer_from
         self.connected = connected  # the folder whose Slack connection is used too
+        self.known = known  # answers of the model about the invented company, or None to ask it everything
         self.saved_answers = saved_answers  # the model is not here, so nothing new can be read
         self.lock = threading.RLock()
         self.folder = self.watcher = self.reading = None
+        self.stopped = weakref.WeakSet()  # threads that still finish with a company that is not shown any more
         self.restart()
 
     def restart(self):
@@ -927,19 +930,21 @@ class Show:
             self.gone, self.since, self.last, self.own = None, 0, None, None
             self.running = running = threading.Event()
             running.set()
-            model.answer_from, model.answer_about_code = project.while_needed(self.ask_model, running.is_set), None
-            self.reading = None
+            ask, about_code, reading = self.ask_model, None, None
             if self.code:
                 code = project.folder_of(self.code, self.projects.root)
                 project.put_code(self.source, code)
-                reading = project.Reading(code / "answers.jsonl", self.source, model.answer_from)
-                model.answer_about_code = reading.answer
-                self.reading = None if self.saved_answers else reading
-                if self.saved_answers:
-                    model.answer_from = project.not_yet
-                else:
-                    model.answer_from = reading.ask_first
-                    threading.Thread(target=reading.run, args=(running.is_set,), daemon=True).start()
+                reading = project.Reading(code / "answers.jsonl", self.source, self.ask_model)
+                ask, about_code = project.not_yet if self.saved_answers else reading.ask_first, reading.answer
+            elif self.known is not None and not self.saved_answers:
+                reading = project.Reading(self.projects.root / "invented.jsonl", self.source, self.ask_model, self.known)
+                ask = reading.ask_first
+            model.answer_from = project.while_needed(ask, running.is_set, self.stopped)
+            model.answer_about_code = about_code and project.while_needed(about_code, running.is_set, self.stopped)
+            self.reading = None if self.saved_answers else reading
+            if self.reading:
+                threading.Thread(target=reading.run, args=(running.is_set,), daemon=True).start()
+            if self.code:
                 threading.Thread(target=self.look_for_new_code, args=(self.code, self.source, running), daemon=True).start()
             self.watcher = threading.Thread(
                 target=watch, args=(self.source, lambda time, text: print(f"{time[11:19]}  {text}"),
@@ -968,10 +973,13 @@ class Show:
             self.restart()
 
     def close(self):
+        """Stop the reading. It may be in the middle of a question to the model, and nobody waits for that."""
         if self.watcher:
             self.running.clear()
-            self.watcher.join()
-            self.folder.cleanup()
+            self.stopped.add(self.watcher)
+            old, folder = self.watcher, self.folder
+            self.watcher = None
+            threading.Thread(target=lambda: (old.join(), folder.cleanup()), daemon=True).start()
 
     def open(self):
         """The database, or None before the first reading has finished."""
@@ -1207,11 +1215,10 @@ def main():
     if saved_answers:
         saved.use_saved_answers()
         print(f"Using answers that the model {MODEL} gave earlier. {NEEDS_MODEL}")
-    else:
-        model.answer_from = saved.saved_first(model.answer_from)
     if connected:
         print("Your connected Slack is read too. Whoever sees the page can see quotes from it.")
-    show = Show(saved_answers, CONNECTED if connected else None, code=project.last_choice())
+    show = Show(saved_answers, CONNECTED if connected else None, code=project.last_choice(),
+                known=None if saved_answers else saved.known_answers())
     server.RequestHandlerClass = make_handler(show, port)
     print(f"Lore is reading the company. Open {address}\nPress Ctrl+C to stop.", flush=True)
     if "--no-open" not in sys.argv:

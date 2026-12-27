@@ -340,6 +340,7 @@ Two earlier versions were wrong. First, the real project was a separate page wit
 - **Names stay on this computer.** The import is not in Git. Lines with email addresses, like "Co-authored-by", are removed
 - **Lore looks for new pull requests every minute.** It asks GitHub only for the newest commit, and downloads only what is new. The folders that count as services stay the same
 - **The map never waits for the model.** Rules answer first, in about ten seconds. The model reads the rest in the background: first new Slack messages, then who did what, and the reasons for changes last. The map is updated after every 8 answers
+- **Neither does switching between the two.** At first, the switch waited until the old reading was finished, also when the model needed half a minute for one question, and the page looked stuck. Now the old reading ends by itself, and may not ask the model anything more
 - **No question is asked twice.** The model's answers are kept on this computer. For the invented company, the answers saved for people without a model are used too, because the same model gives the same answer
 - **The questions that the page offers need no model,** because they use exact names
 

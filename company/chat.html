@@ -332,7 +332,7 @@ function side(m, busy) {
 function paint() {
   const m = state?.ready && shown;
   if (!m) return $("map").replaceChildren(el("div", "column", el("h1", "", "Who understands what, and what happens when that changes"),
-    el("p", "lead", "Lore is reading the Git history, pull requests, tickets, Slack and HR list of an invented company. The map appears when it is done, in about 15 seconds.")));
+    el("p", "lead", "Lore is reading the Git history, pull requests, tickets, Slack and HR list of an invented company. The map appears when it is done, in about 10 seconds.")));
   const lead = isReal() ? `Real people and real folders of ${state.code}. Lore worked out the lines from their pull requests and reviews.` + (m.hidden || m.hidden_people ? ` Shown: ${m.people.length} of ${m.people.length + m.hidden_people} people, and the ${m.services.length} busiest of ${m.services.length + m.hidden} folders.` : "")
     : "Lore worked out these links from what people did in Git and in reviews. Nobody filled them in.";
   const busy = acting || !state.up_to_date;

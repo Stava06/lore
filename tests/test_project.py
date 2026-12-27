@@ -1,10 +1,13 @@
 """The invented company can have the code of a real project, together with the people who wrote it."""
 
 import json
+import os
 import shutil
 import sqlite3
 import sys
 import tempfile
+import threading
+import time
 import unittest
 from contextlib import closing
 from pathlib import Path
@@ -239,10 +242,39 @@ class ProjectTest(unittest.TestCase):
         self.assertEqual(project.Reading(file, source, None).answer("message", ""), {"kind": "none"})
 
     def test_an_answer_that_the_model_already_gave_is_not_asked_again(self):
-        with patch.object(saved, "FILE", self.root / "saved.json"), patch.object(saved, "plain_git"):
-            saved.FILE.write_text(json.dumps({saved.key_of("old"): {"n": 1}}))
-            find = saved.saved_first(lambda *question: {"n": 2})
-        self.assertEqual((find("old"), find("new")), ({"n": 1}, {"n": 2}))
+        reading = project.Reading(self.root / "invented.jsonl", self.company(), None, {saved.key_of("old", ""): {"n": 1}})
+        self.assertEqual(reading.ask_first("old", ""), {"n": 1})
+
+    def test_a_busy_model_holds_back_neither_the_switch_nor_the_map(self):
+        busy, answer = threading.Event(), threading.Event()
+        self.addCleanup(answer.set)
+
+        def slow(*question):
+            busy.set()
+            answer.wait(60)
+            raise URLError("too late")
+
+        def wait_for_the_map(show):
+            until = time.monotonic() + 40
+            while not show.state()["ready"] and time.monotonic() < until:
+                time.sleep(0.1)
+            self.assertTrue(show.state()["ready"])
+        known = json.loads(saved.FILE.read_text())
+        with patch("lore.model.answer_from", slow), patch("lore.model.answer_about_code", None), \
+             patch("project.Projects.look", return_value=False), patch.dict(os.environ):
+            saved.plain_git()
+            show = chat.Show(projects=project.Projects(self.root), code="acme/engine", known=known)
+            self.addCleanup(show.close)
+            wait_for_the_map(show)
+            show.own_message("tamar", "Identity is responsible for gpu-fast now")
+            self.assertTrue(busy.wait(20))
+            for code in (None, "acme/engine", None):
+                began = time.monotonic()
+                show.choose_code(code)
+                self.assertLess(time.monotonic() - began, 10)
+            wait_for_the_map(show)
+            self.assertIn("reports-api", [service["id"] for service in show.map()["services"]])
+            self.assertFalse(answer.is_set())
 
     def test_another_code_stops_the_reading(self):
         with self.assertRaises(URLError):
