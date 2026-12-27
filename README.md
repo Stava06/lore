@@ -8,6 +8,10 @@ Lore works out the answers from what really happened: Git, pull requests, ticket
 
 > A working prototype. All companies, people and data here are invented.
 
+![The map after Maya Levin left the invented company. Two services have no team now, and Lore lists four things that need attention.](docs/images/map.jpg)
+
+*Maya leaves the company. Only the HR list changed, and Lore found the rest: open access, code that nobody understands, and two services with no team.*
+
 ## See it in three minutes
 
 You need [uv](https://docs.astral.sh/uv/), Git, and [Ollama](https://ollama.com) with the `qwen3:8b` model.
@@ -28,6 +32,10 @@ Both build a small company in a temporary folder. In it, Lore:
 7. Finds in Slack the missing reason for a change
 8. Hears when someone writes that they are no longer responsible, and says who should choose the next person (browser only)
 
+![A question in the chat: which team should fix the report export? Lore answers Reports, and says that the company's record names a team that does not exist.](docs/images/ask.jpg)
+
+*The company's record is wrong. Lore answers from what people really did, and says so.*
+
 ## How it works
 
 ```
@@ -45,6 +53,8 @@ Git, pull requests, tickets, Slack, documents, HR
         v
   MCP server for an AI assistant, and a command line
 ```
+
+![How Lore is built: sources, analysis with rules and a local model, facts, and Claude and people. In this run rules decided 14 cases and the model 6.](docs/images/how-it-is-built.jpg)
 
 - **It works alone.** People are asked once, during the setup. After that Lore updates after every merge
 - **Every answer has a source.** "Not known" is a valid answer
