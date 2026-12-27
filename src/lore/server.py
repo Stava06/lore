@@ -27,6 +27,8 @@ When you answer:
 - If you find no reason, say that you did not find one and where Lore searched. Do not say
   that it was never recorded, and do not guess.
 - If something is listed under not_known, say so.
+- If someone says that they are no longer responsible, suggest another person first. They may still
+  understand the code.
 - Do not suggest asking people who no longer work here, or who only approved or cleaned up.
 - If may_be_out_of_date is there, say it first, with the date of what Lore knows.
 - Mention the source, for example reports-api#2.
@@ -66,13 +68,14 @@ def create_server(source: Path) -> MCPServer:
         return answer(lambda db, ready: answers.who_knows(db, source, about, ready))
 
     @server.tool(annotations=READ_ONLY)
-    def who_is(name: str) -> dict[str, Any]:
-        """Look up a person or a team by name: role, team, manager, what they worked on, what
-        they have access to, and who is in a team. Use it for "who is Dana?".
+    def who_is(name: str, with_changes: bool = False) -> dict[str, Any]:
+        """Look up a person or a team by name: role, team, manager, which services they
+        understand, what they have access to, and who is in a team. Use it for "who is Dana?".
 
         name: a full name, a first name, or a team name such as "Reports".
+        with_changes: also list the newest changes. Use it only for "what did Dana change lately?".
         """
-        return answer(lambda db, ready: answers.who_is(db, source, name, ready))
+        return answer(lambda db, ready: answers.who_is(db, source, name, with_changes, ready))
 
     @server.tool(annotations=READ_ONLY)
     def responsible_team(about: str) -> dict[str, Any]:

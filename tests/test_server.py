@@ -70,8 +70,12 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
             person, = answer["people"]
             self.assertEqual((person["name"], person["role"], person["team"], person["still_works_here"]),
                              ("Michal Arbel", "Team Lead", "Reports", True))
-            self.assertEqual([(item["source"], item["what"]) for item in person["did"]],
-                             [("reports-api#3", "reviewed"), ("reports-api#1", "designed")])
+            self.assertEqual([(item["service"], item["did"], item["changes"]) for item in person["understands"]],
+                             [("reports-api", ["designed", "reviewed"], 2)])
+            self.assertNotIn("latest_changes", person)
+        person, = (await self.ask("who_is", name="Michal", with_changes=True))["people"]
+        self.assertEqual([(item["source"], item["what"]) for item in person["latest_changes"]],
+                         [("reports-api#3", "reviewed"), ("reports-api#1", "designed")])
 
     async def test_who_is_shows_who_left_and_what_only_one_person_knows(self):
         amir, = (await self.ask("who_is", name="Amir"))["people"]

@@ -270,7 +270,7 @@ The first version was a dashboard with all the services. People who did not buil
 ## 32. People can be found by name
 Claude Code was asked "who is Michal Arbel?" with only Lore's tools, and could not answer. Lore had the person's role, team and reviews, but every tool searched by service, feature or technology. Earlier the gap was hidden, because the assistant also read the project's files.
 
-`who_is` finds a person or a team by name. For a person it returns the role, team, manager, work with sources, access, and files that only they understand. For a team it returns the members and the services.
+`who_is` finds a person or a team by name. For a person it returns the role, team, manager, the services they understand, access, and files that only they understand. Changes are listed only when they are asked for, and only the newest, because someone can have thousands. For a team it returns the members and the services.
 
 - **Several matches are all shown**, because a first name can belong to more than one person
 - **A partly matching name is marked** as possibly someone else
@@ -287,3 +287,16 @@ Now an update also saves the files and settings of the newest merged code. When 
 
 ### A lock that stayed
 An update that failed did not close its draft database. As long as that program ran, every other Lore waited for the lock and failed with "database is locked". Now a failed update closes the draft, and every update starts with a new file.
+
+## 34. People can say that they are no longer responsible
+Maya wrote "I'm not responsible any more for identity-api", and Lore answered that nothing needs attention. It heard only sentences about teams, so it dropped what a person says about themselves.
+
+Now Lore asks the local model about such messages, after rules found the word "I", exactly one service, and words about responsibility.
+
+- **People speak only for themselves.** The responsible team stays the same. Changing it still needs the team or its manager
+- **Knowledge stays.** The person still understands the code, so they can still explain it, but Lore suggests others first
+- **An empty place is a finding.** When nobody else in the team has worked on the service, Lore says so and names the manager who should choose someone
+- **The newest word counts.** "I take care of it again" cancels it
+- **Limits.** The service must be written by its name. A message with a question mark or with two services is skipped. Lore does not check that it is a serious message
+
+Asking the model everything at once was right for 9 of 16 messages. Rules now find who speaks and about what, and the model only says whether it is news and what is true after it. While building this, 54 messages were used and all are right now. On 12 more that were written afterwards, 11 were right. The wrong one was "Tamar wants me to say I own reports-api, not true".

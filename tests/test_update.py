@@ -22,7 +22,7 @@ sys.path.insert(0, str(ROOT / "company"))
 from merge import merge  # noqa: E402
 
 DERIVED = ("people", "commits", "services", "pull_requests", "changed_files", "setting_changes",
-           "topics", "state", "involvement", "ownership", "statements", "reasons")
+           "topics", "state", "involvement", "ownership", "statements", "personal", "reasons")
 
 
 class UpdateTest(unittest.TestCase):
@@ -137,7 +137,7 @@ class UpdateTest(unittest.TestCase):
         def ask():
             db, ready, problem = pipeline.prepare_to_answer(self.source)
             self.addCleanup(db.close)
-            return [who_is(db, self.source, "Maya", ready), who_knows(db, self.source, "keycloak", ready),
+            return [who_is(db, self.source, "Maya", True, ready), who_knows(db, self.source, "keycloak", ready),
                     company_overview(db, self.source), current_state(db, self.source)], problem
         before, problem = ask()
         self.assertIsNone(problem)

@@ -400,7 +400,7 @@ function web(m, busy) {
   });
   const services = m.services.map(s => {
     const old = base?.services.find(x => x.id === s.id);
-    const fresh = old && (old.team !== s.team || m.links.some(l => l.service === s.id && !base.links.some(b => b.person === l.person && b.service === l.service)));
+    const fresh = old && (old.team !== s.team || [[m, base], [base, m]].some(([a, b]) => a.links.some(l => l.service === s.id && !b.links.some(x => x.person === l.person && x.service === l.service))));
     return el("div", "node service" + (s.team ? fresh ? " fresh" : "" : " lost"), el("span", "", s.id), el("small", "", s.does), el("em", "", s.team ? s.team + (s.sure ? "" : "?") : "No team"));
   });
   const whole = el("div", "web", el("div", "nodes", people), lines(m), el("div", "nodes", services));

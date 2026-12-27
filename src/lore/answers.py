@@ -10,6 +10,7 @@ from lore.corrections import what_people_said
 from lore.gaps import shown_reason
 from lore.overview import knowledge_at_risk
 from lore.ownership import active_teams
+from lore.personal import said_about_themselves, stepped_back
 from lore.statements import shown
 
 SKIP = {"the", "and", "for", "how", "who", "what", "why", "with", "does", "was", "are"}
@@ -75,14 +76,18 @@ def who_knows(db, source, about, model_ready=True):
                 {"what": kind, "source": f"{service}#{number}", "date": date, "title": title})
 
     explain, touched, left = [], [], []
-    for person in people.values():
+    back = stepped_back(db)
+    for who, person in people.items():
+        services = {item["source"].split("#")[0] for item in person["did"]}
+        person["says_no_longer_responsible_for"] = sorted(s for s in services if (s, who) in back)
         if not person.pop("active"):
             left.append(person)
         elif any(item["what"] in KNOWS for item in person["did"]):
             explain.append(person)
         else:
             touched.append(person)
-    explain.sort(key=lambda p: -sum(item["what"] in KNOWS for item in p["did"]))
+    # Someone who stepped back can still explain, but comes last.
+    explain.sort(key=lambda p: (bool(p["says_no_longer_responsible_for"]), -sum(item["what"] in KNOWS for item in p["did"])))
 
     words = key_words(about)
     names = dict(db.execute("SELECT id, name FROM people WHERE active = 1"))
@@ -113,8 +118,32 @@ def close_names(asked, known):
             for close in difflib.get_close_matches(word, sorted(known), 1, 0.8)}
 
 
-def who_is(db, source, name, model_ready=True):
-    """Find people and teams by name. Several people can match a first name."""
+def work_of(db, who):
+    """Everything a person did in pull requests, newest first."""
+    return [{"what": kind, "service": service, "source": f"{service}#{number}", "date": date, "title": title}
+            for kind, service, number, date, title in db.execute("""
+                SELECT kind, involvement.service, pr, date, title FROM involvement
+                JOIN pull_requests ON pull_requests.service = involvement.service AND number = pr
+                WHERE person_id = ? ORDER BY date DESC, pull_requests.rowid DESC
+            """, (who,))]
+
+
+def known_services(did):
+    """The services that a person understands, best known first. Approving and cleaning up do not count."""
+    services = {}
+    for item in did:
+        if item["what"] in KNOWS:
+            services.setdefault(item["service"], []).append(item)
+    return [{"service": service, "did": sorted({item["what"] for item in items}, key=KNOWS.index),
+             "changes": len(items), "last": items[0]["date"]}
+            for service, items in sorted(services.items(), key=lambda pair: -len(pair[1]))]
+
+
+def who_is(db, source, name, with_changes=False, model_ready=True):
+    """Find people and teams by name. Several people can match a first name.
+
+    Someone can have thousands of changes, so the changes are returned only when they are asked for.
+    """
     asked = name_words(name)
     people = db.execute("SELECT id, name, role, team, active, manager FROM people ORDER BY name").fetchall()
     names = {row[0]: row[1] for row in people}
@@ -134,12 +163,9 @@ def who_is(db, source, name, model_ready=True):
     alone, _ = knowledge_at_risk(db)
     shown_people = []
     for who, full_name, role, team, active, manager in found:
-        did = [{"what": kind, "source": f"{service}#{number}", "date": date, "title": title}
-               for kind, service, number, date, title in db.execute("""
-                   SELECT kind, involvement.service, pr, date, title FROM involvement
-                   JOIN pull_requests ON pull_requests.service = involvement.service AND number = pr
-                   WHERE person_id = ? ORDER BY date DESC
-               """, (who,))]
+        did = work_of(db, who)
+        changes = {"latest_changes": did[:MAX_EVENTS],
+                   "older_changes_not_shown": len(did[MAX_EVENTS:])} if with_changes else {}
         shown_people.append({
             "name": full_name,
             "role": role,
@@ -147,8 +173,12 @@ def who_is(db, source, name, model_ready=True):
             "still_works_here": bool(active),
             "manager": names.get(manager),
             "manages": [row[1] for row in people if row[5] == who and row[4]],
-            "did": did[:MAX_EVENTS],
-            "older_work_not_shown": len(did[MAX_EVENTS:]),
+            "understands": known_services(did),
+            "said_about_being_responsible": [
+                {key: said[key] for key in ("service", "kind", "date", "channel", "quote")}
+                for (_, person), said in said_about_themselves(db).items() if person == who],
+            "took_part_in_changes": len(did),
+            **changes,
             "has_access": sorted(role for role, ids in access.items() if who in ids),
             "files_only_they_understand": alone.get(full_name, []) if active else [],
         })
@@ -200,6 +230,9 @@ def responsible_team(db, about, model_ready=True):
             "evidence_by_pull_request": json.loads(evidence),
             "confirmed_by": confirmed_by,
             "said_in_slack": shown(db, service),
+            "people_said_about_themselves": [
+                {key: said[key] for key in ("person", "kind", "date", "channel", "quote")}
+                for (where, _), said in said_about_themselves(db).items() if where == service],
             "teams_that_said_not_ours": sorted(what_people_said(db, service)[1]),
             "manager_to_ask": names.get(ask),
         })

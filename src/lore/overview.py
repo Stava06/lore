@@ -5,6 +5,7 @@ from collections import defaultdict
 
 from lore.collect import read_json
 from lore.ownership import EVIDENCE, active_teams
+from lore.personal import without_a_person
 
 # Settings and documentation do not show that someone understands a feature.
 NOT_CODE = (".yaml", ".yml", ".json", ".toml", ".md", ".txt", ".lock")
@@ -98,6 +99,7 @@ def company_overview(db, source):
     unclear = db.execute("SELECT COUNT(*) FROM involvement WHERE kind = 'unclear'").fetchone()[0]
     return {
         "services_without_a_valid_team_on_record": without_a_valid_team(db),
+        "services_that_need_a_new_person": without_a_person(db),
         "access_of_people_who_left": left_with_access(db, source),
         "files_only_one_person_here_understands": alone,
         "files_nobody_here_understands": nobody,
