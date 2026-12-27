@@ -45,9 +45,13 @@ def merge_quiet_hours(source):
           {"quiet_hours.py": "def is_quiet(hour):\n    return hour >= 22 or hour < 7\n"})
 
 
-def merge_two(source):
+def merge_billing(source):
     merge(source, "billing-api", "omer", "omer@acme.example", "Move billing-api to Keycloak",
           {"config.yaml": "auth: keycloak\n"}, ticket="IDN-4")
+
+
+def merge_two(source):
+    merge_billing(source)
     merge_quiet_hours(source)
 
 
@@ -57,6 +61,18 @@ def write_in_slack(source):
     threads.append({"date": "2026-12-10", "channel": "help",
                     "messages": [{"by": "daniel", "text": MESSAGE}]})
     path.write_text(json.dumps(threads), encoding="utf-8")
+
+
+def set_who_works_here(source, gone=None):
+    """Mark one person as gone in the HR list, or bring everyone in the story back."""
+    path = source / "hr.json"
+    people = json.loads(path.read_text(encoding="utf-8"))
+    for person in people:
+        if person["id"] == gone:
+            person["active"], person["left_in_demo"] = False, True
+        elif person.pop("left_in_demo", False):
+            person["active"] = True
+    path.write_text(json.dumps(people), encoding="utf-8")
 
 
 def step(title):

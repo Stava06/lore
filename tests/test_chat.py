@@ -138,11 +138,9 @@ class ChatTest(unittest.TestCase):
         built = json.loads(self.send("GET", "/api/built")[1])
         self.assertEqual(built["read"]["pull requests"], 10)
         self.assertLess(built["by_rules"], built["decisions"])
-        self.assertEqual(built["rule_example"]["name"], "Amir Katz")
         self.assertEqual({tool["name"] for tool in built["tools"]},
                          {"who_knows", "responsible_team", "current_state", "what_happened",
                           "recent_changes", "company_overview"})
-        self.assertEqual(built["tool_answer"]["services"][0]["team"], "Reports")
         self.send("POST", "/api/merge")
         self.state()
         later = json.loads(self.send("GET", "/api/built")[1])
@@ -151,6 +149,75 @@ class ChatTest(unittest.TestCase):
         steps = self.ask("team", question="who is responsible on keycloack?")["steps"]
         self.assertEqual([step["by"] for step in steps], ["code", "model", "code", "code"])
         self.assertIn("keycloak", steps[0]["did"])
+
+    def map(self):
+        return json.loads(self.send("GET", "/api/map")[1])
+
+    def test_someone_leaves_and_comes_back(self):
+        self.state()
+        before = self.map()
+        self.assertEqual(before["people"][0]["name"], "Maya Levin")
+        self.assertNotIn("Amir Katz", [person["name"] for person in before["people"]])
+        self.assertEqual({(link["service"], link["code"]) for link in before["links"] if link["person"] == "maya"},
+                         {("identity-api", False), ("organizations-api", True), ("chat-api", False),
+                          ("notifications-api", False), ("dashboard-api", False)})
+
+        self.send("POST", "/api/leave", {"person": "maya"})
+        self.assertEqual(self.state()["gone"], "maya")
+        after = self.map()
+        found = {item["text"]: " ".join(item["proof"]) for item in after["found"]}
+        self.assertEqual(set(found), {
+            "Maya Levin left, but still has access: keycloak_admin.",
+            "Nobody here understands startup.py in organizations-api now.",
+            "organizations-api has no responsible team now.",
+            "identity-api has no responsible team now."})
+        self.assertIn("organizations-api#2", found["Nobody here understands startup.py in organizations-api now."])
+        self.assertIn("nobody who works here is in the Identity team", found["identity-api has no responsible team now."])
+        self.assertIn("Tamar Golan", found["identity-api has no responsible team now."])
+        self.assertEqual(before["links"], after["links"])
+        self.assertEqual({s["id"] for s in after["services"] if not s["team"]}, {"identity-api", "organizations-api"})
+        self.assertEqual(self.ask("explain", question="who knows Keycloak?")["title"], "Not known")
+
+        self.send("POST", "/api/leave", {"person": None})
+        self.assertIsNone(self.state()["gone"])
+        self.assertEqual(self.map(), before)
+
+        self.send("POST", "/api/leave", {"person": "dana"})
+        self.state()
+        calm = self.map()
+        self.assertEqual(calm["found"], [])
+        self.assertIn("Michal Arbel and Omer Dayan still understand reports-api.", calm["still"])
+
+    def test_a_merge_changes_the_map(self):
+        self.state()
+        self.assertNotIn("Noa Friedman", [person["name"] for person in self.map()["people"]])
+        self.send("POST", "/api/merge")
+        self.state()
+        after = self.map()
+        self.assertIn({"person": "noa", "service": "chat-api", "code": True}, after["links"])
+        self.assertEqual(after["code"]["file"], "quiet_hours.py")
+        self.assertIn("+def is_quiet(hour):", after["code"]["lines"])
+        self.assertIn("Only Noa Friedman understands quiet_hours.py", after["found"][0]["text"])
+
+        self.send("POST", "/api/billing")
+        self.state()
+        after = self.map()
+        self.assertEqual(after["code"]["lines"], ["-auth: legacy-auth", "+auth: keycloak"])
+        self.assertIn("billing-api has moved", " ".join(item["text"] for item in after["found"]))
+
+        self.send("POST", "/api/leave", {"person": "noa"})
+        self.state()
+        after = self.map()
+        self.assertIn("Nobody here understands quiet_hours.py", " ".join(item["text"] for item in after["found"]))
+        self.assertEqual(after["still"], [])
+        self.assertIn("Maybe Identity, but a manager should decide.", " ".join(item["text"] for item in after["found"]))
+        self.assertEqual({s["id"] for s in after["services"] if not s["sure"]}, {"chat-api", "notifications-api"})
+
+    def test_only_people_on_the_map_can_leave(self):
+        self.state()
+        for person in ("amir", "no-such", ["maya"]):
+            self.send("POST", "/api/leave", {"person": person})
+            self.assertIsNone(self.state()["gone"])
 
     def test_what_the_model_invents_is_not_used(self):
         self.state()

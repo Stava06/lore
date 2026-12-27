@@ -1,4 +1,4 @@
-"""Talk to Lore in the browser.
+"""Show Lore in the browser: a map of who understands what, a chat, and how Lore is built.
 
     uv run python company/chat.py             # opens the browser
     uv run python company/chat.py --no-open
@@ -23,21 +23,23 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
-from demo import MESSAGE, build_company, merge_quiet_hours, write_in_slack
+from demo import MESSAGE, build_company, merge_billing, merge_quiet_hours, set_who_works_here, write_in_slack
 
 from lore.answers import KNOWS, current_state, key_words, responsible_team, who_knows
 from lore.changes import recent
 from lore.collect import read_json
 from lore.gaps import shown_reason
 from lore.model import ask
-from lore.overview import company_overview
+from lore.overview import company_overview, understood_by
 from lore.ownership import active_teams
 from lore.pipeline import last_update, sources_version, watch
+from lore.repos import git, merged
 from lore.server import create_server
 from lore.understand import MODEL
 
 PORT = 8717
 PAGE = Path(__file__).with_name("chat.html")
+MERGES = {"merge": "chat-api", "billing": "billing-api"}  # what happened, and in which service
 LONGEST = 300  # characters in one question
 
 ROUTE = """You receive one question from someone who works in a company. Say what it is about.
@@ -466,7 +468,97 @@ def plain(db, text):
         title, = db.execute("SELECT title FROM pull_requests WHERE service = ? AND number = ?",
                             (match[1], int(match[2]))).fetchone()
         return f"I found out why \"{title}\" was done in {match[1]}. The reason is written in {place(match[3])}."
+    if match := re.fullmatch(r"(.+) does not work here but still has access: (.+)", text):
+        return f"{match[1]} left, but still has access: {match[2]}."
+    if match := re.fullmatch(r"(.+)/(.+): nobody who works here understands it now", text):
+        return f"Nobody here understands {match[2]} in {match[1]} now."
+    if match := re.fullmatch(r"(.+): responsible team changed from .+ to (.+)", text):
+        if match[2] == "nobody":
+            return f"{match[1]} has no responsible team now."
+        if db.execute("SELECT 1 FROM ownership WHERE service = ? AND team = ? AND status = 'needs_manager'",
+                      (match[1], match[2])).fetchone():
+            return f"It is not clear who is responsible for {match[1]} now. Maybe {match[2]}, but a manager should decide."
+        return f"The {match[2]} team is responsible for {match[1]} now."
+    if match := re.fullmatch(r"(.+): moved \((.+)\)", text):
+        return f"{match[1]} has moved: {match[2]}."
     return text
+
+
+def sources_of(db, text):
+    """Say which records are behind a saved notice."""
+    if match := re.fullmatch(r"(.+) does not work here but still has access: (.+)", text):
+        return [f"HR list: {match[1]} does not work here.", f"Access list: {match[1]} is still in {match[2]}."]
+    if match := re.fullmatch(r"(.+?)/(.+): (?:nobody|only) .+", text):
+        return [f"{service}#{number}: {name} {DID[kind]}{'' if active else ', and left'}."
+                for service, number, name, kind, active in db.execute(f"""
+                    SELECT DISTINCT involvement.service, involvement.pr, name, kind, active FROM changed_files
+                    JOIN involvement ON involvement.service = changed_files.service
+                                    AND involvement.pr = changed_files.pr
+                    JOIN people ON people.id = person_id
+                    WHERE changed_files.service = ? AND file = ? AND kind IN ({", ".join("?" * len(KNOWS))})
+                """, (match[1], match[2], *KNOWS))]
+    if match := re.fullmatch(r"(.+): responsible team changed from (.+) to (.+)", text):
+        found = responsible_team(db, match[1])["services"][0]
+        return [*([f"HR list: nobody who works here is in the {match[2]} team."]
+                  if match[2] not in {"nobody", *active_teams(db)} else []),
+                f"The company's record says \"{found['ownership_record_says']}\".",
+                *(f"{EVIDENCE[kind]}: {match[3]} ({', '.join(f'{match[1]}#{n}' for n in teams[match[3]])})."
+                  for kind, teams in found["evidence_by_pull_request"].items() if match[3] in teams),
+                f"This is {found['how_we_know']}.",
+                *([f"{found['manager_to_ask']} is the manager who can decide."]
+                  if found.get("manager_to_ask") else [])]
+    if match := re.fullmatch(r"(.+): moved \(.+\)", text):
+        return [f"Checked in the latest code of {match[1]}."]
+    if match := re.fullmatch(r"(.+)#(\d+): found why it was done, in (.+)", text):
+        return [f"{match[3]}: “{shown_reason(db, match[1], int(match[2]))['quote']}”"]
+    return []
+
+
+def code_of(source, service):
+    """The lines that the last merge in a service changed, as Git shows them."""
+    repo = source / "repos" / service
+    text = git(repo, "diff", "--unified=1", f"{merged(repo)}^1", merged(repo)) or ""
+    files, lines = [], []
+    for line in text.splitlines():
+        if line.startswith("+++ b/") or line.startswith("--- a/"):
+            files.append(line[6:])
+        elif line[:1] in "+- " and not line.startswith(("+++", "---")):
+            lines.append(line)
+    return {"file": files[-1] if files else service, "lines": lines}
+
+
+def company_map(db, source, gone, since, last):
+    """Who here has shown that they understand which service, and what Lore noticed since the last event."""
+    code = {(service, name) for (service, _), names in understood_by(db, source).items() for name in names}
+    if gone:  # understood_by leaves out people who left, and the map still shows this one
+        code |= set(db.execute(f"""
+            SELECT changed_files.service, name FROM changed_files
+            JOIN involvement ON involvement.service = changed_files.service AND involvement.pr = changed_files.pr
+            JOIN people ON people.id = person_id
+            WHERE people.id = ? AND file LIKE '%.py' AND kind IN ({", ".join("?" * len(KNOWS))})
+        """, (gone, *KNOWS)))
+    people, links = {}, []
+    for who, name, team, service in db.execute(f"""
+        SELECT DISTINCT people.id, name, people.team, service FROM involvement JOIN people ON people.id = person_id
+        WHERE (active = 1 OR people.id = ?) AND kind IN ({", ".join("?" * len(KNOWS))})
+    """, (gone, *KNOWS)):
+        people[who] = {"id": who, "name": name, "team": team}
+        links.append({"person": who, "service": service, "code": (service, name) in code})
+    does = {service["id"]: service["does"] for service in read_json(source / "services.json")}
+    noticed = [text for text, in db.execute("SELECT text FROM noticed WHERE id > ? ORDER BY id DESC", (since,))]
+    others = [(link["service"], sorted(name for service, name in code
+                                       if service == link["service"] and name != people[gone]["name"]))
+              for link in links if link["person"] == gone and link["code"]]
+    return {
+        "people": sorted(people.values(), key=lambda p: (-sum(link["person"] == p["id"] for link in links), p["name"])),
+        "services": [{"id": service, "does": does[service], "team": team, "sure": status != "needs_manager"}
+                     for service, team, status in db.execute(
+                         "SELECT service, team, status FROM ownership ORDER BY rowid")],
+        "links": links,
+        "found": [{"text": plain(db, text), "proof": sources_of(db, text)} for text in noticed] if last else [],
+        "still": [f"{join(names)} still understand{'s' if len(names) == 1 else ''} {service}."
+                  for service, names in others if names] if last == "leave" else [],
+        "last": last, "code": code_of(source, MERGES[last]) if last in MERGES else None}
 
 
 def about_changes(db):
@@ -557,13 +649,11 @@ def how_it_is_built(db, source):
                  "Slack conversations": len(read_json(source / "slack.json")),
                  "documents": len(read_json(source / "documents.json")), "people": count("people")},
         "decisions": count("involvement"), "by_rules": by_rules, "model": MODEL,
-        "rule_example": example("decided_by = 'rules' AND kind = 'cleaned_up'"),
         "model_example": example("decided_by != 'rules' AND kind = 'designed'"),
         "fingerprint": db.execute("SELECT sources FROM collected").fetchone()[0][:12],
         "updated": db.execute("SELECT time FROM collected").fetchone()[0][11:19],
         "noticed": [{"time": item["noticed_at"][11:19], "text": plain(db, item["change"])} for item in recent(db, 3)],
         "tools": mcp_tools(source),
-        "tool_answer": responsible_team(db, "reports-api"),
     }
 
 
@@ -580,7 +670,8 @@ class Show:
             self.close()
             self.folder = tempfile.TemporaryDirectory()
             self.source = build_company(self.folder.name)
-            self.merged = self.written = False
+            self.merged = self.moved = self.written = False
+            self.gone, self.since, self.last = None, 0, None
             self.running = running = threading.Event()
             running.set()
             self.watcher = threading.Thread(
@@ -603,7 +694,8 @@ class Show:
     def state(self):
         with self.lock:
             saved = last_update(self.source / "lore.db")
-            result = {"ready": bool(saved),
+            result = {"ready": bool(saved), "version": saved and saved[0], "gone": self.gone,
+                      "last": self.last, "moved": self.moved,
                       "up_to_date": bool(saved) and saved[0] == sources_version(self.source),
                       "merged": self.merged, "written": self.written, "message": MESSAGE, "noticed": []}
             db = self.open()
@@ -624,25 +716,59 @@ class Show:
         finally:
             db.close()
 
-    def built(self):
+    def read(self, what, *more):
+        """Run one of the functions above on the database, or return {} before the first reading."""
         with self.lock:
             db = self.open()
             if db is None:
                 return {}
             try:
-                return how_it_is_built(db, self.source)
+                return what(db, self.source, *more)
             finally:
                 db.close()
+
+    def built(self):
+        return self.read(how_it_is_built)
+
+    def map(self):
+        return self.read(company_map, self.gone, self.since, self.last)
+
+    def happens(self, what):
+        """Remember what Lore knew before something happens, so the page can show what is new."""
+        db = self.open()
+        if db:
+            self.since, = db.execute("SELECT COALESCE(MAX(id), 0) FROM noticed").fetchone()
+            db.close()
+        self.last = what
+
+    def leave(self, person):
+        """Someone leaves, or comes back when person is None. Only the HR list changes: Lore is not told."""
+        with self.lock:
+            shown = {known["id"] for known in self.map().get("people", [])}
+            if person is not None and (self.gone or person not in shown):
+                return
+            self.happens("leave" if person else None)
+            set_who_works_here(self.source, person)
+            self.gone = person
 
     def merge(self):
         with self.lock:
             if not self.merged:
+                self.happens("merge")
                 merge_quiet_hours(self.source)
                 self.merged = True
+
+    def move_billing(self):
+        with self.lock:
+            if not self.moved:
+                self.happens("billing")
+                merge_billing(self.source)
+                self.moved = True
 
     def write(self):
         with self.lock:
             if self.merged and not self.written:
+                self.happens("slack")
                 write_in_slack(self.source)
                 self.written = True
 
@@ -674,6 +800,8 @@ def make_handler(show, port):
                 return self.reply(200, show.state())
             if self.path == "/api/built":
                 return self.reply(200, show.built())
+            if self.path == "/api/map":
+                return self.reply(200, show.map())
             self.reply(404, {})
 
         def do_POST(self):
@@ -682,7 +810,11 @@ def make_handler(show, port):
             data = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 10000)) or b"{}")
             if self.path == "/api/ask":
                 return self.reply(200, show.ask(str(data.get("question", "")), data.get("before")))
-            actions = {"/api/merge": show.merge, "/api/slack": show.write,
+            if self.path == "/api/leave":
+                person = data.get("person")
+                show.leave(person if person is None else str(person))
+                return self.reply(200, {})
+            actions = {"/api/merge": show.merge, "/api/billing": show.move_billing, "/api/slack": show.write,
                        "/api/restart": show.restart}
             if self.path not in actions:
                 return self.reply(404, {})

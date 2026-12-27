@@ -243,14 +243,16 @@ In the large company the list has 2 questions to settle, about `files-api` and `
 - Someone who only reviewed a feature may be asked why it was built, and may not know
 - An answer from the setup is not checked again later, even if it becomes outdated
 
-## 31. A chat for showing Lore
+## 31. A map and a chat for showing Lore
 The first version was a dashboard with all the services. People who did not build it could not tell what the product was or what to read first. `company/chat.py` replaces it: one question, one answer.
 
 - **The model does not write answers.** It only says what a question is about: the kind, the service and the change. Code checks this and writes the answer from what Lore knows. A wrong understanding can lead to an answer about the wrong service, so every answer names the service or the change it is about
 - **Rules find names, and the model makes small choices.** The first chat knew only services, so "who is responsible for Keycloak?" was a dead end. Asking the model to choose among 11 kinds and 6 fields at once made it worse: 31 of 44 questions. Now code finds systems, people and teams, also with a spelling mistake, and the model chooses among 5 to 8 kinds: 56 of 58, and 14 of 15 on new questions
 - **No record names a team for a system.** Lore answers from the ticket of the move and from what people did, and says so
 - **The conversation has a subject.** "Who is the person to talk to?" after a question about reports is about reports. The page sends back what the last answer was about, and code checks it. Only the last subject is remembered
-- **It shows how it is built.** A second view has five topics: from the sources to an answer, staying up to date, the architecture and why it is so, the connection to Claude, and the results and limits. Numbers, the fingerprint, the list of tools and the example answer come from the run itself. Measurements are copied from this document and from [comparison.md](comparison.md). Under every answer there is a list of what the code did and what the model did
+- **The map comes first.** The chat was clearer than the dashboard, but it hid what is special about Lore: it notices without being asked. So the first screen shows who understands which service, and lets something happen: a merge, or a person who leaves. Only the source changes. The real `lore watch` finds the rest
+- **A line on the map says how strong it is.** A thick line means that the person understands code in the service. A dotted line means that they changed only its settings
+- **It shows how it is built.** One diagram with five parts. Each part opens a short explanation with real data of the run. Longer explanations with five topics were too much to read
 - **The record and the truth appear together.** When the company's record is wrong, the answer says so
 - **Lore speaks first when something changes.** The buttons change the temporary company, and the real `lore watch` notices
 - **Only this computer can open it.** Requests from other sites are refused
@@ -259,4 +261,5 @@ The first version was a dashboard with all the services. People who did not buil
 ### Limits
 - It fits the small company only, has no sign-in, and remembers only the last subject
 - It is made for English. Names of people in Hebrew are not understood
+- When the last person of a team leaves, Lore may name another team because of small evidence, such as one changed setting. It says that this is not clear and that a manager should decide
 - If another program uses the same local model, both become much slower. Before a presentation, close other programs that use it

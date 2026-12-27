@@ -49,57 +49,84 @@ header nav button { padding: 5px 13px; border-radius: 6px; font-weight: 600; }
 header nav button[aria-pressed=true] { background: var(--board); color: #fff; }
 [hidden] { display: none !important; }
 
-#built { padding: 20px 0 48px; }
-body.wide .column { width: min(1020px, 100% - 40px); }
-#built > .column > p { font-size: 21px; max-width: 62ch; }
-.key { display: inline-block; padding: 1px 10px; border-radius: 3px; background: var(--board); color: #fff; font-weight: 600; }
-.key.model { background: var(--fresh); color: var(--ink); }
-.path { list-style: none; padding: 0; margin: 28px 0 36px; }
-.path > li { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 32px; padding: 20px 24px; background: var(--board); color: var(--plate); }
-.path > li + li { border-top: 2px solid var(--wall); }
-.path > li:first-child { border-radius: 8px 8px 0 0; }
-.path > li:last-child { border-radius: 0 0 8px 8px; }
-.path > li.model { background: var(--fresh); color: var(--ink); }
-.path h2 { font-size: 23px; line-height: 1.25; margin-bottom: 4px; }
-.path .real { font-size: 17px; }
-.path .real p + p { margin-top: 6px; }
-.bar { display: flex; height: 34px; border-radius: 4px; overflow: hidden; margin-bottom: 8px; font-weight: 600; font-size: 16px; }
-.bar span { display: flex; align-items: center; padding-left: 10px; background: var(--plate); color: var(--ink); white-space: nowrap; }
-.bar span + span { background: var(--fresh); }
-#topics { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 4px 0 30px; border-bottom: 2px solid #c3cfd2; }
-#topics button { padding: 6px 0 8px; margin-bottom: -2px; border-bottom: 4px solid transparent; color: var(--quiet); font-weight: 600; font-size: 18px; }
-#topics button[aria-pressed=true] { border-color: var(--board); color: var(--ink); }
-.topic h1 { font-size: clamp(28px, 3.8vw, 40px); }
-.topic > p { font-size: 21px; max-width: 64ch; }
-.topic > h2 { font-size: 23px; margin: 32px 0 10px; }
-.path .real code, .topic code { font-size: 16px; }
-.parts { display: grid; grid-template-columns: 1fr 1.45fr .85fr 1.1fr; gap: 34px; margin-top: 28px; }
-.part { position: relative; background: var(--board); color: var(--plate); border-radius: 8px; padding: 16px 18px; }
-.part + .part::before { content: ""; position: absolute; left: -25px; top: 40px; border: 9px solid transparent; border-left: 14px solid var(--board); }
-.part h3 { font-size: 20px; margin-bottom: 6px; }
-.part ul { list-style: none; padding: 0; font-size: 17px; }
-.part li + li { margin-top: 5px; }
-.part .ai { background: var(--fresh); color: var(--ink); border-radius: 4px; padding: 6px 10px; margin: 8px -4px; }
-.choices { border-collapse: collapse; width: 100%; font-size: 18px; }
-.choices th { text-align: left; font-weight: 600; color: var(--quiet); padding: 0 18px 6px 0; }
-.choices td { vertical-align: top; padding: 11px 18px 11px 0; border-top: 1.5px solid #c3cfd2; }
-.choices td:first-child { font-weight: 700; width: 30%; }
-pre { background: var(--deep); color: var(--plate); font: 15px/1.5 ui-monospace, Menlo, monospace; padding: 14px 16px; border-radius: 6px; overflow: auto; max-height: 330px; }
-.tools { display: grid; grid-template-columns: max-content 1fr; gap: 7px 22px; }
-.tools dt { font: 600 16px/1.7 ui-monospace, Menlo, monospace; }
-.facts { display: grid; grid-template-columns: 1fr 1fr; gap: 36px; }
-.facts h2 { font-size: 21px; margin-bottom: 6px; }
-.facts ul { padding-left: 20px; }
-.facts li + li { margin-top: 6px; }
-@media (max-width: 700px) {
-  .path > li, .facts, .parts, .tools { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .parts { gap: 28px; }
-  .part + .part::before { left: 24px; top: -21px; border: 9px solid transparent; border-top: 14px solid var(--board); }
-  .tools dd { margin-bottom: 8px; }
-  .choices th { display: none; }
-  .choices td, .choices td:first-child { display: block; width: auto; padding: 0 0 6px; border: 0; }
-  .choices td:first-child { border-top: 1.5px solid #c3cfd2; padding-top: 10px; }
+body.wide .column { width: min(1200px, 100% - 40px); }
+#map, #built { padding: 6px 0 32px; }
+#map h1, #built h1 { font-size: clamp(28px, 3.2vw, 38px); margin-bottom: 4px; }
+.lead { color: var(--quiet); max-width: 80ch; }
+.scene { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 36px; margin-top: 18px; align-items: start; }
+.web { display: grid; grid-template-columns: 178px minmax(30px, 1fr) minmax(0, 300px); height: 512px; }
+.web svg { width: 100%; height: 512px; display: block; }
+.web line { stroke: #8da19f; stroke-width: 1.5; stroke-dasharray: 2 5; vector-effect: non-scaling-stroke; }
+.web line.code { stroke: var(--board); stroke-width: 4; stroke-dasharray: none; }
+.web line.fresh { stroke: #d9a514; }
+.web line.gone { opacity: .22; }
+.nodes { display: grid; grid-auto-rows: minmax(0, 1fr); align-items: center; }
+.node { width: 100%; height: 54px; padding: 0 13px; border-radius: 6px; text-align: left; font-size: 17px; line-height: 1.25; display: grid; align-content: center; }
+.node small { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.person { background: var(--board); color: var(--plate); }
+.person small { color: var(--on-board); }
+button.person:not(:disabled):hover { background: var(--deep); }
+.person:disabled { opacity: 1; }
+.person.gone { background: none; color: var(--quiet); box-shadow: inset 0 0 0 1.5px #8da19f; text-decoration: line-through; }
+.person.gone small { color: var(--quiet); }
+.service { background: var(--plate); grid-template-columns: 1fr auto; column-gap: 10px; }
+.service small { color: var(--quiet); grid-column: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.service em { font-style: normal; font-size: 15px; grid-row: 1 / 3; grid-column: 2; align-self: center; }
+.service.lost { background: #a8321f; color: #fff; }
+.service.lost small { color: #fff; }
+.service.fresh { box-shadow: inset 0 0 0 3px var(--fresh); }
+.legend { display: flex; flex-wrap: wrap; gap: 2px 24px; margin-top: 10px; font-size: 15px; color: var(--quiet); }
+.legend i { display: inline-block; width: 30px; border-top: 4px solid var(--board); vertical-align: middle; margin-right: 8px; }
+.legend i.thin { border-top: 2px dotted #748a87; }
+.side h2 { font-size: 24px; line-height: 1.2; }
+.side > p { margin-top: 4px; }
+.side .actions { display: grid; gap: 8px; margin-top: 16px; justify-items: start; }
+.actions button { padding: 9px 16px; border-radius: 6px; font-size: 17px; font-weight: 600; text-align: left; box-shadow: inset 0 0 0 1.5px var(--board); }
+.actions button:not(:disabled):hover { background: var(--plate); }
+.actions button.first { background: var(--fresh); box-shadow: none; }
+.actions button.first:not(:disabled):hover { background: #e9b92f; }
+.actions p { color: var(--quiet); font-size: 16px; }
+.code { margin-top: 12px; background: var(--deep); color: var(--plate); border-radius: 6px; padding: 10px 14px; font: 14px/1.55 ui-monospace, Menlo, monospace; overflow-x: auto; }
+.code div { white-space: pre; }
+.code .plus { color: #a5e3b5; }
+.code .minus { color: #ffb3a4; }
+.count { font-weight: 700; margin-top: 14px !important; }
+.found { list-style: none; padding: 0; margin-top: 6px; }
+.found li { padding: 9px 0; border-top: 1.5px solid #b9c7ca; font-size: 18px; line-height: 1.35; }
+.found details, .detail details { color: var(--quiet); font-size: 15px; margin-top: 3px; }
+.found ul { padding-left: 18px; margin-top: 4px; }
+.found details li { border: 0; padding: 2px 0; font-size: 15px; }
+@media (prefers-reduced-motion: no-preference) {
+  .found > li { animation: arrive .35s ease-out backwards; animation-delay: calc(var(--n) * .3s); }
+  @keyframes arrive { from { opacity: 0; } }
+}
+
+.parts { display: grid; grid-template-columns: 1fr 1.3fr 1fr 1.1fr; gap: 34px; margin-top: 22px; }
+.part { position: relative; background: var(--board); color: var(--plate); border-radius: 8px; padding: 14px 18px; text-align: left; display: flex; flex-direction: column; gap: 4px; font-size: 17px; line-height: 1.35; }
+.part b { font-size: 21px; }
+.part:hover { background: var(--deep); }
+.part[aria-pressed=true] { box-shadow: 0 0 0 4px var(--wall), 0 0 0 7px var(--board); }
+.parts .part + .part::before { content: ""; position: absolute; left: -26px; top: 50%; margin-top: -9px; border: 9px solid transparent; border-left: 14px solid var(--board); }
+.part .ai { background: var(--fresh); color: var(--ink); border-radius: 4px; padding: 5px 10px; margin: 4px -4px 0; }
+.loop { width: 100%; margin-top: 20px; }
+.detail { margin-top: 30px; display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 40px; min-height: 180px; }
+.detail h2 { font-size: 25px; margin-bottom: 4px; }
+.detail p + p { margin-top: 8px; }
+.bar { display: flex; height: 36px; border-radius: 4px; overflow: hidden; margin-bottom: 10px; font-weight: 600; font-size: 16px; }
+.bar span { display: flex; align-items: center; padding-left: 10px; background: var(--board); color: #fff; white-space: nowrap; }
+.bar span + span { background: var(--fresh); color: var(--ink); }
+@media (max-width: 900px) {
   header .column { flex-wrap: wrap; gap: 8px 14px; }
+  .scene, .detail { grid-template-columns: minmax(0, 1fr); gap: 22px; }
+  .parts { grid-template-columns: minmax(0, 1fr); gap: 26px; }
+  .parts .part + .part::before { left: 24px; top: -20px; margin: 0; border: 9px solid transparent; border-top: 14px solid var(--board); }
+}
+@media (max-width: 560px) {
+  .web { grid-template-columns: 118px minmax(24px, 1fr) minmax(0, 176px); }
+  .node { padding: 0 9px; font-size: 15px; }
+  .service { grid-template-columns: 1fr; }
+  .service small { display: none; }
+  .service em { grid-area: auto; justify-self: start; font-size: 14px; }
 }
 .event { align-self: center; text-align: center; color: var(--quiet); max-width: 60ch; }
 .event b { display: block; color: var(--ink); }
@@ -118,10 +145,10 @@ form button { background: var(--board); color: #fff; font-weight: 600; padding: 
 form button:hover { background: var(--deep); }
 </style>
 </head>
-<body>
-<header><div class="column"><strong>Lore</strong><nav><button id="tab-talk" aria-pressed="true">Ask</button><button id="tab-built" aria-pressed="false">How it is built</button></nav><span id="status" role="status"></span><button id="restart">Start over</button></div></header>
-<main id="scroll"><div class="column" id="talk" aria-live="polite"></div><div id="built" hidden></div></main>
-<footer><div class="column">
+<body class="wide">
+<header><div class="column"><strong>Lore</strong><nav><button id="tab-map" aria-pressed="true">Map</button><button id="tab-talk" aria-pressed="false">Ask</button><button id="tab-built" aria-pressed="false">How it is built</button></nav><span id="status" role="status"></span><button id="restart">Start over</button></div></header>
+<main id="scroll"><div id="map"></div><div class="column" id="talk" aria-live="polite" hidden></div><div id="built" hidden></div></main>
+<footer hidden><div class="column">
   <div id="next"></div>
   <form id="form"><input id="question" maxlength="300" autocomplete="off" dir="auto" aria-label="Your question" placeholder="Ask about this company, in English"><button id="ask">Ask</button></form>
 </div></footer>
@@ -140,7 +167,7 @@ function el(tag, className, ...children) {
 }
 function add(node) {
   $("talk").append(node);
-  $("scroll").scrollTo({ top: $("scroll").scrollHeight, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
+  if (!$("talk").hidden) $("scroll").scrollTo({ top: $("scroll").scrollHeight, behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
   return node;
 }
 function answer(a) {
@@ -203,6 +230,7 @@ async function refresh() {
   }
   draw();
   if (!$("built").hidden) drawBuilt();
+  await drawMap();
 }
 
 function draw() {
@@ -234,136 +262,176 @@ $("form").onsubmit = event => {
   ask(question);
 };
 $("restart").onclick = async () => {
-  show("talk");
   visit++; state = seen = before = null; asked = new Set(); waiting = false; acting = true; began = Date.now(); chips = "";
-  hello(); draw();
+  shown = base = took = null; mapKey = ""; hello(); draw(); paint();
   try { await post("restart"); } finally { acting = false; }
   visit++;
   refresh();
 };
-const stage = (by, title, text, ...real) => el("li", by, el("div", "", el("h2", "", title), el("p", "", text)), el("div", "real", ...real));
-const TOPICS = {
-  "Sources to answer": b => {
-    const left = b.decisions - b.by_rules, r = b.rule_example, m = b.model_example;
+
+const EVENTS = {
+  merge: ["Noa merges a change to chat-api", "Lore was not told. It saw a new commit on main."],
+  billing: ["Omer merges a change to billing-api", "Lore was not told. It saw a new commit on main."],
+  slack: ["Daniel writes in Slack", "Lore was not told. It saw a new conversation."],
+};
+let shown = null, base = null, mapKey = "", clicked = 0, took = null;
+const first = name => name.split(" ")[0];
+
+async function drawMap() {
+  if (!state?.ready) return paint();
+  const key = [state.version, state.gone, state.last, state.up_to_date].join();
+  if (key === mapKey) return;
+  const mine = visit;
+  let now;
+  try { now = await (await fetch("/api/map")).json(); } catch { return; }
+  if (mine !== visit || !now.people) return;
+  mapKey = key; shown = now;
+  if (clicked && state.up_to_date) { took = Math.max(1, Math.round((Date.now() - clicked) / 1000)); clicked = 0; }
+  paint();
+}
+async function cause(path, data) {
+  base = shown; clicked = Date.now(); took = null; acting = true; paint(); draw();
+  try { await post(path, data); } finally { acting = false; }
+  await refresh();
+}
+function lines(m) {
+  const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 100 100"); svg.setAttribute("preserveAspectRatio", "none"); svg.setAttribute("aria-hidden", "true");
+  const at = (list, id) => (list.findIndex(x => x.id === id) + .5) / list.length * 100;
+  for (const link of m.links) {
+    const line = document.createElementNS(NS, "line");
+    line.setAttribute("x1", 0); line.setAttribute("y1", at(m.people, link.person));
+    line.setAttribute("x2", 100); line.setAttribute("y2", at(m.services, link.service));
+    const isNew = base && !base.links.some(l => l.person === link.person && l.service === link.service);
+    line.setAttribute("class", [link.code && "code", isNew && "fresh", link.person === state.gone && "gone"].filter(Boolean).join(" "));
+    svg.append(line);
+  }
+  return svg;
+}
+function web(m, busy) {
+  const people = m.people.map(p => {
+    const gone = p.id === state.gone;
+    const node = el("button", "node person" + (gone ? " gone" : ""), el("span", "", p.name), el("small", "", gone ? "Left" : `${p.team} team`));
+    const does = m.links.filter(l => l.person === p.id).map(l => l.service).join(", ");
+    node.title = gone ? "" : `Show what happens if ${p.name} leaves`;
+    node.setAttribute("aria-label", gone ? `${p.name} left` : `${p.name}, ${p.team} team. Knows ${does}. Choose to see what happens if ${p.name} leaves`);
+    node.disabled = busy || !!state.gone;
+    node.onclick = () => cause("leave", { person: p.id });
+    return node;
+  });
+  const services = m.services.map(s => {
+    const old = base?.services.find(x => x.id === s.id);
+    const fresh = old && (old.team !== s.team || m.links.some(l => l.service === s.id && !base.links.some(b => b.person === l.person && b.service === l.service)));
+    return el("div", "node service" + (s.team ? fresh ? " fresh" : "" : " lost"), el("span", "", s.id), el("small", "", s.does), el("em", "", s.team ? s.team + (s.sure ? "" : "?") : "No team"));
+  });
+  return el("div", "web", el("div", "nodes", people), lines(m), el("div", "nodes", services));
+}
+function side(m, busy) {
+  const gone = m.people.find(p => p.id === state.gone), last = state.last, parts = [];
+  if (last === "leave" && gone) parts.push(el("h2", "", `${gone.name} leaves the company`), el("p", "", "Only the HR list changed. Nobody told Lore."));
+  else if (EVENTS[last]) parts.push(el("h2", "", EVENTS[last][0]), el("p", "", EVENTS[last][1]));
+  else parts.push(el("h2", "", "Change something, and watch the map"), el("p", "", "Lore is not told what happened. It notices, and works out what it means."));
+  if (m.code && last === m.last) parts.push(el("div", "code", el("div", "", m.code.file),
+    m.code.lines.map(l => el("div", l[0] === "+" ? "plus" : l[0] === "-" ? "minus" : "", l))));
+  if (last) {
+    const n = m.found.length, inTime = took ? `, in ${took} second${took === 1 ? "" : "s"}` : "";
+    const count = el("p", "count", busy ? "Lore is working it out" : n ? `Lore noticed ${n} thing${n === 1 ? "" : "s"}${inTime}` : `Lore checked, and nothing needs attention${inTime}`);
+    count.setAttribute("role", "status");
+    parts.push(count);
+    if (!busy) parts.push(el("ul", "found", [...m.found, ...(n ? [] : m.still.map(text => ({ text, proof: [] })))].map((f, i) => {
+      const item = el("li", "", f.text, f.proof.length > 0 && el("details", "", el("summary", "", "How does Lore know?"), el("ul", "", f.proof.map(x => el("li", "", x)))));
+      item.style.setProperty("--n", i);
+      return item;
+    })));
+  }
+  const act = (label, run, main) => { const b = el("button", main ? "first" : "", label); b.disabled = busy; b.onclick = run; return b; };
+  parts.push(el("div", "actions",
+    gone && act(`${first(gone.name)} comes back`, () => cause("leave", { person: null })),
+    !gone && act(`${first(m.people[0].name)} leaves the company`, () => cause("leave", { person: m.people[0].id }), !last),
+    !state.merged && act("Noa merges quiet hours into chat-api", () => cause("merge")),
+    !state.moved && act("Omer merges billing-api's move to Keycloak", () => cause("billing")),
+    !gone && el("p", "", "Or choose any person on the map to see what happens if they leave.")));
+  return el("section", "side", ...parts);
+}
+function paint() {
+  const m = state?.ready && shown;
+  if (!m) return $("map").replaceChildren(el("div", "column", el("h1", "", "Who understands what, and what happens when that changes"),
+    el("p", "lead", "Lore is reading the Git history, pull requests, tickets, Slack and HR list of an invented company. The map appears when it is done, in about 15 seconds.")));
+  const busy = acting || !state.up_to_date;
+  $("map").replaceChildren(el("div", "column", el("h1", "", "Who understands what, and what happens when that changes"),
+    el("p", "lead", "Lore worked out these links from what people did in Git and in reviews. Nobody filled them in."),
+    el("div", "scene", el("div", "", web(m, busy),
+      el("div", "legend", el("span", "", el("i"), "Understands the code"), el("span", "", el("i", "thin"), "Changed only its settings"), el("span", "", "On the right: the responsible team"))),
+      side(m, busy))));
+}
+
+const PARTS = {
+  "Sources": b => [
+    [el("p", "", "Git says what changed and who did it. The other sources say why, and who works here."), el("p", "", "Lore only reads them. It never writes back.")],
+    [el("p", "", "In this company: " + Object.entries(b.read).map(([name, n]) => `${n} ${n === 1 ? name.replace(/s$/, "") : name}`).join(", ") + ".")]],
+  "Analysis": b => {
+    const left = b.decisions - b.by_rules, m = b.model_example;
     const rules = el("span", "", `Rules: ${b.by_rules}`), model = el("span", "", `Model: ${left}`);
     rules.style.flex = b.by_rules; model.style.flex = Math.max(left, b.decisions * .2);
     const quote = m && (m.why.match(/\("(.+)"\)/) || [])[1];
-    return [el("h1", "", "From what people did, to an answer"),
-      el("p", "", "Most of the work is ", el("span", "key", "ordinary code"), ". A small ", el("span", "key model", "local AI model"),
-        " gets only the cases that code cannot settle, and code checks what it says. The numbers are from the company in this chat."),
-      el("ol", "path",
-        stage("", "1. Read what people really did", "Git and copies of the company's other systems. All of it is read and decided on this computer.",
-          el("p", "", Object.entries(b.read).map(([name, n]) => `${n} ${n === 1 ? name.replace(/s$/, "") : name}`).join(", "))),
-        stage("", "2. Rules decide the clear cases", "What did each person do in each change? Often the code itself shows it.",
-          el("div", "bar", rules, model),
-          r && el("p", "", `Example: ${r.name}, ${r.source}: ${r.why}. So: ${r.did}.`)),
-        stage("model", "3. The local model reads the rest", `${b.model} reads comments and conversations, and must point to the words it relied on.`,
-          m && el("p", "", quote ? `“${quote}”` : m.why), m && el("p", "", `So ${m.name} ${m.did} (${m.source}).`)),
-        stage("", "4. Code checks the model", "It may choose only names that exist, and a quote must appear in the source.",
-          el("p", "", "If a check fails, the answer is “not known”. Lore does not guess.")),
-        stage("", "5. Save facts with their source", "Teams, people, reasons and systems go into one SQLite file.",
-          el("p", "", "A person can correct a decision about a team. People win over Lore, and it remembers.")),
-        stage("", "6. Answer", "Every answer comes from these saved facts, whether Claude or this chat asks.",
-          el("p", "", "Under each answer here, “How does Lore know?” shows its sources and how it was made.")))];
+    return [[el("p", "", "Rules decide the clear cases. A small model on this computer reads only the rest."),
+      el("p", "", "Code checks the model: its quote must really appear in the source. If not, the answer is “not known”.")],
+      [el("div", "bar", rules, model), m && el("p", "", quote ? `The model read: “${quote}”` : m.why), m && el("p", "", `So ${m.name} ${m.did} (${m.source}).`)]];
   },
-  "Staying up to date": b => [
-    el("h1", "", "Nobody tells Lore that something changed"),
-    el("p", "", "Lore looks for changes by itself: every second in this chat, and every 5 seconds in normal use."),
-    el("ol", "path",
-      stage("", "1. Take a fingerprint", "A short code made from every source file and the newest merged commit of every service.",
-        el("p", "", `The fingerprint now: ${b.fingerprint}`), el("p", "", `Last update: ${b.updated}`)),
-      stage("", "2. Same fingerprint? Stop", "Nothing changed, so the saved facts are still true.",
-        el("p", "", "0.3 seconds in the large test company, with 42 services.")),
-      stage("", "3. Different? Decide again", "All conclusions are worked out again, because one merge can affect several services. Git and the model are asked only about what is new.",
-        el("p", "", "Large test company, measured once: 5 seconds after one merge, 12 when the model had to read it. A full reading took 25.")),
-      stage("", "4. Replace everything in one step", "Lore works on a copy, and swaps the file at the end.",
-        el("p", "", "Nobody ever sees half an update.")),
-      stage("", "5. Say what is different", "Lore compares what it knew before with what it knows now.",
-        ...(b.noticed.length ? b.noticed.map(n => el("p", "", `${n.time}  ${n.text}`))
-          : [el("p", "", "Nothing yet. Go to Ask, let someone change the chatbot, and come back here.")]))),
-    el("h2", "", "When Claude asks"), el("p", "", "Lore checks the fingerprint before every answer too, so an answer is not older than the question."),
-    el("h2", "", "In a real company"), el("p", "", "Today Lore watches local copies. GitHub could call the same update after each merge, instead of Lore looking every few seconds. That is not built yet.")],
-  "Architecture": b => [
-    el("h1", "", "Four parts, on one computer"),
-    el("p", "", "Python and SQLite, with only two outside libraries: one for MCP, and one that reads settings files."),
-    el("div", "parts",
-      el("div", "part", el("h3", "", "Sources"), el("ul", "", ["Git", "Pull requests", "Tickets", "Slack", "Documents", "HR list", "Access lists"].map(t => el("li", "", t)))),
-      el("div", "part", el("h3", "", "Analysis"), el("ul", "",
-        el("li", "", "Collect, and link each commit to a person"), el("li", "", "Find moves between systems"), el("li", "", "Decide what each person did"),
-        el("li", "ai", `${b.model} reads the unclear cases, through Ollama`),
-        el("li", "", "Search for missing reasons"), el("li", "", "Decide the responsible team"))),
-      el("div", "part", el("h3", "", "Facts"), el("ul", "", el("li", "", "One SQLite file"), el("li", "", "Every fact has a source"), el("li", "", "Corrections by people are kept"))),
-      el("div", "part", el("h3", "", "Ways to ask"), el("ul", "", el("li", "", "Claude, through MCP"), el("li", "", "Terminal: lore owners, lore people"), el("li", "", "lore watch, which speaks first"), el("li", "", "This chat, only for showing Lore")))),
-    el("h2", "", "How it became this way"),
-    table(["I chose", "Why"], [
-      ["Rules first, a model for the rest", "Rules decided 14 of the first 20 cases in this company, and the reason is always visible."],
-      ["A small model on this computer", "Company data is analysed here. Qwen3 8B was right in 16 of 18 cases, and a model almost five times its size in 12 or 13."],
-      ["A database, not RAG", "“Which services have no real team?” means checking every service. Searching for similar text can miss one, and nobody would notice."],
-      ["Claude through MCP, not a new product screen", "People ask where they already work. Claude chooses the tool, so another agent framework would do that job twice."],
-      ["No agent that searches in rounds", "I built one and measured it. In 25 cases the extra rounds found nothing new and more than doubled the time, so I removed it."],
-      ["Noticing changes, not better search", "My own test showed that Claude finds answers well without Lore. So Lore does what search does not: notice and remember."]])],
-  "Connection to Claude (MCP)": b => [
-    el("h1", "", "Claude gets six new tools"),
-    el("p", "", "MCP is a common way to give an AI assistant tools. Lore is a small server that offers them, and Claude decides when to use one."),
-    el("ol", "path",
-      stage("", "1. One file connects them", "Claude Code reads .mcp.json in the project, asks for your approval, and starts Lore on this computer.",
-        el("pre", "", '"lore": {\n  "command": "uv",\n  "args": ["run", "lore", "serve"]\n}')),
-      stage("", "2. Lore introduces itself", "It sends its list of tools, and rules for a good answer.",
-        el("p", "", "One of the rules: “If you find no reason, say that you did not find one.”")),
-      stage("", "3. You ask in your own words", "“Who should fix the report export?”", el("p", "", "Claude chooses a tool and sends:"),
-        el("pre", "", 'responsible_team(about="reports-api")')),
-      stage("", "4. Lore answers with facts", "Lore checks for changes first, and then returns facts with their sources. The tools can only read.",
-        el("pre", "", JSON.stringify(b.tool_answer, null, 2).replace(/\[\s+([\d,\s]+?)\s+\]/g, (_, n) => `[${n.replace(/\s+/g, " ")}]`))),
-      stage("", "5. Claude writes the answer", "It can combine several tools, and mention the source.",
-        el("p", "", "What a tool returns goes to Claude. It can include text from pull requests, tickets and Slack."))),
-    el("h2", "", "The tools, as the server lists them now"),
-    el("dl", "tools", b.tools.flatMap(t => [el("dt", "", t.name), el("dd", "", t.does)]))],
-  "Results and limits": () => [
-    el("h1", "", "What I measured, and what is missing"),
-    el("div", "facts",
-      el("div", "", el("h2", "", "Measured"), el("ul", "",
-        el("li", "", "On 10 hard questions asked twice, Claude was right 19 of 20 times without Lore, and 20 of 20 with it. That is not a clear difference."),
-        el("li", "", "With Lore it used 31% fewer input tokens and 22% less time."),
-        el("li", "", "Lore's search for missing reasons was right in 9 of 10 final cases."),
-        el("li", "", "So Lore does not compete with search. It notices changes, and remembers what people decided."))),
-      el("div", "", el("h2", "", "Missing"), el("ul", "",
-        el("li", "", "Connections to GitHub, Slack and an HR system. Today it reads local copies."),
-        el("li", "", "A real sign-in and permissions."),
-        el("li", "", "Better protection from text that tries to give the model orders."),
-        el("li", "", "A test on a real company. All the data here is invented."))))],
+  "Facts": b => [
+    [el("p", "", "Everything Lore decided is in one SQLite file, and every fact keeps its source."), el("p", "", "People can correct a responsible team. Their answer wins, and Lore remembers it.")],
+    [el("p", "", `${b.decisions} decisions about what people did in ${b.read["pull requests"]} pull requests.`)]],
+  "Claude and people": b => [
+    [el("p", "", "Claude Code starts Lore from this small file, and gets six tools that can only read."), el("p", "", "You ask in your own words. Claude chooses a tool, and gets facts with their sources."),
+      el("p", "", b.tools.map(t => t.name).join(", "))],
+    [el("div", "code", ['.mcp.json', '"lore": {', '  "command": "uv",', '  "args": ["run", "lore", "serve"]', '}'].map(l => el("div", "", l)))]],
+  "Stays up to date by itself": b => [
+    [el("p", "", "Lore makes a fingerprint of all the sources: every second here, every 5 seconds in normal use."),
+      el("p", "", "If it is different, Lore decides again on a copy, replaces the file in one step, and says what changed.")],
+    [el("p", "", `Fingerprint now: ${b.fingerprint}, last update ${b.updated}`),
+      ...(b.noticed.length ? b.noticed.map(n => el("p", "", `${n.time}  ${n.text}`)) : [el("p", "", "Nothing has changed yet. Change something on the map, and come back.")])]],
 };
-function table(head, body) {
-  return el("table", "choices", el("thead", "", el("tr", "", head.map(h => el("th", "", h)))),
-    el("tbody", "", body.map(row => el("tr", "", row.map(cell => el("td", "", cell))))));
-}
-let builtKey = "", topic = Object.keys(TOPICS)[0];
+let builtKey = "", part = "Analysis";
 async function drawBuilt() {
   let b;
   try { b = await (await fetch("/api/built")).json(); } catch { return; }
-  const key = topic + JSON.stringify(b);
+  const key = part + JSON.stringify(b);
   if (key === builtKey) return;
   builtKey = key;
-  const topics = el("nav", "", Object.keys(TOPICS).map(name => {
-    const button = el("button", "", name);
-    button.setAttribute("aria-pressed", name === topic);
-    button.onclick = async () => { topic = name; await drawBuilt(); $("scroll").scrollTop = 0; [...$("topics").children].find(x => x.textContent === name).focus(); };
+  const box = (name, className, ...inside) => {
+    const button = el("button", className, el("b", "", name), ...inside);
+    button.setAttribute("aria-pressed", name === part);
+    button.onclick = async () => { part = name; await drawBuilt(); document.querySelector("#built [aria-pressed=true]").focus(); };
     return button;
-  }));
-  topics.id = "topics";
-  $("built").replaceChildren(el("div", "column", topics, el("div", "topic", ...(b.read ? TOPICS[topic](b)
-    : [el("h1", "", "How Lore is built"), el("p", "", "Lore is still reading the company. This page shows its real numbers when it is done.")]))));
+  };
+  const text = t => el("span", "", t);
+  const detail = b.read && PARTS[part](b);
+  $("built").replaceChildren(el("div", "column",
+    el("h1", "", "Ordinary code does most of the work"),
+    el("p", "lead", "A small AI model reads only what code cannot settle. Lore runs on one computer. Choose a part to see it at work."),
+    el("div", "parts",
+      box("Sources", "part", text("Git and pull requests"), text("Tickets, Slack, documents"), text("HR and access lists")),
+      box("Analysis", "part", text("Rules decide the clear cases"), el("span", "ai", "Local model reads the rest"), text("Code checks the model")),
+      box("Facts", "part", text("One SQLite file"), text("Every fact has a source"), text("People can correct it")),
+      box("Claude and people", "part", text("Claude asks through MCP"), text("Terminal commands"), text("Says what changed"))),
+    box("Stays up to date by itself", "part loop", text("Looks for a change, decides again, and says what is different")),
+    detail ? el("div", "detail", el("div", "", el("h2", "", part), ...detail[0]), el("div", "", ...detail[1]))
+      : el("p", "lead", "Lore is still reading the company.")));
 }
 function show(view) {
-  const built = view === "built";
-  document.body.classList.toggle("wide", built);
-  $("built").hidden = !built; $("talk").hidden = built; document.querySelector("footer").hidden = built;
-  $("tab-built").setAttribute("aria-pressed", built); $("tab-talk").setAttribute("aria-pressed", !built);
-  $("scroll").scrollTop = built ? 0 : $("scroll").scrollHeight;
-  if (built) drawBuilt();
+  document.body.classList.toggle("wide", view !== "talk");
+  for (const name of ["map", "talk", "built"]) {
+    $(name).hidden = name !== view;
+    $("tab-" + name).setAttribute("aria-pressed", name === view);
+  }
+  document.querySelector("footer").hidden = view !== "talk";
+  $("scroll").scrollTop = view === "talk" ? $("scroll").scrollHeight : 0;
+  if (view === "built") drawBuilt();
 }
+$("tab-map").onclick = () => show("map");
 $("tab-talk").onclick = () => show("talk");
 $("tab-built").onclick = () => show("built");
-hello(); draw();
+hello(); draw(); paint();
 (async function loop() { if (!acting) await refresh(); setTimeout(loop, 1000); })();
 </script>
 </body>
