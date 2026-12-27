@@ -44,6 +44,8 @@ The page (`company/chat.py`) uses the same import, but puts the code into the in
 One trace cannot be removed: because GitHub asks the owners for a review, they review more. This helps Lore, and also the simple methods that count reviews.
 
 ## How it is compared
+**There are no results yet.** The first comparison is still running, and its numbers will be added here, also if Lore is not better.
+
 **These rules were written and committed before the first result was seen.**
 
 **What is compared.** People, not teams: is the person whom Lore names one of the listed owners?

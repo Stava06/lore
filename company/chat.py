@@ -2,8 +2,7 @@
 
     uv run python company/chat.py             # opens the browser
     uv run python company/chat.py --no-open
-    uv run python company/chat.py --slack     # also read the Slack channels that Lore is connected to
-    uv run python company/chat.py --code ggml-org/llama.cpp    # start with the code of an imported project
+    uv run python company/chat.py --no-slack  # leave out the Slack channels that Lore is connected to
     uv run python company/chat.py --saved     # without the local model, also when it is installed
 
 It builds a new copy of the small company in a temporary folder and runs the real `lore watch`
@@ -13,7 +12,7 @@ from what Lore knows, so the chat cannot invent one.
 Without the local model it uses answers that the model gave earlier (saved.py), and says so.
 
 On the page, the code can also come from a real project on GitHub (project.py). The people, Slack,
-tickets and everything else stay the same.
+tickets and everything else stay the same. The next start shows the same code again.
 
 This is a way to show Lore. At work, people ask through the assistant they already use.
 """
@@ -931,6 +930,7 @@ class Show:
             return "Read this project from GitHub first."
         with self.lock:
             self.code = name
+            project.remember_choice(name, self.projects.root)
             self.restart()
 
     def close(self):
@@ -1158,11 +1158,8 @@ def make_handler(show, port):
 
 def main():
     saved_answers = "--saved" in sys.argv or not saved.model_is_ready()
-    if "--slack" in sys.argv:
-        if saved_answers:
-            sys.exit("Reading new Slack messages needs the local model. The README says how to install it.")
-        if slack.status(CONNECTED) is None:
-            sys.exit("Slack is not connected in this folder. Run: uv run lore slack connect CHANNEL")
+    # New Slack messages need the local model.
+    connected = slack.status(CONNECTED) is not None and "--no-slack" not in sys.argv and not saved_answers
     port = int(sys.argv[sys.argv.index("--port") + 1]) if "--port" in sys.argv else PORT
     address = f"http://127.0.0.1:{port}"
     try:
@@ -1173,11 +1170,9 @@ def main():
     if saved_answers:
         saved.use_saved_answers()
         print(f"Using answers that the model {MODEL} gave earlier. {NEEDS_MODEL}")
-    code = sys.argv[sys.argv.index("--code") + 1] if "--code" in sys.argv else None
-    if code and code not in project.imported():
-        sys.exit(f"{code} was not imported yet. Choose it on the page, or run:\n"
-                 f"uv run python sources/github.py {code} --prs 100 --into {project.folder_of(code)}")
-    show = Show(saved_answers, CONNECTED if "--slack" in sys.argv else None, code=code)
+    if connected:
+        print("Your connected Slack is read too. Whoever sees the page can see quotes from it.")
+    show = Show(saved_answers, CONNECTED if connected else None, code=project.last_choice())
     server.RequestHandlerClass = make_handler(show, port)
     print(f"Lore is reading the company. Open {address}\nPress Ctrl+C to stop.", flush=True)
     if "--no-open" not in sys.argv:

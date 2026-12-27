@@ -6,7 +6,7 @@ In a growing company the records answer these questions wrongly. Teams close, pe
 
 Lore works out the answers from what really happened: Git, pull requests, tickets, Slack, documents and the HR list. The demo is an invented company, and its code can come from a real project on GitHub. It runs on your computer with a small local model, and an AI assistant can ask it through MCP.
 
-> A working prototype. All companies, people and data here are invented.
+> A working prototype. All companies, people and data here are invented, apart from the code of a GitHub project that you choose to import.
 
 ![The map after Maya Levin left the invented company. Two services have no team now, and Lore lists four things that need attention.](docs/images/map.jpg)
 
@@ -133,7 +133,7 @@ uv run lore slack read                       # read again now
 uv run lore slack disconnect                 # delete the token and the messages
 ```
 
-To see it in the browser, start the page with `uv run python company/chat.py --slack`. It reads the channels every 15 seconds, and anyone who sees the page can see quotes from them.
+The page in the browser uses the connection too. It reads the channels every 15 seconds, and anyone who sees the page can see quotes from them. To leave Slack out: `uv run python company/chat.py --no-slack`.
 
 After that `lore watch` and the MCP server read Slack again every 10 minutes. A person is recognized by the email in the HR list. Messages of others are shown, but never decide who is responsible. What Lore quotes reaches your AI assistant's provider, so get approval for the channels first.
 

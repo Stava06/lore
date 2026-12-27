@@ -171,6 +171,15 @@ class ProjectTest(unittest.TestCase):
             self.assertIsNone(projects.start("ggml-org/llama.cpp", 50))
             self.assertIn("still being read", projects.start("a/b", 50))
 
+    def test_the_next_start_shows_the_same_code(self):
+        self.assertIsNone(project.last_choice(self.root))
+        project.remember_choice("acme/engine", self.root)
+        self.assertEqual(project.last_choice(self.root), "acme/engine")
+        shutil.rmtree(self.code)  # the import was deleted
+        self.assertIsNone(project.last_choice(self.root))
+        project.remember_choice(None, self.root)
+        self.assertIsNone(project.last_choice(self.root))
+
     def test_what_is_missing_is_said(self):
         projects = project.Projects(self.root)
         with patch("shutil.which", return_value=None):

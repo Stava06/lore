@@ -50,6 +50,19 @@ def imported(root=None):
                   if (folder / "areas.json").exists())
 
 
+def last_choice(root=None):
+    """The project whose code was shown last, so that the next start shows it again. None is the invented code."""
+    file = (root or FOLDER) / "last_choice.txt"
+    name = file.read_text(encoding="utf-8").strip() if file.exists() else None
+    return name if name in imported(root) else None
+
+
+def remember_choice(name, root=None):
+    root = root or FOLDER
+    root.mkdir(exist_ok=True)
+    (root / "last_choice.txt").write_text(name or "", encoding="utf-8")
+
+
 # --- Who plays whom, and what the folders are called ---
 
 
