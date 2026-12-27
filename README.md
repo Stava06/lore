@@ -23,8 +23,9 @@ Both build a small company in a temporary folder. In it, Lore:
 2. Finds who can explain a feature, and skips the person who only removed old code and left
 3. Asks a manager the only two questions that it could not settle alone (terminal only)
 4. Notices by itself what changed after a merge: who understands the new code, and what depends on one person
-5. Notices what breaks when someone leaves: open access, services with no team, code that nobody understands (browser only)
-6. Finds in Slack the missing reason for a change
+5. Reacts to a merge or a Slack message that you write yourself (browser only)
+6. Notices what breaks when someone leaves: open access, services with no team, code that nobody understands (browser only)
+7. Finds in Slack the missing reason for a change
 
 ## How it works
 

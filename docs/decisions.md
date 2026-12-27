@@ -251,6 +251,7 @@ The first version was a dashboard with all the services. People who did not buil
 - **No record names a team for a system.** Lore answers from the ticket of the move and from what people did, and says so
 - **The conversation has a subject.** "Who is the person to talk to?" after a question about reports is about reports. The page sends back what the last answer was about, and code checks it. Only the last subject is remembered
 - **The map comes first.** The chat was clearer than the dashboard, but it hid what is special about Lore: it notices without being asked. So the first screen shows who understands which service, and lets something happen: a merge, or a person who leaves. Only the source changes. The real `lore watch` finds the rest
+- **People can write their own event.** Ready buttons can look staged. So anyone can merge their own code as any person here, or write a Slack message, and Lore reads it like everything else. The page also shows what Lore decided about the author, and whether rules or the model decided it. The code is saved in the temporary company and never runs
 - **A line on the map says how strong it is.** A thick line means that the person understands code in the service. A dotted line means that they changed only its settings
 - **It shows how it is built.** One diagram with five parts. Each part opens a short explanation with real data of the run. Longer explanations with five topics were too much to read
 - **The record and the truth appear together.** When the company's record is wrong, the answer says so

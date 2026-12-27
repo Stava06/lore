@@ -55,11 +55,11 @@ def merge_two(source):
     merge_quiet_hours(source)
 
 
-def write_in_slack(source):
+def write_in_slack(source, by="daniel", text=MESSAGE):
     path = source / "slack.json"
     threads = json.loads(path.read_text(encoding="utf-8"))
     threads.append({"date": "2026-12-10", "channel": "help",
-                    "messages": [{"by": "daniel", "text": MESSAGE}]})
+                    "messages": [{"by": by, "text": text}]})
     path.write_text(json.dumps(threads), encoding="utf-8")
 
 

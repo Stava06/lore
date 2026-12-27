@@ -54,8 +54,8 @@ body.wide .column { width: min(1200px, 100% - 40px); }
 #map h1, #built h1 { font-size: clamp(28px, 3.2vw, 38px); margin-bottom: 4px; }
 .lead { color: var(--quiet); max-width: 80ch; }
 .scene { display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: 36px; margin-top: 18px; align-items: start; }
-.web { display: grid; grid-template-columns: 178px minmax(30px, 1fr) minmax(0, 300px); height: 512px; }
-.web svg { width: 100%; height: 512px; display: block; }
+.web { display: grid; grid-template-columns: 178px minmax(30px, 1fr) minmax(0, 300px); height: calc(var(--rows, 8) * 64px); }
+.web svg { width: 100%; height: 100%; display: block; }
 .web line { stroke: #8da19f; stroke-width: 1.5; stroke-dasharray: 2 5; vector-effect: non-scaling-stroke; }
 .web line.code { stroke: var(--board); stroke-width: 4; stroke-dasharray: none; }
 .web line.fresh { stroke: #d9a514; }
@@ -80,7 +80,7 @@ button.person:not(:disabled):hover { background: var(--deep); }
 .legend i.thin { border-top: 2px dotted #748a87; }
 .side h2 { font-size: 24px; line-height: 1.2; }
 .side > p { margin-top: 4px; }
-.side .actions { display: grid; gap: 8px; margin-top: 16px; justify-items: start; }
+.side .actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
 .actions button { padding: 9px 16px; border-radius: 6px; font-size: 17px; font-weight: 600; text-align: left; box-shadow: inset 0 0 0 1.5px var(--board); }
 .actions button:not(:disabled):hover { background: var(--plate); }
 .actions button.first { background: var(--fresh); box-shadow: none; }
@@ -96,6 +96,23 @@ button.person:not(:disabled):hover { background: var(--deep); }
 .found details, .detail details { color: var(--quiet); font-size: 15px; margin-top: 3px; }
 .found ul { padding-left: 18px; margin-top: 4px; }
 .found details li { border: 0; padding: 2px 0; font-size: 15px; }
+.learned { margin-top: 12px !important; }
+.learned b { padding: 0 8px; border-radius: 3px; background: var(--board); color: #fff; font-size: 15px; font-weight: 600; margin-right: 6px; }
+.learned b.model { background: var(--fresh); color: var(--ink); }
+.learned small { display: block; color: var(--quiet); font-size: 15px; margin-top: 3px; }
+.said { margin-top: 12px !important; font-size: 21px; font-weight: 600; overflow-wrap: anywhere; }
+.own { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px 12px; margin-top: 12px; }
+.own label { display: grid; gap: 3px; font-size: 15px; font-weight: 600; align-content: start; }
+.own .full { grid-column: 1 / -1; }
+.own input, .own select, .own textarea { width: 100%; font: inherit; font-size: 16px; font-weight: 400; padding: 7px 10px; border: 1.5px solid #8b9c99; border-radius: 5px; background: #fff; color: var(--ink); }
+.own textarea { resize: vertical; }
+.own textarea.source { font: 14px/1.5 ui-monospace, Menlo, monospace; white-space: pre; overflow: auto; tab-size: 4; }
+.own .wrong { grid-column: 1 / -1; color: #a8321f; font-weight: 600; font-size: 16px; }
+.own .wrong:empty { display: none; }
+.own .actions { grid-column: 1 / -1; display: flex; margin-top: 2px; }
+.modes { display: flex; gap: 6px; margin-top: 12px; }
+.modes button { padding: 5px 13px; border-radius: 6px; font-weight: 600; font-size: 17px; }
+.modes button[aria-pressed=true] { background: var(--board); color: #fff; }
 @media (prefers-reduced-motion: no-preference) {
   .found > li { animation: arrive .35s ease-out backwards; animation-delay: calc(var(--n) * .3s); }
   @keyframes arrive { from { opacity: 0; } }
@@ -138,11 +155,11 @@ footer { background: var(--plate); padding: 14px 0 18px; }
 #next button.happen { background: var(--fresh); box-shadow: none; font-weight: 600; }
 #next button.happen:hover { background: #e9b92f; }
 button:disabled { opacity: .5; cursor: default; }
-form { display: flex; gap: 10px; }
-input { flex: 1; min-width: 0; padding: 12px 16px; border: 1.5px solid #8b9c99; border-radius: 6px; background: #fff; }
-input::placeholder { color: #5f716e; }
-form button { background: var(--board); color: #fff; font-weight: 600; padding: 0 24px; border-radius: 6px; }
-form button:hover { background: var(--deep); }
+#form { display: flex; gap: 10px; }
+#question { flex: 1; min-width: 0; padding: 12px 16px; border: 1.5px solid #8b9c99; border-radius: 6px; background: #fff; }
+::placeholder { color: #5f716e; opacity: 1; }
+#form button { background: var(--board); color: #fff; font-weight: 600; padding: 0 24px; border-radius: 6px; }
+#form button:hover { background: var(--deep); }
 </style>
 </head>
 <body class="wide">
@@ -263,7 +280,7 @@ $("form").onsubmit = event => {
 };
 $("restart").onclick = async () => {
   visit++; state = seen = before = null; asked = new Set(); waiting = false; acting = true; began = Date.now(); chips = "";
-  shown = base = took = null; mapKey = ""; hello(); draw(); paint();
+  own = shown = base = took = null; mapKey = ""; hello(); draw(); paint();
   try { await post("restart"); } finally { acting = false; }
   visit++;
   refresh();
@@ -274,7 +291,7 @@ const EVENTS = {
   billing: ["Omer merges a change to billing-api", "Lore was not told. It saw a new commit on main."],
   slack: ["Daniel writes in Slack", "Lore was not told. It saw a new conversation."],
 };
-let shown = null, base = null, mapKey = "", clicked = 0, took = null;
+let own = null, shown = null, base = null, mapKey = "", clicked = 0, took = null;
 const first = name => name.split(" ")[0];
 
 async function drawMap() {
@@ -293,6 +310,68 @@ async function cause(path, data) {
   base = shown; clicked = Date.now(); took = null; acting = true; paint(); draw();
   try { await post(path, data); } finally { acting = false; }
   await refresh();
+}
+// The form stays one element, so what a person typed is still there when the map is drawn again.
+async function openOwn(kind) {
+  let choices;
+  try { choices = await (await fetch("/api/story")).json(); } catch { return; }
+  const field = (label, input, className = "") => el("label", className, label, input);
+  const pick = options => { const s = el("select"); s.append(...options.map(([value, text]) => new Option(text, value))); return s; };
+  const area = (rows, className = "") => { const a = el("textarea", className); a.rows = rows; a.spellcheck = false; return a; };
+  const who = pick(choices.people.map(p => [p.id, p.name])), wrong = el("p", "wrong");
+  wrong.setAttribute("role", "alert");
+  const form = el("form", "own"), fields = [];
+  let read;
+  if (kind === "merge") {
+    const NEW = "new file", names = Object.keys(choices.services);
+    const service = pick(names.map(n => [n, n])), file = el("select"), name = el("input"), code = area(6, "source"), title = el("input"), why = area(1);
+    const nameField = field("New file name", name, "full");
+    const showFile = () => {
+      nameField.hidden = file.value !== NEW;
+      code.value = file.value === NEW ? "" : choices.services[service.value][file.value];
+    };
+    const showService = () => {
+      const files = Object.keys(choices.services[service.value]).filter(f => f !== "README.md").sort((a, b) => b.endsWith(".py") - a.endsWith(".py"));
+      file.replaceChildren(...files.map(f => new Option(f, f)), new Option("A new file", NEW));
+      showFile();
+    };
+    service.onchange = showService; file.onchange = showFile;
+    name.placeholder = "night_mode.py"; title.maxLength = 100; why.maxLength = 300; title.placeholder = "What changes?";
+    why.placeholder = "Optional. Lore can also find it later.";
+    if (names.includes("organizations-api")) service.value = "organizations-api";
+    who.value = choices.people.find(p => p.id === "dana")?.id || who.value;
+    showService();
+    fields.push(field("Who", who), field("Service", service), field("File", file, "full"), nameField, field("Code", code, "full"), field("Title", title, "full"), field("Why", why, "full"));
+    read = () => ({ by: who.value, service: service.value, file: file.value === NEW ? name.value : file.value, text: code.value, title: title.value, why: why.value });
+  } else {
+    const text = area(5);
+    text.maxLength = 300; text.placeholder = "Mention a change and why it was made. Or write about lunch, and see what Lore does.";
+    fields.push(field("Who", who, "full"), field("Message", text, "full"));
+    read = () => ({ by: who.value, text: text.value });
+  }
+  const send = el("button", "first", kind === "merge" ? "Merge" : "Send"), cancel = el("button", "", "Cancel");
+  cancel.type = "button"; cancel.onclick = () => { own = null; paint(); };
+  form.append(...fields, wrong, el("div", "actions", send, cancel));
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (send.disabled) return;
+    send.disabled = true; wrong.textContent = ""; acting = true;
+    const before = shown, at = Date.now();
+    try {
+      const { error } = await post(kind === "merge" ? "own-merge" : "own-message", read());
+      if (error) { wrong.textContent = error; return; }
+      own = null; base = before; clicked = at; took = null;
+    } catch { wrong.textContent = "Lore's program is not answering."; return; }
+    finally { acting = false; send.disabled = false; }
+    await refresh();
+  };
+  own = { kind, form };
+  paint(); who.focus();
+}
+function ownSide() {
+  const mode = (kind, label) => { const b = el("button", "", label); b.setAttribute("aria-pressed", own.kind === kind); b.onclick = () => openOwn(kind); return b; };
+  return el("section", "side", el("h2", "", "Write your own event"),
+    el("div", "modes", mode("merge", "Merge code"), mode("message", "Slack message")), own.form);
 }
 function lines(m) {
   const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
@@ -324,15 +403,19 @@ function web(m, busy) {
     const fresh = old && (old.team !== s.team || m.links.some(l => l.service === s.id && !base.links.some(b => b.person === l.person && b.service === l.service)));
     return el("div", "node service" + (s.team ? fresh ? " fresh" : "" : " lost"), el("span", "", s.id), el("small", "", s.does), el("em", "", s.team ? s.team + (s.sure ? "" : "?") : "No team"));
   });
-  return el("div", "web", el("div", "nodes", people), lines(m), el("div", "nodes", services));
+  const whole = el("div", "web", el("div", "nodes", people), lines(m), el("div", "nodes", services));
+  whole.style.setProperty("--rows", Math.max(people.length, services.length));
+  return whole;
 }
 function side(m, busy) {
   const gone = m.people.find(p => p.id === state.gone), last = state.last, parts = [];
   if (last === "leave" && gone) parts.push(el("h2", "", `${gone.name} leaves the company`), el("p", "", "Only the HR list changed. Nobody told Lore."));
+  else if (last === "own") parts.push(el("h2", "", state.own.what), state.own.message ? el("p", "said", `“${state.own.message}”`) : el("p", "", EVENTS.merge[1]));
   else if (EVENTS[last]) parts.push(el("h2", "", EVENTS[last][0]), el("p", "", EVENTS[last][1]));
-  else parts.push(el("h2", "", "Change something, and watch the map"), el("p", "", "Lore is not told what happened. It notices, and works out what it means."));
+  else parts.push(el("h2", "", "Change something, and watch"), el("p", "", "Lore is not told what happened. It notices, and works out what it means."));
   if (m.code && last === m.last) parts.push(el("div", "code", el("div", "", m.code.file),
     m.code.lines.map(l => el("div", l[0] === "+" ? "plus" : l[0] === "-" ? "minus" : "", l))));
+  if (m.learned && last === m.last && !busy) parts.push(el("p", "learned", el("b", m.learned.by, m.learned.by === "model" ? "Local model" : "Rules"), m.learned.text, m.learned.why && el("small", "", m.learned.why)));
   if (last) {
     const n = m.found.length, inTime = took ? `, in ${took} second${took === 1 ? "" : "s"}` : "";
     const count = el("p", "count", busy ? "Lore is working it out" : n ? `Lore noticed ${n} thing${n === 1 ? "" : "s"}${inTime}` : `Lore checked, and nothing needs attention${inTime}`);
@@ -348,6 +431,7 @@ function side(m, busy) {
   parts.push(el("div", "actions",
     gone && act(`${first(gone.name)} comes back`, () => cause("leave", { person: null })),
     !gone && act(`${first(m.people[0].name)} leaves the company`, () => cause("leave", { person: m.people[0].id }), !last),
+    act("Write your own", () => openOwn("merge")),
     !state.merged && act("Noa merges quiet hours into chat-api", () => cause("merge")),
     !state.moved && act("Omer merges billing-api's move to Keycloak", () => cause("billing")),
     !gone && el("p", "", "Or choose any person on the map to see what happens if they leave.")));
@@ -362,7 +446,7 @@ function paint() {
     el("p", "lead", "Lore worked out these links from what people did in Git and in reviews. Nobody filled them in."),
     el("div", "scene", el("div", "", web(m, busy),
       el("div", "legend", el("span", "", el("i"), "Understands the code"), el("span", "", el("i", "thin"), "Changed only its settings"), el("span", "", "On the right: the responsible team"))),
-      side(m, busy))));
+      own ? ownSide() : side(m, busy))));
 }
 
 const PARTS = {
