@@ -1,5 +1,6 @@
 import argparse
 import json
+import os
 import sys
 from pathlib import Path
 
@@ -9,7 +10,7 @@ from lore.pipeline import after_a_correction, only_one_writer, prepare_to_answer
 from lore.setup import answer, may_answer, open_questions, start
 from lore.statements import shown
 
-SOURCE = Path("build")
+SOURCE = Path(os.environ.get("LORE_SOURCE", "build"))
 
 
 def show_state(db):
