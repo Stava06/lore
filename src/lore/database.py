@@ -13,6 +13,8 @@ DROP TABLE IF EXISTS involvement;
 DROP TABLE IF EXISTS ownership;
 DROP TABLE IF EXISTS statements;
 DROP TABLE IF EXISTS reasons;
+DROP TABLE IF EXISTS files_today;
+DROP TABLE IF EXISTS settings_today;
 DROP TABLE IF EXISTS collected;
 
 CREATE TABLE people (
@@ -66,6 +68,19 @@ CREATE TABLE setting_changes (
     key TEXT,
     old_value TEXT,
     new_value TEXT
+);
+
+-- What the newest merged code looks like, so that an answer does not need Git.
+CREATE TABLE files_today (
+    service TEXT,
+    file TEXT
+);
+
+CREATE TABLE settings_today (
+    service TEXT,
+    file TEXT,
+    key TEXT,
+    value TEXT
 );
 
 CREATE TABLE topics (

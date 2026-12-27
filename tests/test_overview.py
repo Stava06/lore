@@ -7,6 +7,7 @@ from helpers import Repo
 
 from lore.database import create
 from lore.overview import company_overview
+from lore.state import remember_today
 
 
 class OverviewTest(unittest.TestCase):
@@ -29,6 +30,7 @@ class OverviewTest(unittest.TestCase):
         self.db.execute("INSERT INTO ownership VALUES ('cart-api', 'Checkout', 'registered', '{}', NULL, NULL)")
         self.db.execute("INSERT INTO setting_changes VALUES "
                         "('cart-api', 'a', 'config.yaml', 'store', 'memcached', 'redis')")
+        remember_today(self.db, self.source / "repos")
         self.write()
 
     def write(self, access=None, documents=(), tickets=()):

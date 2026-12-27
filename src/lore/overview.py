@@ -5,7 +5,6 @@ from collections import defaultdict
 
 from lore.collect import read_json
 from lore.ownership import EVIDENCE, active_teams
-from lore.repos import git, merged, read_settings
 
 # Settings and documentation do not show that someone understands a feature.
 NOT_CODE = (".yaml", ".yml", ".json", ".toml", ".md", ".txt", ".lock")
@@ -32,17 +31,12 @@ def left_with_access(db, source):
             for who in ids if not people.get(who, (who, 0))[1]]
 
 
-def files_of(repo):
-    return git(repo, "ls-tree", "-r", "--name-only", merged(repo) or "HEAD") or ""
-
-
-def understood_by(db, source):
+def understood_by(db):
     """{(service, file): names of people here today who understand it}"""
     found = {}
-    for service, in db.execute("SELECT id FROM services"):
-        for file in files_of(source / "repos" / service).splitlines():
-            if not file.endswith(NOT_CODE):
-                found[service, file] = set()
+    for service, file in db.execute("SELECT service, file FROM files_today"):
+        if not file.endswith(NOT_CODE):
+            found[service, file] = set()
     for service, file, name, kind in db.execute("""
         SELECT changed_files.service, file, name, kind FROM changed_files
         JOIN involvement ON involvement.service = changed_files.service
@@ -55,10 +49,10 @@ def understood_by(db, source):
     return found
 
 
-def knowledge_at_risk(db, source):
+def knowledge_at_risk(db):
     """Return ({person: files only they understand}, files nobody understands)."""
     alone, nobody = defaultdict(list), []
-    for (service, file), names in sorted(understood_by(db, source).items()):
+    for (service, file), names in sorted(understood_by(db).items()):
         if len(names) == 1:
             alone[next(iter(names))].append(f"{service}/{file}")
         elif not names:
@@ -76,6 +70,8 @@ def outdated_documents(db, source):
     teams = active_teams(db)
     tickets = {ticket["team"] for ticket in read_json(source / "tickets.json")}
     closed = tickets - teams
+    today = {tuple(where): value for *where, value in
+             db.execute("SELECT service, file, key, value FROM settings_today")}
 
     found = []
     for document in read_json(source / "documents.json"):
@@ -85,8 +81,7 @@ def outdated_documents(db, source):
             if not re.fullmatch(r"[A-Za-z][\w-]{3,}", old) or old.lower() == "false":
                 continue
             if says(text, service) and says(text, old):
-                repo = source / "repos" / service
-                now = (read_settings(repo, merged(repo), file) or {}).get(key)
+                now = today.get((service, file, key))
                 if now and now != old:
                     reasons.add(f"it mentions {old}, but {service} now uses {now}")
         for team in closed:
@@ -99,7 +94,7 @@ def outdated_documents(db, source):
 
 
 def company_overview(db, source):
-    alone, nobody = knowledge_at_risk(db, source)
+    alone, nobody = knowledge_at_risk(db)
     unclear = db.execute("SELECT COUNT(*) FROM involvement WHERE kind = 'unclear'").fetchone()[0]
     return {
         "services_without_a_valid_team_on_record": without_a_valid_team(db),

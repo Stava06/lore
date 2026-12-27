@@ -7,19 +7,19 @@ import os
 import shutil
 import sqlite3
 import time
-from contextlib import contextmanager
+from contextlib import closing, contextmanager
 from datetime import datetime
 from pathlib import Path
 
 from lore.changes import differences, snapshot
 from lore.classify import classify_all
-from lore.collect import collect
+from lore.collect import collect, read_json
 from lore.database import create
 from lore.detect import detect_topics
 from lore.gaps import fill_gaps, use_what_people_told
 from lore.ownership import decide_all
 from lore.repos import merged, remember_commits
-from lore.state import check_all
+from lore.state import check_all, remember_today
 from lore.statements import read_statements
 from lore.understand import understand_all
 
@@ -81,6 +81,32 @@ def prepare(source):
         return update(source)
 
 
+def prepare_to_answer(source):
+    """Like prepare(), but answer from what Lore learned before when it cannot read its sources.
+
+    Return (db, model_ready, problem). The problem is None when everything is up to date.
+    """
+    try:
+        return *prepare(source), None
+    except (OSError, ValueError, sqlite3.Error) as problem:
+        saved = last_update(source / "lore.db")
+        if not saved or saved[1] != RUNNING:  # nothing that this version of Lore can read
+            raise
+        return sqlite3.connect(source / "lore.db"), True, str(problem)
+
+
+def check_history(path, source):
+    """Stop before a missing Git history looks like code that was removed."""
+    services = {repo.name for repo in (source / "repos").iterdir()}
+    if last_update(path):  # a service that left the company's list may also lose its history
+        listed = {service["id"] for service in read_json(source / "services.json")}
+        with closing(sqlite3.connect(path)) as db:
+            services |= listed & {service for service, in db.execute("SELECT service FROM commits")}
+    missing = sorted(service for service in services if not merged(source / "repos" / service))
+    if missing:
+        raise FileNotFoundError(f"The Git history is missing: {', '.join(missing)}")
+
+
 def update(source):
     """Bring the database up to date. Call it only inside only_one_writer."""
     path, version = source / "lore.db", (sources_version(source), RUNNING)
@@ -88,22 +114,23 @@ def update(source):
     if saved and saved[:2] == version:  # someone else updated it while we waited
         return sqlite3.connect(path), True
 
+    check_history(path, source)
     # Work on a copy, so whoever reads in the meantime sees the previous full answer.
     draft = source / "lore.db.next"
+    # A new file each time. An older Lore that got stuck may still hold a lock on the last one.
+    for old in (draft, source / "lore.db.next-journal"):
+        old.unlink(missing_ok=True)
     if path.exists():
         shutil.copyfile(path, draft)
-    else:
-        draft.unlink(missing_ok=True)
-    db = create(draft)
-    with remember_commits(db):
+    # Closed also when the update fails, or the lock would stay as long as this program runs.
+    with closing(create(draft)) as db, remember_commits(db):
         model_ready = analyze(db, source)
         if model_ready:  # otherwise try again next time
             # A change in Lore itself is not news about the company.
             before = json.loads(saved[2]) if saved and saved[1] == version[1] else None
             db.execute("INSERT INTO collected VALUES (?, ?, ?, ?)", (*version, None, now()))
             notice_changes(db, source, before)
-    db.commit()
-    db.close()
+        db.commit()
     os.replace(draft, path)
     return sqlite3.connect(path), model_ready
 
@@ -130,6 +157,7 @@ def after_a_correction(db, source):
 def analyze(db, source):
     collect(db, source)
     detect_topics(db, source)
+    remember_today(db, source / "repos")
     check_all(db, source / "repos")
     classify_all(db, source)
     model_ready = (understand_all(db, source) and read_statements(db, source)
@@ -138,15 +166,17 @@ def analyze(db, source):
     return model_ready
 
 
-def watch(source, notice, every=5, keep_going=lambda: True):
+def watch(source, notice, every=5, keep_going=lambda: True, shared=True):
     """Update after every merge, and pass each noticed change to notice().
+
+    shared: another Lore may use the same database, so stop when the code is newer than this one.
 
     Today this looks for new commits. A GitHub webhook can call prepare() instead.
     """
     last = None
     while keep_going():
         wait = every
-        if code_version() != RUNNING:
+        if shared and code_version() != RUNNING:
             notice(now(), "Lore itself was updated. Start it again to continue.")
             return
         try:

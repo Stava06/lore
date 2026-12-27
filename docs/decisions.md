@@ -253,6 +253,8 @@ The first version was a dashboard with all the services. People who did not buil
 - **The map comes first.** The chat was clearer than the dashboard, but it hid what is special about Lore: it notices without being asked. So the first screen shows who understands which service, and lets something happen: a merge, or a person who leaves. Only the source changes. The real `lore watch` finds the rest
 - **People can write their own event.** Ready buttons can look staged. So anyone can merge their own code as any person here, or write a Slack message, and Lore reads it like everything else. The page also shows what Lore decided about the author, and whether rules or the model decided it. The code is saved in the temporary company and never runs
 - **A line on the map says how strong it is.** A thick line means that the person understands code in the service. A dotted line means that they changed only its settings
+- **A person can be found with a spelling mistake.** A family name is enough. When the first name is written differently, the answer says who it thinks was meant
+- **The map keeps watching when Lore's code changes.** `lore watch` stops then, because an older Lore must not write to a database that a newer one uses. The temporary company has no other user
 - **It shows how it is built.** One diagram with five parts. Each part opens a short explanation with real data of the run. Longer explanations with five topics were too much to read
 - **The record and the truth appear together.** When the company's record is wrong, the answer says so
 - **Lore speaks first when something changes.** The buttons change the temporary company, and the real `lore watch` notices
@@ -273,3 +275,15 @@ Claude Code was asked "who is Michal Arbel?" with only Lore's tools, and could n
 - **Several matches are all shown**, because a first name can belong to more than one person
 - **A partly matching name is marked** as possibly someone else
 - **Team history is not known.** Lore reads the HR list of today, so it cannot tell which team someone was in before
+
+## 33. Lore answers from what it learned, also without Git
+Lore checks Git on every question, so that an answer is never older than the question. But when Git was missing it failed, although it had already learned the answer.
+
+Now an update also saves the files and settings of the newest merged code. When Lore cannot read its sources, it answers from its last good update, and `may_be_out_of_date` says until when it learned and what is missing.
+
+- **A missing history is not a change.** Lore stops before it could think that code was removed, and keeps what it knows
+- **One missing service stops the update for all.** This is simple, but the other services also stay at the last update until the history is back
+- **People, tickets, Slack and access lists are still read from their files** for some answers, so those answers fail without the files
+
+### A lock that stayed
+An update that failed did not close its draft database. As long as that program ran, every other Lore waited for the lock and failed with "database is locked". Now a failed update closes the draft, and every update starts with a new file.

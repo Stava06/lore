@@ -91,6 +91,25 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
         self.assertFalse((await self.ask("who_is", name="Kim Novak"))["found"])
         other = await self.ask("who_is", name="Michal Engel")
         self.assertIn("may be someone else", " ".join(other["not_known"]))
+        typo = await self.ask("who_is", name="Micahl")
+        self.assertEqual([person["name"] for person in typo["people"]], ["Michal Arbel"])
+        self.assertIn("closest one", " ".join(typo["not_known"]))
+
+    async def test_an_answer_without_git_says_that_it_may_be_old(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder) / "build"
+            shutil.copytree(self.source, source, ignore=shutil.ignore_patterns("lore.*"))
+            with patch.object(self, "source", source):
+                fresh = await self.ask("who_is", name="Michal")
+                shutil.rmtree(source / "repos")
+                old = await self.ask("who_is", name="Michal")
+                (source / "lore.db").unlink()
+                nothing = await self.ask("who_is", name="Michal")
+        self.assertNotIn("may_be_out_of_date", fresh)
+        self.assertEqual(old["people"], fresh["people"])
+        self.assertIn("may_be_out_of_date", old)
+        self.assertEqual(old["true_as_of"], fresh["last_change_in_the_sources_seen_at"])
+        self.assertFalse(nothing["found"])
 
     async def test_responsible_team(self):
         for about, team in (("organizations-api", "Identity"), ("report export", "Reports")):

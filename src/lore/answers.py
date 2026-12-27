@@ -1,5 +1,6 @@
 """Answer questions from what Lore collected. Every answer says where it comes from."""
 
+import difflib
 import json
 import re
 
@@ -106,11 +107,21 @@ def name_words(text):
     return set(re.findall(r"\w+", text.lower())) - {"team", "the"}
 
 
+def close_names(asked, known):
+    """The names that were probably meant, when no name was found as it is written."""
+    return {close for word in asked if len(word) > 3
+            for close in difflib.get_close_matches(word, sorted(known), 1, 0.8)}
+
+
 def who_is(db, source, name, model_ready=True):
     """Find people and teams by name. Several people can match a first name."""
     asked = name_words(name)
     people = db.execute("SELECT id, name, role, team, active, manager FROM people ORDER BY name").fetchall()
     names = {row[0]: row[1] for row in people}
+    known = set().union(*(name_words(text) for text in [*names.values(), *active_teams(db)]))
+    guessed = not asked & known
+    if guessed:
+        asked = close_names(asked, known)
     teams = [team for team in sorted(active_teams(db)) if name_words(team) <= asked]
     in_a_team = set().union(*map(name_words, teams))
     scores = {row[0]: len(name_words(row[1]) & (asked - in_a_team)) for row in people}
@@ -120,7 +131,7 @@ def who_is(db, source, name, model_ready=True):
         return {"found": False, "not_known": [f"Nobody and no team called {name} is in the HR list."]}
 
     access = read_json(source / "access.json")
-    alone, _ = knowledge_at_risk(db, source)
+    alone, _ = knowledge_at_risk(db)
     shown_people = []
     for who, full_name, role, team, active, manager in found:
         did = [{"what": kind, "source": f"{service}#{number}", "date": date, "title": title}
@@ -142,6 +153,8 @@ def who_is(db, source, name, model_ready=True):
             "files_only_they_understand": alone.get(full_name, []) if active else [],
         })
     not_known = [] if model_ready else note(True, model_ready)
+    if guessed:
+        not_known.append("No name is written like this, so this is the closest one. It may be someone else.")
     if found and best < len(asked - in_a_team):
         not_known.append("Not every part of the name was found, so this may be someone else.")
     if len(found) > 1:

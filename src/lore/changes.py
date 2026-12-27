@@ -5,7 +5,7 @@ from lore.overview import knowledge_at_risk, left_with_access, outdated_document
 
 def snapshot(db, source):
     """The conclusions people should hear about when they change."""
-    alone, nobody = knowledge_at_risk(db, source)
+    alone, nobody = knowledge_at_risk(db)
     return {
         "teams": {service: team for service, team in
                   db.execute("SELECT service, team FROM ownership")},

@@ -77,7 +77,7 @@ def find_gaps(db, source):
             "SELECT service, hash, key, old_value, new_value FROM setting_changes"):
         if not is_tuning(old, new) and numbers.get((service, commit)):
             found[service, numbers[service, commit]] = f"{key}: {old} -> {new}"
-    alone, nobody = knowledge_at_risk(db, source)
+    alone, nobody = knowledge_at_risk(db)
     for path in [*(file for files in alone.values() for file in files), *nobody]:
         service, file = path.split("/", 1)
         number, = db.execute("SELECT MIN(pr) FROM changed_files WHERE service = ? AND file = ?",
