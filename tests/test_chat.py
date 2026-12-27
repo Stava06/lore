@@ -146,6 +146,27 @@ class ChatTest(unittest.TestCase):
         self.assertIn("I think you mean Tamar Golan", self.ask("other", question="and Tomer Golan?")["text"])
         self.assertEqual(self.ask("other", question="write a poem")["title"], "I cannot help with that")
 
+    def test_someone_says_that_they_are_no_longer_responsible(self):
+        self.state()
+        before = json.loads(self.send("GET", "/api/map")[1])
+        text = "im not respinsible any more in identity-api"
+        with patch("lore.personal.read_message", return_value="stopped"):
+            self.send("POST", "/api/own-message", {"by": "maya", "text": text})
+            self.state()
+        after = json.loads(self.send("GET", "/api/map")[1])
+        self.assertEqual([found["text"] for found in after["found"]], [
+            "No one else in the Identity team has worked on identity-api. Tamar Golan should choose who takes care of it.",
+            "Maya Levin is no longer responsible for identity-api. The Identity team still is."])
+        self.assertIn(text, after["found"][1]["proof"][0])
+        self.assertEqual(before["services"], after["services"])  # the team stays
+        self.assertEqual([link for link in before["links"] if link not in after["links"]],
+                         [{"person": "maya", "service": "identity-api", "code": False}])
+        self.assertIn("Ask Tamar Golan", self.ask("team", "identity-api")["text"])
+        self.assertIn("no longer responsible", self.ask("explain", "identity-api")["text"])
+        self.assertIn("no longer responsible for identity-api",
+                      " ".join(self.ask("other", question="who is Maya?")["list"]))
+        self.assertIn("identity-api needs a new person", " ".join(self.ask("attention")["list"]))
+
     def test_the_next_question_continues(self):
         self.state()
         first = self.ask("team", "reports-api", question="Who should fix the export?")

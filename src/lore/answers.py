@@ -10,6 +10,7 @@ from lore.corrections import what_people_said
 from lore.gaps import shown_reason
 from lore.overview import knowledge_at_risk
 from lore.ownership import active_teams
+from lore.personal import said_about_themselves, stepped_back
 from lore.statements import shown
 
 SKIP = {"the", "and", "for", "how", "who", "what", "why", "with", "does", "was", "are"}
@@ -75,14 +76,18 @@ def who_knows(db, source, about, model_ready=True):
                 {"what": kind, "source": f"{service}#{number}", "date": date, "title": title})
 
     explain, touched, left = [], [], []
-    for person in people.values():
+    back = stepped_back(db)
+    for who, person in people.items():
+        services = {item["source"].split("#")[0] for item in person["did"]}
+        person["says_no_longer_responsible_for"] = sorted(s for s in services if (s, who) in back)
         if not person.pop("active"):
             left.append(person)
         elif any(item["what"] in KNOWS for item in person["did"]):
             explain.append(person)
         else:
             touched.append(person)
-    explain.sort(key=lambda p: -sum(item["what"] in KNOWS for item in p["did"]))
+    # Someone who stepped back can still explain, but comes last.
+    explain.sort(key=lambda p: (bool(p["says_no_longer_responsible_for"]), -sum(item["what"] in KNOWS for item in p["did"])))
 
     words = key_words(about)
     names = dict(db.execute("SELECT id, name FROM people WHERE active = 1"))
@@ -169,6 +174,9 @@ def who_is(db, source, name, with_changes=False, model_ready=True):
             "manager": names.get(manager),
             "manages": [row[1] for row in people if row[5] == who and row[4]],
             "understands": known_services(did),
+            "said_about_being_responsible": [
+                {key: said[key] for key in ("service", "kind", "date", "channel", "quote")}
+                for (_, person), said in said_about_themselves(db).items() if person == who],
             "took_part_in_changes": len(did),
             **changes,
             "has_access": sorted(role for role, ids in access.items() if who in ids),
@@ -222,6 +230,9 @@ def responsible_team(db, about, model_ready=True):
             "evidence_by_pull_request": json.loads(evidence),
             "confirmed_by": confirmed_by,
             "said_in_slack": shown(db, service),
+            "people_said_about_themselves": [
+                {key: said[key] for key in ("person", "kind", "date", "channel", "quote")}
+                for (where, _), said in said_about_themselves(db).items() if where == service],
             "teams_that_said_not_ours": sorted(what_people_said(db, service)[1]),
             "manager_to_ask": names.get(ask),
         })

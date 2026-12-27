@@ -22,7 +22,7 @@ sys.path.insert(0, str(ROOT / "company"))
 from merge import merge  # noqa: E402
 
 DERIVED = ("people", "commits", "services", "pull_requests", "changed_files", "setting_changes",
-           "topics", "state", "involvement", "ownership", "statements", "reasons")
+           "topics", "state", "involvement", "ownership", "statements", "personal", "reasons")
 
 
 class UpdateTest(unittest.TestCase):

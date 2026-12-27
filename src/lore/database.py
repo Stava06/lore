@@ -12,6 +12,7 @@ DROP TABLE IF EXISTS state;
 DROP TABLE IF EXISTS involvement;
 DROP TABLE IF EXISTS ownership;
 DROP TABLE IF EXISTS statements;
+DROP TABLE IF EXISTS personal;
 DROP TABLE IF EXISTS reasons;
 DROP TABLE IF EXISTS files_today;
 DROP TABLE IF EXISTS settings_today;
@@ -128,6 +129,15 @@ CREATE TABLE statements (
     channel TEXT,
     quote TEXT,
     counts INTEGER    -- 1 when it may change the decision
+);
+
+CREATE TABLE personal (
+    service TEXT,
+    person_id TEXT,
+    kind TEXT,        -- stopped or started: what the person said about being responsible
+    date TEXT,
+    channel TEXT,
+    quote TEXT
 );
 
 CREATE TABLE reasons (

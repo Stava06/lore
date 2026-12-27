@@ -33,7 +33,8 @@ from lore.collect import read_json
 from lore.gaps import shown_reason
 from lore.model import ask
 from lore.overview import company_overview, knowledge_at_risk, understood_by
-from lore.ownership import active_teams
+from lore.ownership import active_teams, manager_to_ask
+from lore.personal import said_about_themselves, stepped_back
 from lore.pipeline import last_update, sources_version, watch
 from lore.repos import files_of, git, merged
 from lore.server import create_server
@@ -355,6 +356,9 @@ def about_person(db, source, name, latest=False):
         small = {item["what"] for item in did} <= {"approved_only", "cleaned_up"}
         lines.append("Only approved or cleaned up changes, so may not know the details" if small
                      else "Took part in changes, but it is not clear what they understand")
+    lines += [f"Said on {said['date']} that they are {'no longer' if said['kind'] == 'stopped' else 'now'} "
+              f"responsible for {service}"
+              for (service, person), said in said_about_themselves(db).items() if person == who]
     alone = knowledge_at_risk(db)[0].get(name)
     if alone:
         lines.append(f"The only one who understands {join(alone[:3])}"
@@ -391,9 +395,15 @@ def about_service(db, source, service, words):
         f"Responsible team: {team or 'not known'}", about_state(db, source, service, None)["title"]]}
 
 
+def stepped_names(db):
+    names = dict(db.execute("SELECT id, name FROM people"))
+    return {(service, names[who]) for service, who in stepped_back(db)}
+
+
 def who_can_explain(db, service):
     """Return (people here who understand the service, people who left), with what they did."""
     people = {}
+    back = {name for where, name in stepped_names(db) if where == service}
     for name, team, active, kind, number in db.execute("""
         SELECT name, team, active, kind, pr FROM involvement JOIN people ON people.id = person_id
         WHERE service = ? ORDER BY pr
@@ -401,7 +411,7 @@ def who_can_explain(db, service):
         people.setdefault((name, team, active), []).append((kind, f"{service}#{number}"))
     can = [(name, team, [d for d in did if d[0] in KNOWS])
            for (name, team, active), did in people.items() if active]
-    return (sorted((p for p in can if p[2]), key=lambda p: -len(p[2])),
+    return (sorted((p for p in can if p[2]), key=lambda p: (p[0] in back, -len(p[2]))),
             [(name, did) for (name, _, active), did in people.items() if not active])
 
 
@@ -437,10 +447,16 @@ def team_lead(db, team):
 
 def talk_to(db, service, team):
     """The person to start with: someone in the team who knows the service, or its lead."""
-    person = next((name for name, where, _ in who_can_explain(db, service)[0] if where == team), None)
+    back = {name for where, name in stepped_names(db) if where == service}
+    said = f" {join(sorted(back))} said that they no longer take care of it." if back else ""
+    person = next((name for name, where, _ in who_can_explain(db, service)[0]
+                   if where == team and name not in back), None)
     if person:
-        return f" Talk to {person}, who knows it best in the team."
-    return f" Talk to {lead}, who leads the team." if (lead := team_lead(db, team)) else ""
+        return f"{said} Talk to {person}, who knows it best in the team."
+    if (lead := team_lead(db, team)) and lead not in back:
+        return f"{said} Talk to {lead}, who leads the team."
+    manager = db.execute("SELECT name FROM people WHERE id = ?", (manager_to_ask(db, team),)).fetchone()
+    return f"{said} Ask {manager[0]}, who manages the team, who takes care of it now." if back and manager else said
 
 
 def about_people(db, source, service, words):
@@ -473,6 +489,8 @@ def about_people(db, source, service, words):
                         for who, _, what in can]}
     if len(can) > 1:
         answer["text"] += f" You can also ask {join(who for who, _, _ in can[1:])}."
+    if (service, name) in stepped_names(db):
+        answer["text"] += f" {name.split()[0]} said that they are no longer responsible for it, but no one else here knows it."
     if left:
         who, what = left[0]
         answer["record"] = f"{who} also appears in the code history, but {say(what)} and has left the company."
@@ -534,6 +552,15 @@ def plain(db, text):
                       (match[1], match[2])).fetchone():
             return f"It is not clear who is responsible for {match[1]} now. Maybe {match[2]}, but a manager should decide."
         return f"The {match[2]} team is responsible for {match[1]} now."
+    if match := re.fullmatch(r"(.+): (.+) says they are (no longer responsible for it|responsible for it now)", text):
+        team, = db.execute("SELECT team FROM ownership WHERE service = ?", (match[1],)).fetchone()
+        if "now" in match[3]:
+            return f"{match[2]} takes care of {match[1]} now."
+        return f"{match[2]} is no longer responsible for {match[1]}." + (
+            f" The {team} team still is." if team else "")
+    if match := re.fullmatch(r"(.+): nobody else in the (.+) team has worked on it(?:, so (.+) should choose someone)?", text):
+        return f"No one else in the {match[2]} team has worked on {match[1]}." + (
+            f" {match[3]} should choose who takes care of it." if match[3] else "")
     if match := re.fullmatch(r"(.+): moved \((.+)\)", text):
         return f"{match[1]} has moved: {match[2]}."
     return text
@@ -562,6 +589,13 @@ def sources_of(db, text):
                 f"This is {found['how_we_know']}.",
                 *([f"{found['manager_to_ask']} is the manager who can decide."]
                   if found.get("manager_to_ask") else [])]
+    if match := re.fullmatch(r"(.+): (.+) says they are .+", text):
+        return [f"{said['person']} in Slack, #{said['channel']}: “{said['quote']}”"
+                for said in said_about_themselves(db).values()
+                if (said["service"], said["person"]) == (match[1], match[2])]
+    if match := re.fullmatch(r"(.+): nobody else in the (.+) team has worked on it.*", text):
+        return [f"HR list: {join(sorted(name for name, in db.execute('SELECT name FROM people WHERE active = 1 AND team = ?', (match[2],))))} "
+                f"in the {match[2]} team.", f"Checked the pull requests of {match[1]}."]
     if match := re.fullmatch(r"(.+): moved \(.+\)", text):
         return [f"Checked in the latest code of {match[1]}."]
     if match := re.fullmatch(r"(.+)#(\d+): found why it was done, in (.+)", text):
@@ -615,12 +649,14 @@ def company_map(db, source, gone, since, last, own=None):
             JOIN people ON people.id = person_id
             WHERE people.id = ? AND file LIKE '%.py' AND kind IN ({", ".join("?" * len(KNOWS))})
         """, (gone, *KNOWS)))
-    people, links = {}, []
+    people, links, back = {}, [], stepped_back(db)
     for who, name, team, service in db.execute(f"""
         SELECT DISTINCT people.id, name, people.team, service FROM involvement JOIN people ON people.id = person_id
         WHERE (active = 1 OR people.id = ?) AND kind IN ({", ".join("?" * len(KNOWS))})
     """, (gone, *KNOWS)):
         people[who] = {"id": who, "name": name, "team": team}
+        if (service, who) in back and (service, name) not in code:
+            continue  # changed only a setting there, and does not take care of it any more
         links.append({"person": who, "service": service, "code": (service, name) in code})
     where = own["service"] if last == "own" else MERGES.get(last)
     does = {service["id"]: service["does"] for service in read_json(source / "services.json")}
@@ -656,6 +692,8 @@ def about_attention(db, source):
         *(f"{item['service']} is registered to \"{item['record_says']}\", which is not a team. "
           f"{item['responsible_today'] or 'Nobody'} looks after it."
           for item in found["services_without_a_valid_team_on_record"]),
+        *(f"{service} needs a new person in the {now['team']} team." for service, now in
+          found["services_that_need_a_new_person"].items()),
         *(f"{item['person']} left and still has access: {item['access']}."
           for item in found["access_of_people_who_left"]),
         *(f"The document \"{item['title']}\" is out of date." for item in found["documents_that_are_out_of_date"]),

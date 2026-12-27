@@ -27,6 +27,8 @@ When you answer:
 - If you find no reason, say that you did not find one and where Lore searched. Do not say
   that it was never recorded, and do not guess.
 - If something is listed under not_known, say so.
+- If someone says that they are no longer responsible, suggest another person first. They may still
+  understand the code.
 - Do not suggest asking people who no longer work here, or who only approved or cleaned up.
 - If may_be_out_of_date is there, say it first, with the date of what Lore knows.
 - Mention the source, for example reports-api#2.

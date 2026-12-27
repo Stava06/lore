@@ -1,6 +1,7 @@
 """Compare what Lore knew before an update with what it knows after, and say what changed."""
 
 from lore.overview import knowledge_at_risk, left_with_access, outdated_documents
+from lore.personal import said_about_themselves, without_a_person
 
 
 def snapshot(db, source):
@@ -11,6 +12,9 @@ def snapshot(db, source):
                   db.execute("SELECT service, team FROM ownership")},
         "migrations": {f"{name}|{service}": result for name, service, result in db.execute(
             "SELECT name, service, result FROM state JOIN topics ON topics.rowid = topic")},
+        "personal": {f"{said['service']}|{said['person']}": said["kind"]
+                     for said in said_about_themselves(db).values()},
+        "without_a_person": without_a_person(db),
         "alone": {file: person for person, files in alone.items() for file in files},
         "nobody": nobody,
         "access": [f"{found['person']}|{found['access']}" for found in left_with_access(db, source)],
@@ -35,6 +39,16 @@ def differences(before, after):
             found.append(f"{service}: moved ({name})")
         elif old == "moved" and result != "moved":
             found.append(f"{service}: no longer moved ({name})")
+
+    for key, kind in after["personal"].items():
+        service, person = key.split("|")
+        if before["personal"].get(key) != kind:
+            now = "no longer responsible for it" if kind == "stopped" else "responsible for it now"
+            found.append(f"{service}: {person} says they are {now}")
+    for service, now in after["without_a_person"].items():
+        if service not in before["without_a_person"]:
+            found.append(f"{service}: nobody else in the {now['team']} team has worked on it"
+                         + (f", so {now['ask']} should choose someone" if now["ask"] else ""))
 
     for file, person in after["alone"].items():
         if before["alone"].get(file) != person:

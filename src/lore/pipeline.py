@@ -18,6 +18,7 @@ from lore.database import create
 from lore.detect import detect_topics
 from lore.gaps import fill_gaps, use_what_people_told
 from lore.ownership import decide_all
+from lore.personal import read_personal
 from lore.repos import merged, remember_commits
 from lore.state import check_all, remember_today
 from lore.statements import read_statements
@@ -161,6 +162,7 @@ def analyze(db, source):
     check_all(db, source / "repos")
     classify_all(db, source)
     model_ready = (understand_all(db, source) and read_statements(db, source)
+                   and read_personal(db, source)
                    and fill_gaps(db, source))
     decide_all(db, source)
     return model_ready
