@@ -84,6 +84,19 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(maya["files_only_they_understand"], ["organizations-api/startup.py"])
         self.assertEqual(maya["has_access"], ["keycloak_admin"])
 
+    async def test_asking_and_talking_are_not_understanding(self):
+        daniel, = (await self.ask("who_is", name="Daniel"))["people"]
+        self.assertEqual(daniel["understands"], [])
+        self.assertEqual([(ask["ticket"], ask["changed_services"]) for ask in daniel["asked_for"]],
+                         [("REP-12", ["reports-api"])])
+        tamar, = (await self.ask("who_is", name="Tamar"))["people"]
+        self.assertEqual([talk["services"] for talk in tamar["talked_in_slack_about"]], [["organizations-api"]])
+        self.assertEqual(tamar["understands"], [])
+        experts = (await self.ask("who_knows", about="report export"))["can_explain"]
+        self.assertNotIn("Daniel Peretz", [person["name"] for person in experts])
+        event = (await self.ask("what_happened", about="report export"))["events"][0]
+        self.assertEqual(event["asked_for_by"], {"name": "Daniel Peretz", "still_works_here": True})
+
     async def test_who_is_finds_a_team(self):
         answer = await self.ask("who_is", name="Reports team")
         self.assertEqual(answer["people"], [])

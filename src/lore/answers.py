@@ -8,7 +8,7 @@ from lore.collect import read_json
 from lore.conversations import about_the_words, around_the_change, show
 from lore.corrections import what_people_said
 from lore.gaps import shown_reason
-from lore.overview import knowledge_at_risk
+from lore.overview import knowledge_at_risk, says
 from lore.ownership import active_teams
 from lore.personal import said_about_themselves, stepped_back
 from lore.statements import shown
@@ -16,6 +16,7 @@ from lore.statements import shown
 SKIP = {"the", "and", "for", "how", "who", "what", "why", "with", "does", "was", "are"}
 MAX_CHANGE = 2000  # characters
 MAX_EVENTS = 20
+MAX_TRACES = 5  # tickets and conversations of one person
 KNOWS = ("introduced", "designed", "fixed", "extended", "reviewed")
 SEARCHED = ["pull requests", "review comments", "tickets", "Slack channels that Lore receives"]
 STATUS = {
@@ -128,6 +129,39 @@ def work_of(db, who):
             """, (who,))]
 
 
+def asked_for(db, source, who):
+    """Tickets that a person opened, newest first. They can say why something was needed."""
+    services = {}
+    for ticket, service in db.execute("SELECT DISTINCT ticket, service FROM pull_requests WHERE ticket IS NOT NULL"):
+        services.setdefault(ticket, []).append(service)
+    found = [{"ticket": ticket["id"], "title": ticket["title"], "date": ticket.get("created"),
+              "changed_services": sorted(services.get(ticket["id"], []))}
+             for ticket in read_json(source / "tickets.json") if ticket.get("requested_by") == who]
+    return sorted(found, key=lambda ticket: ticket["date"] or "", reverse=True)
+
+
+def talked_about(db, source, who):
+    """Slack conversations that name a service, with what this person wrote, newest first."""
+    services = [service for service, in db.execute("SELECT id FROM services ORDER BY id")]
+    found = []
+    for thread in read_json(source / "slack.json"):
+        wrote = [message["text"] for message in thread["messages"] if message["by"] == who]
+        text = " ".join(message["text"] for message in thread["messages"])
+        about = [service for service in services if says(text, service)]
+        if wrote and about:
+            found.append({"services": about, "date": thread["date"], "channel": thread["channel"], "wrote": wrote})
+    return sorted(found, key=lambda talk: talk["date"], reverse=True)
+
+
+def who_asked(db, source, service, number):
+    """(name, still works here, ticket) of the person who asked for a change, or None."""
+    ticket, = db.execute("SELECT ticket FROM pull_requests WHERE service = ? AND number = ?",
+                         (service, number)).fetchone()
+    who = next((t.get("requested_by") for t in read_json(source / "tickets.json") if t["id"] == ticket), None)
+    row = db.execute("SELECT name, active FROM people WHERE id = ?", (who,)).fetchone()
+    return row and (row[0], bool(row[1]), ticket)
+
+
 def known_services(did):
     """The services that a person understands, best known first. Approving and cleaning up do not count."""
     services = {}
@@ -163,7 +197,7 @@ def who_is(db, source, name, with_changes=False, model_ready=True):
     alone, _ = knowledge_at_risk(db)
     shown_people = []
     for who, full_name, role, team, active, manager in found:
-        did = work_of(db, who)
+        did, asks, talks = work_of(db, who), asked_for(db, source, who), talked_about(db, source, who)
         changes = {"latest_changes": did[:MAX_EVENTS],
                    "older_changes_not_shown": len(did[MAX_EVENTS:])} if with_changes else {}
         shown_people.append({
@@ -178,6 +212,10 @@ def who_is(db, source, name, with_changes=False, model_ready=True):
                 {key: said[key] for key in ("service", "kind", "date", "channel", "quote")}
                 for (_, person), said in said_about_themselves(db).items() if person == who],
             "took_part_in_changes": len(did),
+            "asked_for": asks[:MAX_TRACES],
+            "tickets_opened": len(asks),
+            "talked_in_slack_about": talks[:MAX_TRACES],
+            "slack_conversations": len(talks),
             **changes,
             "has_access": sorted(role for role, ids in access.items() if who in ids),
             "files_only_they_understand": alone.get(full_name, []) if active else [],
@@ -189,7 +227,9 @@ def who_is(db, source, name, with_changes=False, model_ready=True):
         not_known.append("Not every part of the name was found, so this may be someone else.")
     if len(found) > 1:
         not_known.append("More than one person matches this name.")
-    not_known.append("Work is known from pull requests only. People may know more than they show.")
+    if found:
+        not_known.append("What someone understands comes from their code and reviews. Opening a ticket or talking "
+                         "in Slack does not show it, so these are listed apart. People may know more than they show.")
     return {
         "found": True,
         "people": shown_people,
@@ -292,6 +332,8 @@ def what_happened(db, source, about, model_ready=True):
             "description": description or None,
             "ticket": {key: tickets[ticket][key] for key in ("id", "title", "description")}
                       if ticket in tickets else None,
+            "asked_for_by": {"name": asker[0], "still_works_here": asker[1]}
+                            if (asker := who_asked(db, source, service, number)) else None,
             "review_comments": [{"by": names.get(review["by"], review["by"]),
                                  "comment": review["comment"]} for review in pr["reviews"]],
             "people": people,

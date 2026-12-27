@@ -24,6 +24,7 @@ When you answer:
   may explain a change can also be unrelated.
 - A "reason" that Lore found was chosen by a small model and can be wrong. Check that the
   quote really explains the change before you repeat it.
+- The person who asked for a change can often say why it was needed, but may not know the code.
 - If you find no reason, say that you did not find one and where Lore searched. Do not say
   that it was never recorded, and do not guess.
 - If something is listed under not_known, say so.
@@ -70,7 +71,8 @@ def create_server(source: Path) -> MCPServer:
     @server.tool(annotations=READ_ONLY)
     def who_is(name: str, with_changes: bool = False) -> dict[str, Any]:
         """Look up a person or a team by name: role, team, manager, which services they
-        understand, what they have access to, and who is in a team. Use it for "who is Dana?".
+        understand, what they asked for in tickets, which services they talked about in Slack,
+        what they have access to, and who is in a team. Use it for "who is Dana?".
 
         name: a full name, a first name, or a team name such as "Reports".
         with_changes: also list the newest changes. Use it only for "what did Dana change lately?".

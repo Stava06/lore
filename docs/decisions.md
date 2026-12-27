@@ -272,6 +272,7 @@ Claude Code was asked "who is Michal Arbel?" with only Lore's tools, and could n
 
 `who_is` finds a person or a team by name. For a person it returns the role, team, manager, the services they understand, access, and files that only they understand. Changes are listed only when they are asked for, and only the newest, because someone can have thousands. For a team it returns the members and the services.
 
+- **Asking and talking are listed apart from understanding.** A product manager who opened the ticket can say why a feature was needed, although they wrote no code. But someone who asked "why does it not work?" in Slack is not an expert, so tickets and conversations never change who can explain something or which team is responsible
 - **Several matches are all shown**, because a first name can belong to more than one person
 - **A partly matching name is marked** as possibly someone else
 - **Team history is not known.** Lore reads the HR list of today, so it cannot tell which team someone was in before
