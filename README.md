@@ -128,4 +128,4 @@ claude --tools "" --mcp-config .mcp.json --strict-mcp-config
 | `build/` | What Lore may read. Generated, not in Git |
 | `tests/` | Automated checks |
 | `evals/` | Comparisons and cases for the model, with all the replies |
-| `docs/` | [Specification](docs/SPEC.md), [decisions](docs/decisions.md), [comparison](docs/comparison.md) |
+| `docs/` | [Architecture](docs/architecture.md), [specification](docs/SPEC.md), [decisions](docs/decisions.md), [comparison](docs/comparison.md) |
