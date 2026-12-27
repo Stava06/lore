@@ -140,7 +140,7 @@ class ChatTest(unittest.TestCase):
         self.assertLess(built["by_rules"], built["decisions"])
         self.assertEqual({tool["name"] for tool in built["tools"]},
                          {"who_knows", "responsible_team", "current_state", "what_happened",
-                          "recent_changes", "company_overview"})
+                          "recent_changes", "company_overview", "who_is"})
         self.send("POST", "/api/merge")
         self.state()
         later = json.loads(self.send("GET", "/api/built")[1])

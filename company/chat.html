@@ -466,7 +466,7 @@ const PARTS = {
     [el("p", "", "Everything Lore decided is in one SQLite file, and every fact keeps its source."), el("p", "", "People can correct a responsible team. Their answer wins, and Lore remembers it.")],
     [el("p", "", `${b.decisions} decisions about what people did in ${b.read["pull requests"]} pull requests.`)]],
   "Claude and people": b => [
-    [el("p", "", "Claude Code starts Lore from this small file, and gets six tools that can only read."), el("p", "", "You ask in your own words. Claude chooses a tool, and gets facts with their sources."),
+    [el("p", "", "Claude Code starts Lore from this small file, and gets seven tools that can only read."), el("p", "", "You ask in your own words. Claude chooses a tool, and gets facts with their sources."),
       el("p", "", b.tools.map(t => t.name).join(", "))],
     [el("div", "code", ['.mcp.json', '"lore": {', '  "command": "uv",', '  "args": ["run", "lore", "serve"]', '}'].map(l => el("div", "", l)))]],
   "Stays up to date by itself": b => [

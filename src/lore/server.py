@@ -58,6 +58,15 @@ def create_server(source: Path) -> MCPServer:
         return answer(lambda db, ready: answers.who_knows(db, source, about, ready))
 
     @server.tool(annotations=READ_ONLY)
+    def who_is(name: str) -> dict[str, Any]:
+        """Look up a person or a team by name: role, team, manager, what they worked on, what
+        they have access to, and who is in a team. Use it for "who is Dana?".
+
+        name: a full name, a first name, or a team name such as "Reports".
+        """
+        return answer(lambda db, ready: answers.who_is(db, source, name, ready))
+
+    @server.tool(annotations=READ_ONLY)
     def responsible_team(about: str) -> dict[str, Any]:
         """Find which team is responsible for a service or feature today, with the evidence.
 

@@ -49,7 +49,7 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
     async def test_all_tools_are_read_only(self):
         async with Client(create_server(self.source)) as client:
             tools = (await client.list_tools()).tools
-        self.assertEqual(len(tools), 6)
+        self.assertEqual(len(tools), 7)
         self.assertTrue(all(tool.annotations.read_only_hint for tool in tools))
 
     async def test_who_knows_keycloak(self):
@@ -63,6 +63,34 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([p["name"] for p in answer["can_explain"]][:2],
                          ["Dana Cohen", "Michal Arbel"])
         self.assertEqual([p["name"] for p in answer["no_longer_here"]], ["Amir Katz"])
+
+    async def test_who_is_finds_a_person_by_name(self):
+        for name in ("Michal Arbel", "michal", "ARBEL"):
+            answer = await self.ask("who_is", name=name)
+            person, = answer["people"]
+            self.assertEqual((person["name"], person["role"], person["team"], person["still_works_here"]),
+                             ("Michal Arbel", "Team Lead", "Reports", True))
+            self.assertEqual([(item["source"], item["what"]) for item in person["did"]],
+                             [("reports-api#3", "reviewed"), ("reports-api#1", "designed")])
+
+    async def test_who_is_shows_who_left_and_what_only_one_person_knows(self):
+        amir, = (await self.ask("who_is", name="Amir"))["people"]
+        self.assertFalse(amir["still_works_here"])
+        maya, = (await self.ask("who_is", name="Maya Levin"))["people"]
+        self.assertEqual(maya["files_only_they_understand"], ["organizations-api/startup.py"])
+        self.assertEqual(maya["has_access"], ["keycloak_admin"])
+
+    async def test_who_is_finds_a_team(self):
+        answer = await self.ask("who_is", name="Reports team")
+        self.assertEqual(answer["people"], [])
+        team, = answer["teams"]
+        self.assertIn("Michal Arbel", [person["name"] for person in team["members"]])
+        self.assertIn("reports-api", [item["service"] for item in team["responsible_for"]])
+
+    async def test_who_is_does_not_guess(self):
+        self.assertFalse((await self.ask("who_is", name="Kim Novak"))["found"])
+        other = await self.ask("who_is", name="Michal Engel")
+        self.assertIn("may be someone else", " ".join(other["not_known"]))
 
     async def test_responsible_team(self):
         for about, team in (("organizations-api", "Identity"), ("report export", "Reports")):

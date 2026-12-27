@@ -264,3 +264,12 @@ The first version was a dashboard with all the services. People who did not buil
 - It is made for English. Names of people in Hebrew are not understood
 - When the last person of a team leaves, Lore may name another team because of small evidence, such as one changed setting. It says that this is not clear and that a manager should decide
 - If another program uses the same local model, both become much slower. Before a presentation, close other programs that use it
+
+## 32. People can be found by name
+Claude Code was asked "who is Michal Arbel?" with only Lore's tools, and could not answer. Lore had the person's role, team and reviews, but every tool searched by service, feature or technology. Earlier the gap was hidden, because the assistant also read the project's files.
+
+`who_is` finds a person or a team by name. For a person it returns the role, team, manager, work with sources, access, and files that only they understand. For a team it returns the members and the services.
+
+- **Several matches are all shown**, because a first name can belong to more than one person
+- **A partly matching name is marked** as possibly someone else
+- **Team history is not known.** Lore reads the HR list of today, so it cannot tell which team someone was in before
