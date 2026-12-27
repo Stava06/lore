@@ -15,9 +15,11 @@ from urllib.error import URLError
 
 from lore.collect import pr_number, read_json
 from lore.detect import is_tuning
-from lore.model import ask
+from lore.model import NotYet
+from lore.model import ask_about_code as ask
 from lore.overview import knowledge_at_risk
 from lore.setup import told_reasons
+from lore.slack import read_threads
 from lore.understand import MODEL
 
 TRIES = 3        # sentences the model may choose from one group of sources
@@ -111,7 +113,7 @@ def read_sources(source, people):
     for ticket in read_json(source / "tickets.json"):
         add(ticket["id"], ticket.get("created"), ticket["title"],
             [(None, ticket["title"]), (None, ticket.get("description"))])
-    for thread in read_json(source / "slack.json"):
+    for thread in read_threads(source):
         parts = [(people.get(m["by"], m["by"]), m["text"]) for m in thread["messages"]]
         mark = hashlib.sha256(json.dumps(parts).encode()).hexdigest()[:4]
         add(f"slack-{thread['channel']}-{thread['date']}-{mark}", thread["date"], "", parts,
@@ -284,7 +286,7 @@ def open_library(db, source):
                    [does for does, in db.execute("SELECT does FROM services")])
 
 
-def fill_gaps(db, source, model=MODEL):
+def fill_gaps(db, source, model=MODEL, later=None):
     """Return False if the model could not be reached."""
     library = open_library(db, source)
     shared = {}  # services that make the same move under one ticket have one reason
@@ -301,6 +303,10 @@ def fill_gaps(db, source, model=MODEL):
             start = [f"{service}#{number}", *([ticket] if ticket else [])]
             try:
                 id_, quote, steps = investigate(db, library, change, start, model)
+            except NotYet:
+                if later is not None:
+                    later.append((service, number))
+                continue
             except (URLError, TimeoutError):
                 return False
             if move and id_ == ticket:  # what one service wrote may be true only for it

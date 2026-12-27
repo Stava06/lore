@@ -4,9 +4,9 @@
 
 In a growing company the records answer these questions wrongly. Teams close, people move, and `git blame` shows who cleaned up the code, not who understands it.
 
-Lore works out the answers from what really happened: Git, pull requests, tickets, Slack, documents and the HR list. It runs on your computer with a small local model, and an AI assistant can ask it through MCP.
+Lore works out the answers from what really happened: Git, pull requests, tickets, Slack, documents and the HR list. The demo is an invented company, and its code can come from a real project on GitHub. It runs on your computer with a small local model, and an AI assistant can ask it through MCP.
 
-> A working prototype. All companies, people and data here are invented.
+> A working prototype. All companies, people and data here are invented, apart from the code of a GitHub project that you choose to import.
 
 ![The map after Maya Levin left the invented company. Two services have no team now, and Lore lists four things that need attention.](docs/images/map.jpg)
 
@@ -27,7 +27,17 @@ uv run python company/demo.py    # the same story in the terminal
 ollama pull qwen3:8b
 ```
 
-Both build a small company in a temporary folder. In it, Lore:
+**Choose where the code comes from** at the top of the page. Only the code changes:
+
+| | Invented services | A real project on GitHub |
+|---|---|---|
+| Code, pull requests, reviews | Written for this demo | Real. New ones arrive by themselves, checked every minute |
+| People, HR, Slack, tickets, documents, access | The same invented company | The same invented company |
+| Needs | Nothing more | [`gh`](https://cli.github.com), signed in |
+
+Write any public `owner/name`, or use the suggested [llama.cpp](https://github.com/ggml-org/llama.cpp). The six invented developers play its six most active contributors, so nobody real is shown by name. Rules answer within seconds, and the local model reads the unclear cases in the background. Lore only reads from GitHub, and the result stays on your computer. More in [open source](docs/open-source.md).
+
+The two commands above build a small company in a temporary folder. In it, Lore:
 
 1. Finds the responsible team, although the record names a team that no longer exists
 2. Finds who can explain a feature, and skips the person who only removed old code and left
@@ -107,6 +117,26 @@ Claude Code can also read the files in this folder. To see what Lore knows by it
 claude --tools "" --mcp-config .mcp.json --strict-mcp-config
 ```
 
+### Connect Slack
+
+Lore can read public channels that you choose. It cannot write, and it cannot see private channels or direct messages.
+
+1. Create an app at [api.slack.com/apps](https://api.slack.com/apps) from the manifest [docs/slack-app.yaml](docs/slack-app.yaml), install it, and copy the **Bot User OAuth Token**
+2. In every channel that Lore may read, write `/invite @Lore`
+3. Connect. Lore asks for the token and keeps it outside the project, readable only by you. Or set `LORE_SLACK_TOKEN`
+
+```bash
+uv run lore slack connect engineering help   # choose the channels, and read them
+uv run lore slack link you@example.com tamar   # when HR has another email for this person
+uv run lore slack status                     # what is read, and when that last worked
+uv run lore slack read                       # read again now
+uv run lore slack disconnect                 # delete the token and the messages
+```
+
+The page in the browser uses the connection too. It reads the channels every 15 seconds, and anyone who sees the page can see quotes from them. To leave Slack out: `uv run python company/chat.py --no-slack`.
+
+After that `lore watch` and the MCP server read Slack again every 10 minutes. A person is recognized by the email in the HR list. Messages of others are shown, but never decide who is responsible. What Lore quotes reaches your AI assistant's provider, so get approval for the channels first.
+
 | Tool | What it answers |
 |---|---|
 | `who_knows` | Who can explain this, and who has access |
@@ -119,7 +149,7 @@ claude --tools "" --mcp-config .mcp.json --strict-mcp-config
 
 ## What is missing for a real product
 
-- A connection to GitHub, Slack and an HR system. Today Lore reads local files and repositories
+- A connection to a company's own GitHub and HR system. The demo can read a public GitHub project, and `lore` itself still reads local files and repositories
 - A real sign-in. `--as` believes whoever runs the command
 - Permissions for reading. Today everyone sees everything. People should get only answers whose sources they may open
 - A test on data that was not invented for this project

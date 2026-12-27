@@ -20,6 +20,7 @@ from lore.gaps import fill_gaps, use_what_people_told
 from lore.ownership import decide_all
 from lore.personal import read_personal
 from lore.repos import merged, remember_commits
+from lore.slack import EVERY, SlackProblem, read_when_due
 from lore.state import check_all, remember_today
 from lore.statements import read_statements
 from lore.understand import understand_all
@@ -76,10 +77,21 @@ def only_one_writer(source):
 def prepare(source):
     """Return (db, model_ready). Without the model, some cases stay unclear."""
     saved = last_update(source / "lore.db")
-    if saved and saved[:2] == (sources_version(source), RUNNING):
+    if up_to_date(saved, source):
         return sqlite3.connect(source / "lore.db"), True
     with only_one_writer(source):
         return update(source)
+
+
+def up_to_date(saved, source):
+    """Was the database made from these sources by this code? Some answers of the model may still come later."""
+    return bool(saved) and saved[0] == sources_version(source) and saved[1].split(",")[0] == RUNNING
+
+
+def answers_to_come(path):
+    """How many questions about code still wait for the model."""
+    saved = last_update(path)
+    return int(saved[1].partition(",")[2] or 0) if saved else 0
 
 
 def prepare_to_answer(source):
@@ -91,7 +103,7 @@ def prepare_to_answer(source):
         return *prepare(source), None
     except (OSError, ValueError, sqlite3.Error) as problem:
         saved = last_update(source / "lore.db")
-        if not saved or saved[1] != RUNNING:  # nothing that this version of Lore can read
+        if not saved or saved[1].split(",")[0] != RUNNING:  # nothing that this version of Lore can read
             raise
         return sqlite3.connect(source / "lore.db"), True, str(problem)
 
@@ -110,9 +122,9 @@ def check_history(path, source):
 
 def update(source):
     """Bring the database up to date. Call it only inside only_one_writer."""
-    path, version = source / "lore.db", (sources_version(source), RUNNING)
+    path, version = source / "lore.db", sources_version(source)
     saved = last_update(path)
-    if saved and saved[:2] == version:  # someone else updated it while we waited
+    if up_to_date(saved, source):  # someone else updated it while we waited
         return sqlite3.connect(path), True
 
     check_history(path, source)
@@ -125,11 +137,13 @@ def update(source):
         shutil.copyfile(path, draft)
     # Closed also when the update fails, or the lock would stay as long as this program runs.
     with closing(create(draft)) as db, remember_commits(db):
-        model_ready = analyze(db, source)
+        model_ready, waiting = analyze(db, source)
         if model_ready:  # otherwise try again next time
             # A change in Lore itself is not news about the company.
-            before = json.loads(saved[2]) if saved and saved[1] == version[1] else None
-            db.execute("INSERT INTO collected VALUES (?, ?, ?, ?)", (*version, None, now()))
+            # Neither is another answer about old code. So both must have been read equally far.
+            code = f"{RUNNING},{waiting}" if waiting else RUNNING
+            before = json.loads(saved[2]) if saved and saved[1] == code else None
+            db.execute("INSERT INTO collected VALUES (?, ?, ?, ?)", (version, code, None, now()))
             notice_changes(db, source, before)
         db.commit()
     os.replace(draft, path)
@@ -156,20 +170,22 @@ def after_a_correction(db, source):
 
 
 def analyze(db, source):
+    """Return (whether the model was there, how many of its answers come later)."""
     collect(db, source)
     detect_topics(db, source)
     remember_today(db, source / "repos")
     check_all(db, source / "repos")
     classify_all(db, source)
-    model_ready = (understand_all(db, source) and read_statements(db, source)
+    later = []
+    model_ready = (understand_all(db, source, later=later) and read_statements(db, source)
                    and read_personal(db, source)
-                   and fill_gaps(db, source))
+                   and fill_gaps(db, source, later=later))
     decide_all(db, source)
-    return model_ready
+    return model_ready, len(later)
 
 
-def watch(source, notice, every=5, keep_going=lambda: True, shared=True):
-    """Update after every merge, and pass each noticed change to notice().
+def watch(source, notice, every=5, keep_going=lambda: True, shared=True, slack_every=EVERY):
+    """Update after every merge and new Slack messages, and pass each noticed change to notice().
 
     shared: another Lore may use the same database, so stop when the code is newer than this one.
 
@@ -181,6 +197,10 @@ def watch(source, notice, every=5, keep_going=lambda: True, shared=True):
         if shared and code_version() != RUNNING:
             notice(now(), "Lore itself was updated. Start it again to continue.")
             return
+        try:
+            read_when_due(source, slack_every)
+        except (SlackProblem, OSError, ValueError) as problem:
+            notice(now(), f"Slack was not read, will try again: {problem}")
         try:
             db, model_ready = prepare(source)
             if not model_ready:
@@ -195,4 +215,7 @@ def watch(source, notice, every=5, keep_going=lambda: True, shared=True):
         except (OSError, ValueError, sqlite3.Error) as problem:
             # A file may be half written. Try again next time.
             notice(now(), f"Update failed, will try again: {problem}")
-        time.sleep(wait)
+        time.sleep(every)
+        until = time.monotonic() + wait - every
+        while time.monotonic() < until and keep_going():  # a long wait must not hold back whoever stops it
+            time.sleep(1)

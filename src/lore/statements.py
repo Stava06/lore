@@ -9,9 +9,9 @@ import json
 import re
 from urllib.error import URLError
 
-from lore.collect import read_json
 from lore.corrections import may_speak_for
-from lore.model import ask
+from lore.model import NotYet, ask
+from lore.slack import read_threads
 from lore.understand import MODEL, squeeze
 
 SYSTEM = """You read one Slack conversation and find whether someone says which team
@@ -105,7 +105,7 @@ def read_statements(db, source, model=MODEL):
     teams = [row[0] for row in db.execute(
         "SELECT DISTINCT team FROM people WHERE active = 1 AND team IS NOT NULL ORDER BY team")]
 
-    for thread in read_json(source / "slack.json"):
+    for thread in read_threads(source):
         if not worth_reading(thread, services, teams):
             continue
         question = json.dumps([model, SYSTEM, services, teams, people, thread])
@@ -114,6 +114,8 @@ def read_statements(db, source, model=MODEL):
         if saved is None:
             try:
                 answer = read_thread(model, thread, services, teams, people)
+            except NotYet:
+                continue
             except (URLError, TimeoutError):
                 return False
             db.execute("INSERT INTO model_answers VALUES (?, 'statement', ?)",
@@ -124,8 +126,11 @@ def read_statements(db, source, model=MODEL):
         if found:
             service, team, kind, person, quote = found
             counts = kind == "states" and may_speak_for(db, person, team)
+            # A late reply is as new as the reply, not as the conversation.
+            day = next(m.get("date", thread["date"]) for m in thread["messages"]
+                       if m["by"] == person and squeeze(quote) in squeeze(m["text"]))
             db.execute("INSERT INTO statements VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-                       (service, team, kind, person, thread["date"], thread["channel"],
+                       (service, team, kind, person, day, thread["channel"],
                         quote, counts))
         db.commit()
     return True

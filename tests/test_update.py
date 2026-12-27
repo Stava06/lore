@@ -34,7 +34,7 @@ class UpdateTest(unittest.TestCase):
         folder = tempfile.TemporaryDirectory()
         self.addCleanup(folder.cleanup)
         self.source = Path(folder.name) / "build"
-        shutil.copytree(ROOT / "build", self.source, ignore=shutil.ignore_patterns("lore.*"))
+        shutil.copytree(ROOT / "build", self.source, ignore=shutil.ignore_patterns("lore.*", "slack_*", "slack.status"))
         for target, options in (("lore.understand.understand", {"side_effect": fake_model}),
                                 ("lore.statements.read_thread", {"return_value": NOTHING_SAID}),
                                 ("lore.gaps.ask", {"side_effect": no_reason})):
@@ -64,7 +64,7 @@ class UpdateTest(unittest.TestCase):
         self.move_billing()
         updated = self.tables(self.prepare())
         fresh = self.source.parent / "fresh"
-        shutil.copytree(self.source, fresh, ignore=shutil.ignore_patterns("lore.*"))
+        shutil.copytree(self.source, fresh, ignore=shutil.ignore_patterns("lore.*", "slack_*", "slack.status"))
         self.assertEqual(updated, self.tables(self.prepare(fresh)))
 
     def test_an_update_reads_only_the_new_commit(self):

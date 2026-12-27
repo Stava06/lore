@@ -5,7 +5,8 @@ import json
 from urllib.error import URLError
 
 from lore.collect import pr_number, read_json
-from lore.model import ask
+from lore.model import NotYet
+from lore.model import ask_about_code as ask
 from lore.repos import git
 
 MODEL = "qwen3:8b"  # chosen in docs/decisions.md, number 11
@@ -88,14 +89,15 @@ def case_texts(case):
 
 
 def unclear_cases(db, source):
-    """Yield every unclear row with what the model may read about it."""
+    """Yield every unclear row with what the model may read about it. People whom HR does not know are skipped."""
     commits = {(service, pr_number(title)): commit for service, title, commit in
                db.execute("SELECT service, title, hash FROM commits")}
     prs = {(pr["service"], pr["number"]): pr for pr in read_json(source / "pull_requests.json")}
     tickets = {ticket["id"]: ticket for ticket in read_json(source / "tickets.json")}
 
     rows = db.execute("""
-        SELECT rowid, service, pr, person_id, part FROM involvement WHERE kind = 'unclear'
+        SELECT rowid, service, pr, person_id, part FROM involvement
+        WHERE kind = 'unclear' AND person_id IN (SELECT id FROM people)
     """).fetchall()
     for row, service, number, who, part in rows:
         if (service, number) not in commits:
@@ -107,8 +109,11 @@ def unclear_cases(db, source):
             tickets.get(pr["ticket"]), comments if part == "reviewer" else None)
 
 
-def understand_all(db, source, model=MODEL):
-    """Return False if the model could not be reached. Those cases stay unclear."""
+def understand_all(db, source, model=MODEL, later=None):
+    """Return False if the model could not be reached. Those cases stay unclear.
+
+    later: a list that collects the cases whose answer comes later.
+    """
     for row, (_, _, part), case in unclear_cases(db, source):
         question = json.dumps([model, SYSTEM, KINDS, part, case])
         key = hashlib.sha256(question.encode()).hexdigest()
@@ -116,6 +121,10 @@ def understand_all(db, source, model=MODEL):
         if saved is None:
             try:
                 saved = understand(model, part, case)
+            except NotYet:
+                if later is not None:
+                    later.append(row)
+                continue
             except (URLError, TimeoutError):
                 return False
             db.execute("INSERT INTO model_answers VALUES (?, ?, ?)", (key, *saved))

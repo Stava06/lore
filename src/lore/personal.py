@@ -9,9 +9,9 @@ import json
 import re
 from urllib.error import URLError
 
-from lore.collect import read_json
-from lore.model import ask
+from lore.model import NotYet, ask
 from lore.ownership import EVIDENCE, manager_to_ask
+from lore.slack import read_threads
 from lore.understand import MODEL
 
 SYSTEM = """You read one Slack message. The writer says something about their own
@@ -75,7 +75,7 @@ def read_personal(db, source, model=MODEL):
     """Return False if the model could not be reached."""
     here = {who for who, in db.execute("SELECT id FROM people WHERE active = 1")}
     services = [service for service, in db.execute("SELECT id FROM services ORDER BY id")]
-    for thread in read_json(source / "slack.json"):
+    for thread in read_threads(source):
         for message in thread["messages"]:
             text = message["text"]
             if message["by"] not in here or not worth_reading(text, services):
@@ -86,12 +86,15 @@ def read_personal(db, source, model=MODEL):
             if saved is None:
                 try:
                     saved = (read_message(model, text, service),)
+                except NotYet:
+                    continue
                 except (URLError, TimeoutError):
                     return False
                 db.execute("INSERT INTO model_answers VALUES (?, ?, 'personal')", (key, saved[0]))
             if saved[0] in ("stopped", "started"):
                 db.execute("INSERT INTO personal VALUES (?, ?, ?, ?, ?, ?)",
-                           (service, message["by"], saved[0], thread["date"], thread["channel"], text))
+                           (service, message["by"], saved[0],
+                            message.get("date", thread["date"]), thread["channel"], text))
     db.commit()
     return True
 

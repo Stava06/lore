@@ -315,3 +315,30 @@ Now the answers that the model gave for the small company are saved in `company/
 - **A cloud model was the other choice.** It needs a key and a payment, which is only a different barrier
 
 Free questions are still possible without the model through Claude Code, after `uv run python company/build.py --saved`. Claude understands the question, and Lore gives the facts.
+
+## 36. Slack is copied, not asked on every question
+`lore slack connect` reads the chosen channels through Slack's API and keeps a copy next to the other sources. Everything after that is the same as for the Slack file: the same rules, model and checks.
+
+- **Only named public channels.** Someone must name the channel, and invite Lore to it. The app has no permission to write or to read private channels
+- **People are matched by email, never by name.** Anyone can choose a name in Slack, and a statement can change which team is responsible. Without a match the message is shown, but decides nothing
+- **An account can be linked to a person by hand**, when HR has another email, or to try Lore with the invented company and a real Slack. Like `--as`, this believes whoever runs the command, and all messages of the account count as that person's
+- **A copy, read every 10 minutes.** Answers stay fast and work without Slack. Every answer says when Slack was last read, and what went wrong since
+- **A reply counts from its own day**, not from the day the conversation began
+- **Deleted messages leave the copy** at the next reading, and so does everything older than a year. Quotes that Lore already used can stay in its database
+- **Limits.** Messages that answer each other without a thread are read as separate conversations. A reply that is edited is noticed only when the conversation gets another reply. Messages from bots are skipped
+
+## 37. Only the code changes, the company stays the same
+The user chooses where the code comes from: the invented services, or a real project on GitHub. A real project answers the doubt that the code was made to fit Lore.
+
+At first the real project was a separate page, without teams or Slack. That showed less of Lore, not more. In a real company Git is one source among several, so now only that source is replaced.
+
+- **From GitHub:** the code, pull requests and reviews. A linked issue becomes part of the description
+- **The same in both cases:** people, HR list, Slack (also a real one that is connected), tickets, documents and access lists
+- **The invented developers play the most active contributors.** The six people in the engineering teams get the work of the six most active contributors. Two contributors who often work in the same folders become one team. Once chosen, this stays
+- **Nobody real is shown by name.** Work of other contributors stays in the code history, as "outside contributor". So the page can show that someone leaves, without saying it about a real person
+- **Lore looks for new pull requests every minute.** It asks GitHub only for the newest commit, and downloads only what is new. The folders that count as services stay the same
+- **Rules answer first, and the model reads the rest in the background.** Its answers are kept on this computer, so the next start is fast
+
+### Limits
+- The teams and the people are not those of the project, so an answer here says nothing about who really owns the code. That is measured apart, in [open source](open-source.md)
+- The invented tickets and documents are about other services, so they rarely explain a change in the real code

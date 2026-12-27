@@ -11,6 +11,7 @@ from lore.gaps import shown_reason
 from lore.overview import knowledge_at_risk, says
 from lore.ownership import active_teams
 from lore.personal import said_about_themselves, stepped_back
+from lore.slack import read_threads
 from lore.statements import shown
 
 SKIP = {"the", "and", "for", "how", "who", "what", "why", "with", "does", "was", "are"}
@@ -144,7 +145,7 @@ def talked_about(db, source, who):
     """Slack conversations that name a service, with what this person wrote, newest first."""
     services = [service for service, in db.execute("SELECT id FROM services ORDER BY id")]
     found = []
-    for thread in read_json(source / "slack.json"):
+    for thread in read_threads(source):
         wrote = [message["text"] for message in thread["messages"] if message["by"] == who]
         text = " ".join(message["text"] for message in thread["messages"])
         about = [service for service in services if says(text, service)]
@@ -303,7 +304,7 @@ def current_state(db, source):
 
 def what_happened(db, source, about, model_ready=True):
     found, exact = find_pull_requests(db, about)
-    threads = read_json(source / "slack.json")
+    threads = read_threads(source)
     names = dict(db.execute("SELECT id, name FROM people"))
     pull_requests = {(pr["service"], pr["number"]): pr
                      for pr in read_json(source / "pull_requests.json")}
