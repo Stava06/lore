@@ -27,7 +27,8 @@ from merge import merge
 
 from demo import MESSAGE, build_company, merge_billing, merge_quiet_hours, set_who_works_here, write_in_slack
 
-from lore.answers import KNOWS, current_state, key_words, known_services, responsible_team, who_knows, work_of
+from lore.answers import (KNOWS, asked_for, current_state, key_words, known_services, responsible_team, talked_about,
+                          who_asked, who_knows, work_of)
 from lore.changes import recent
 from lore.collect import read_json
 from lore.gaps import shown_reason
@@ -46,6 +47,7 @@ MERGES = {"merge": "chat-api", "billing": "billing-api"}  # what happened, and i
 LONGEST_FILE = 5000
 LATEST = 5  # changes of one person in an answer
 MOST_KNOWN = 3  # services in the summary of one person
+MOST_ASKED = 2  # tickets in the summary of one person
 CHANGES = r"\b(chang\w*|did|done|lately|latest|recent\w*|last|new|merged?|commits?|history)\b"
 LONGEST = 300  # characters in one question
 
@@ -338,9 +340,10 @@ def about_person(db, source, name, latest=False):
     who, role, active, team = db.execute(
         "SELECT id, role, active, team FROM people WHERE name = ?", (name,)).fetchone()
     did, first = work_of(db, who), name.split()[0]
+    asks, talks = asked_for(db, source, who), talked_about(db, source, who)
     text = f"{role} in the {team} team." if active else f"{role}. Has left the company, so do not wait for an answer."
     if not did:
-        text += " I found no work in pull requests."
+        text += " I found no work of theirs in the code."
     if latest and did:
         more = f" The latest {LATEST} of {len(did)} changes." if len(did) > LATEST else ""
         return {"title": name, "text": text + more,
@@ -356,6 +359,13 @@ def about_person(db, source, name, latest=False):
         small = {item["what"] for item in did} <= {"approved_only", "cleaned_up"}
         lines.append("Only approved or cleaned up changes, so may not know the details" if small
                      else "Took part in changes, but it is not clear what they understand")
+    lines += [f"Asked for \"{ask['title']}\" ({ask['ticket']})" for ask in asks[:MOST_ASKED]]
+    if len(asks) > MOST_ASKED:
+        lines.append(f"Asked for {len(asks) - MOST_ASKED} more things")
+    if talks:
+        about = list(dict.fromkeys(service for talk in talks for service in talk["services"]))
+        lines.append(f"Talked in Slack about {join(about[:MOST_KNOWN])}"
+                     + (f" and {len(about) - MOST_KNOWN} more services" if len(about) > MOST_KNOWN else ""))
     lines += [f"Said on {said['date']} that they are {'no longer' if said['kind'] == 'stopped' else 'now'} "
               f"responsible for {service}"
               for (service, person), said in said_about_themselves(db).items() if person == who]
@@ -369,7 +379,9 @@ def about_person(db, source, name, latest=False):
         text += f" Ask what {first} changed lately to see the changes."
     shown = {item["service"] for item in services[:MOST_KNOWN]}
     return {"title": name, "text": text, "list": lines,
-            "proof": [item["source"] for item in did if item["service"] in shown and item["what"] in KNOWS][:LATEST]}
+            "proof": [item["source"] for item in did if item["service"] in shown and item["what"] in KNOWS][:LATEST]
+            + [f"{ask['ticket']}, opened by {first}" for ask in asks[:MOST_ASKED]]
+            + [f"Slack, #{talk['channel']}, {talk['date']}: “{talk['wrote'][0]}”" for talk in talks[:MOST_ASKED]]}
 
 
 def about_members(db, team):
@@ -515,18 +527,20 @@ def about_reason(db, source, change, service, system):
         SELECT title, description, ticket FROM pull_requests WHERE service = ? AND number = ?
     """, (service, int(number))).fetchone()
     subject = f"This is about the change \"{title}\" in {service}."
+    asker = who_asked(db, source, service, int(number))
+    ask_them = f" {asker[0]} asked for it, so they can tell you more." if asker and asker[1] else ""
     reason = shown_reason(db, service, int(number))
     if reason and reason["known"]:
-        return {"quote": reason["quote"], "text": subject, "proof": [f"Written in {place(reason['source'])}"]}
+        return {"quote": reason["quote"], "text": subject + ask_them, "proof": [f"Written in {place(reason['source'])}"]}
     if reason is None and (description or ticket):
         tickets = {t["id"]: t for t in read_json(source / "tickets.json")}
         texts = [description, tickets.get(ticket, {}).get("description") or tickets.get(ticket, {}).get("title")]
         text = next((t for t in texts if t), None)
         if text:
-            return {"quote": text, "text": f"{subject} This is what was written when it was made.",
+            return {"quote": text, "text": f"{subject} This is what was written when it was made.{ask_them}",
                     "proof": [f"Written in {change if text == description else ticket}"]}
     return {"title": "Not known", "text": f"{subject} Nobody wrote the reason. I searched the code history, "
-                                          "tickets, Slack and documents, and I do not guess."}
+                                          "tickets, Slack and documents, and I do not guess." + ask_them}
 
 
 def plain(db, text):

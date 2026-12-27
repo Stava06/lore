@@ -122,6 +122,10 @@ class ChatTest(unittest.TestCase):
         self.state()
         before = self.ask("changes", question="what is the latest changes of Tamar Golan?")
         self.assertIn("I found no work", before["text"])
+        daniel = self.ask("other", question="who is Daniel?")
+        self.assertEqual(daniel["list"], ['Asked for "Customers want to download their reports" (REP-12)'])
+        why = self.ask("why", change="reports-api#1", question="why was the export built?")
+        self.assertIn("Daniel Peretz asked for it", why["text"])
         story = json.loads(self.send("GET", "/api/story")[1])
         code = story["services"]["reports-api"]["export.py"] + "\n\ndef one_more():\n    return 1\n"
         with patch("lore.pipeline.code_version", return_value="newer code"):  # Lore was edited meanwhile
@@ -136,7 +140,8 @@ class ChatTest(unittest.TestCase):
                 self.assertEqual(answer["title"], "Tamar Golan", question)
                 self.assertIn('"Add one more', answer["list"][0])
         summary = self.ask("other", question="who is Tamar Golan?")
-        self.assertEqual(summary["list"], ["Knows reports-api: fixed it"])
+        self.assertEqual(summary["list"], ["Knows reports-api: fixed it", 'Asked for "Replace legacy-auth with Keycloak" (IDN-4)',
+                                           "Talked in Slack about organizations-api"])
         self.assertNotIn("Add one more", json.dumps({**summary, "steps": []}))
         later = self.ask("changes", question="what did she change?", before=summary["about"])
         self.assertIn('"Add one more', later["list"][0])
