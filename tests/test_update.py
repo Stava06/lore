@@ -137,7 +137,7 @@ class UpdateTest(unittest.TestCase):
         def ask():
             db, ready, problem = pipeline.prepare_to_answer(self.source)
             self.addCleanup(db.close)
-            return [who_is(db, self.source, "Maya", ready), who_knows(db, self.source, "keycloak", ready),
+            return [who_is(db, self.source, "Maya", True, ready), who_knows(db, self.source, "keycloak", ready),
                     company_overview(db, self.source), current_state(db, self.source)], problem
         before, problem = ask()
         self.assertIsNone(problem)

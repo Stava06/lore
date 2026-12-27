@@ -86,7 +86,7 @@ uv run python -m unittest discover tests    # run the checks
 | Tool | What it answers |
 |---|---|
 | `who_knows` | Who can explain this, and who has access |
-| `who_is` | Who a person is, what they worked on, and who is in a team |
+| `who_is` | Who a person is, what they understand, what they changed lately, and who is in a team |
 | `responsible_team` | Which team is responsible, and how we know |
 | `current_state` | Which services have moved, and which documents are out of date |
 | `what_happened` | What changed, who did what, and why |

@@ -270,7 +270,7 @@ The first version was a dashboard with all the services. People who did not buil
 ## 32. People can be found by name
 Claude Code was asked "who is Michal Arbel?" with only Lore's tools, and could not answer. Lore had the person's role, team and reviews, but every tool searched by service, feature or technology. Earlier the gap was hidden, because the assistant also read the project's files.
 
-`who_is` finds a person or a team by name. For a person it returns the role, team, manager, work with sources, access, and files that only they understand. For a team it returns the members and the services.
+`who_is` finds a person or a team by name. For a person it returns the role, team, manager, the services they understand, access, and files that only they understand. Changes are listed only when they are asked for, and only the newest, because someone can have thousands. For a team it returns the members and the services.
 
 - **Several matches are all shown**, because a first name can belong to more than one person
 - **A partly matching name is marked** as possibly someone else

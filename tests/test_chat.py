@@ -135,6 +135,14 @@ class ChatTest(unittest.TestCase):
                 answer = self.ask(kind, question=question)
                 self.assertEqual(answer["title"], "Tamar Golan", question)
                 self.assertIn('"Add one more', answer["list"][0])
+        summary = self.ask("other", question="who is Tamar Golan?")
+        self.assertEqual(summary["list"], ["Knows reports-api: fixed it"])
+        self.assertNotIn("Add one more", json.dumps({**summary, "steps": []}))
+        later = self.ask("changes", question="what did she change?", before=summary["about"])
+        self.assertIn('"Add one more', later["list"][0])
+        dana = self.ask("other", question="who is Dana?")["list"]
+        self.assertEqual(dana, ["Knows reports-api: built it, fixed it and reviewed it in depth"])
+        self.assertIn("Knows reports-api", self.ask("other", question="did Dana leave?")["list"][0])
         self.assertIn("I think you mean Tamar Golan", self.ask("other", question="and Tomer Golan?")["text"])
         self.assertEqual(self.ask("other", question="write a poem")["title"], "I cannot help with that")
 

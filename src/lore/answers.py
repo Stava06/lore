@@ -113,8 +113,32 @@ def close_names(asked, known):
             for close in difflib.get_close_matches(word, sorted(known), 1, 0.8)}
 
 
-def who_is(db, source, name, model_ready=True):
-    """Find people and teams by name. Several people can match a first name."""
+def work_of(db, who):
+    """Everything a person did in pull requests, newest first."""
+    return [{"what": kind, "service": service, "source": f"{service}#{number}", "date": date, "title": title}
+            for kind, service, number, date, title in db.execute("""
+                SELECT kind, involvement.service, pr, date, title FROM involvement
+                JOIN pull_requests ON pull_requests.service = involvement.service AND number = pr
+                WHERE person_id = ? ORDER BY date DESC, pull_requests.rowid DESC
+            """, (who,))]
+
+
+def known_services(did):
+    """The services that a person understands, best known first. Approving and cleaning up do not count."""
+    services = {}
+    for item in did:
+        if item["what"] in KNOWS:
+            services.setdefault(item["service"], []).append(item)
+    return [{"service": service, "did": sorted({item["what"] for item in items}, key=KNOWS.index),
+             "changes": len(items), "last": items[0]["date"]}
+            for service, items in sorted(services.items(), key=lambda pair: -len(pair[1]))]
+
+
+def who_is(db, source, name, with_changes=False, model_ready=True):
+    """Find people and teams by name. Several people can match a first name.
+
+    Someone can have thousands of changes, so the changes are returned only when they are asked for.
+    """
     asked = name_words(name)
     people = db.execute("SELECT id, name, role, team, active, manager FROM people ORDER BY name").fetchall()
     names = {row[0]: row[1] for row in people}
@@ -134,12 +158,9 @@ def who_is(db, source, name, model_ready=True):
     alone, _ = knowledge_at_risk(db)
     shown_people = []
     for who, full_name, role, team, active, manager in found:
-        did = [{"what": kind, "source": f"{service}#{number}", "date": date, "title": title}
-               for kind, service, number, date, title in db.execute("""
-                   SELECT kind, involvement.service, pr, date, title FROM involvement
-                   JOIN pull_requests ON pull_requests.service = involvement.service AND number = pr
-                   WHERE person_id = ? ORDER BY date DESC
-               """, (who,))]
+        did = work_of(db, who)
+        changes = {"latest_changes": did[:MAX_EVENTS],
+                   "older_changes_not_shown": len(did[MAX_EVENTS:])} if with_changes else {}
         shown_people.append({
             "name": full_name,
             "role": role,
@@ -147,8 +168,9 @@ def who_is(db, source, name, model_ready=True):
             "still_works_here": bool(active),
             "manager": names.get(manager),
             "manages": [row[1] for row in people if row[5] == who and row[4]],
-            "did": did[:MAX_EVENTS],
-            "older_work_not_shown": len(did[MAX_EVENTS:]),
+            "understands": known_services(did),
+            "took_part_in_changes": len(did),
+            **changes,
             "has_access": sorted(role for role, ids in access.items() if who in ids),
             "files_only_they_understand": alone.get(full_name, []) if active else [],
         })
