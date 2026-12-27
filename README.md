@@ -141,7 +141,7 @@ After that `lore watch` and the MCP server read Slack again every 10 minutes. A 
 - A connection to a company's own GitHub and HR system. The demo can read a public GitHub project, and `lore` itself still reads local files and repositories
 - A real sign-in. `--as` believes whoever runs the command
 - Permissions for reading. Today everyone sees everything. People should get only answers whose sources they may open
-- A measured test on a real project. The demo can read one, but how often Lore is right there is not known yet
+- An advantage on real projects. In the one that was measured, llama.cpp, Lore named a listed owner first in 12 of 22 folders. So did counting pull requests, and counting reviews too gave 15. See [open source](docs/open-source.md#results)
 - Better protection from text that tries to give the model orders
 
 ## Where things are

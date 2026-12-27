@@ -44,9 +44,7 @@ The page (`company/chat.py`) uses the same import, and shows the real contributo
 One trace cannot be removed: because GitHub asks the owners for a review, they review more. This helps Lore, and also the simple methods that count reviews.
 
 ## How it is compared
-**There are no results yet.** The first comparison is still running, and its numbers will be added here, also if Lore is not better.
-
-**These rules were written and committed before the first result was seen.**
+**These rules were written and committed before the first result was seen.** The results are below.
 
 **What is compared.** People, not teams: is the person whom Lore names one of the listed owners?
 
@@ -76,3 +74,40 @@ Equal counts are ordered by login, for all methods.
 - Rules alone, without the model: all 500, and also the same 250
 
 Lore is not changed after seeing the results. If something has to be corrected, both numbers are reported.
+
+## Results
+**Lore was not better than counting.** By the rule above there is no proven difference between Lore and the simple methods, and one simple method had more right answers.
+
+With the local model, on the newest 250 pull requests. 22 of the 36 areas could be measured.
+
+| | Lore | Most pull requests | Took part most often | Most active in the project |
+|---|---|---|---|---|
+| The first name is a listed owner | 12 | 12 | **15** | 8 |
+| An owner among the first three | 17 | 16 | **18** | 9 |
+| An owner anywhere in the list | 18 | 18 | 21 | 22 |
+| Only Lore is right | | 1 | 2 | 7 |
+| Only this method is right | | 1 | 5 | 3 |
+| Chance (below 0.05 is a proven difference) | | 1.0 | 0.45 | 0.34 |
+
+**One responsible person.** Lore decided in 2 areas, and both were right. In the other 20 it said that it is not settled.
+
+**Rules alone, without the model:**
+
+| The first name is a listed owner | Areas | Lore | Most pull requests | Took part most often |
+|---|---|---|---|---|
+| The same 250 pull requests | 22 | 9 | 12 | 15 |
+| All 500 | 26 | 10 | 15 | **22** |
+
+On all 500, "took part most often" was right in 12 areas where Lore was wrong, and never the other way round (chance 0.0005). Here Lore without the model is clearly worse. In 8 of the 26 areas it named nobody, because unclear cases are not counted.
+
+### What this means
+- **Reading what people did gave no advantage here.** It does not name a listed owner more often than counting pull requests
+- **The model helps the rules:** 12 areas instead of 9 on the same pull requests. The rules alone were not better than any count of work in the area
+- **A possible reason:** Lore ignores a short approval, and "took part most often" counts it. In this project a short approval may be a sign of an owner. GitHub also asks the listed owners for a review, so this method gets help from the list itself. This was not tested
+- **Lore says little when it is not sure.** Two right decisions of two are too few to say how often it is right
+
+### Limits
+- One project, and 22 areas. A small difference cannot be seen
+- A listed owner is not always the person who can explain the code best. Who can explain it was not measured
+- Only teams of one person were tested, without tickets from a company, Slack or an ownership record
+- Lore was not changed after the results. A change, such as counting approvals a little, must be tested on another project

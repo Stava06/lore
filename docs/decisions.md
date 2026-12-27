@@ -349,3 +349,10 @@ Two earlier versions were wrong. First, the real project was a separate page wit
 - With few pull requests, Lore knows only what happened lately. Somebody who built a folder years ago does not appear
 - Lore is not shown the project's own list of owners. How often it agrees with that list is measured apart, in [open source](open-source.md)
 - The invented tickets, documents and Slack messages are about other services, so they rarely explain a change in the real code
+
+## 38. The first test on a real project showed no advantage
+Lore named a listed owner of llama.cpp first in 12 of 22 folders. Counting pull requests gave the same 12, and counting every review too gave 15. The rules of the test were written before the result, and Lore was not changed after it. Numbers and limits are in [open source](open-source.md#results).
+
+- **What we do not say any more:** that understanding the work finds the right person better than counting. It was not shown
+- **What was not tested:** noticing a change without a question, access that stayed after someone left, and remembering what people decided. A count of pull requests does not do these, but that they help people is not proven either
+- **Next:** test on another project whether a short approval should count a little
