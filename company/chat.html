@@ -103,7 +103,7 @@ async function refresh() {
 function draw() {
   const locked = !state?.ready || waiting || acting;
   $("status").textContent = !state?.ready ? `Reading the company for the first time, ${Math.round((Date.now() - began) / 1000)} s`
-    : state.to_read && !state.saved_answers ? state.up_to_date ? `Up to date. The model has ${state.to_read} cases left to read` : "Something changed. Reading it"
+    : state.to_read && !state.saved_answers ? state.up_to_date ? `Up to date. The local model still reads ${state.to_read} unclear cases, about ${state.minutes} minute${state.minutes === 1 ? "" : "s"}` : "Something changed. Reading it"
     : (state.up_to_date ? "Up to date" : "Something changed. Reading it") + (state.saved_answers ? isReal() ? ". Rules only, no model here" : ". Using saved model answers" : "");
   $("form").hidden = !!state?.saved_answers && !isReal();
   $("no-model").hidden = !state?.saved_answers || isReal();

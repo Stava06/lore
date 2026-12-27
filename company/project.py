@@ -6,7 +6,6 @@ The invented people stay next to them, with their Slack, tickets, documents and 
 sources/github.py does the import, and only reads. Everything stays in build-github/, which is not in Git.
 """
 
-import hashlib
 import json
 import os
 import re
@@ -18,9 +17,13 @@ import time
 from pathlib import Path
 from urllib.error import URLError
 
+from saved import key_of
+
 from lore.collect import read_json
+from lore.gaps import JUDGE, MATCH, PICK
 from lore.model import NotYet
-from lore.pipeline import only_one_writer
+from lore.pipeline import last_update, only_one_writer
+from lore.understand import SYSTEM
 
 ROOT = Path(__file__).parent.parent
 FOLDER = ROOT / "build-github"
@@ -29,6 +32,9 @@ NAME = re.compile(r"[A-Za-z0-9][\w.-]*/[A-Za-z0-9_.-]*[A-Za-z0-9_-]")
 SUGGESTED = "ggml-org/llama.cpp"
 SIZES = (50, 100, 250)  # pull requests
 LOOK_EVERY = 60  # seconds between two looks for new pull requests
+PORTION = 8  # answers of the model between two updates of the map
+REASONS = (PICK, JUDGE, MATCH)
+WHO_DID_WHAT = SYSTEM.split("{")[0]
 SIGNED = re.compile(r"^\s*(co-authored|signed-off|reviewed|reported|suggested|acked|tested)-by:.*$", re.I | re.M)
 
 
@@ -151,14 +157,16 @@ def while_needed(ask, needed):
 class Reading:
     """The model reads the old code in the background, while Lore already answers from what it knows.
 
-    A project has hundreds of unclear cases, and each takes seconds. Without this, a new Slack message
-    would wait until all of them are read. The answers are kept, so the next start does not ask again.
+    A project has hundreds of unclear cases, and each takes about ten seconds. Without this, the map and
+    a new Slack message would wait until all of them are read. Every answer is kept, so it is asked only once.
     """
 
     def __init__(self, file, source, ask):
         self.file, self.source, self.ask = file, source, ask
         self.known, self.fresh, self.waiting = {}, {}, {}
         self.urgent = 0  # questions from Slack and from people, which go first
+        self.pace = 10  # seconds for one answer, until it is measured
+        self.writing = threading.Lock()
         for line in file.read_text(encoding="utf-8").splitlines() if file.exists() else []:
             try:
                 key, answer = json.loads(line)
@@ -167,7 +175,7 @@ class Reading:
             self.known[key] = answer
 
     def answer(self, *question):
-        key = hashlib.sha256(json.dumps(question).encode()).hexdigest()
+        key = key_of(*question)
         if key in self.known:
             return self.known[key]
         if key not in self.fresh:
@@ -175,30 +183,53 @@ class Reading:
         raise NotYet
 
     def ask_first(self, *question):
-        self.urgent += 1
-        try:
-            return self.ask(*question)
-        finally:
-            self.urgent -= 1
+        """For Slack and for people. The very first reading does not wait even for these, so the map comes at once."""
+        key = key_of(*question)
+        if key not in self.known and key not in self.fresh:
+            if not last_update(self.source / "lore.db"):
+                return self.answer(*question)
+            self.urgent += 1
+            try:
+                self.keep(key, self.ask(*question), self.known)
+            finally:
+                self.urgent -= 1
+        return self.known[key] if key in self.known else self.fresh[key]
+
+    def keep(self, key, answer, where):
+        where[key] = answer
+        self.waiting.pop(key, None)
+        with self.writing, open(self.file, "a", encoding="utf-8") as saved:
+            saved.write(json.dumps([key, answer], ensure_ascii=False) + "\n")
+
+    def next(self):
+        """Slack first, then who did what, because the map shows it. The reasons for changes come last."""
+        def rank(key):
+            asks = self.waiting.get(key, ("", ""))[1]
+            return 0 if asks in REASONS else 1 if asks.startswith(WHO_DID_WHAT) else 2
+        return max(reversed(list(self.waiting)), key=rank)  # the last one asked is about the newest work
 
     def run(self, needed):
         while needed():
             if self.urgent or not self.waiting:
                 time.sleep(0.5)
                 continue
-            key, question = self.waiting.popitem()  # the last one asked is about the newest work
+            key = self.next()
+            question, began = self.waiting.get(key), time.monotonic()
+            if question is None:
+                continue  # it was just answered for somebody who asked
             try:
                 answer = self.ask(*question)
             except (URLError, TimeoutError, ValueError):
-                self.waiting[key] = question
                 time.sleep(5)
                 continue
-            self.fresh[key] = answer
-            with open(self.file, "a", encoding="utf-8") as saved:
-                saved.write(json.dumps([key, answer], ensure_ascii=False) + "\n")
-            # Lore decides everything again after each portion, so the portions grow.
-            if needed() and (not self.waiting or len(self.fresh) >= max(5, len(self.known) // 3)):
+            self.pace += (time.monotonic() - began - self.pace) / 10
+            self.keep(key, answer, self.fresh)
+            if needed() and (not self.waiting or len(self.fresh) >= PORTION):
                 self.hand_over()
+
+    def left(self):
+        """How many answers are missing, and about how many minutes they take."""
+        return len(self.waiting), max(1, round(len(self.waiting) * self.pace / 60))
 
     def hand_over(self):
         """Lore notices the new file, like any other change in its sources."""

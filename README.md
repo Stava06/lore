@@ -36,7 +36,7 @@ ollama pull qwen3:8b
 | Slack, tickets, documents, access | An invented company | The same invented company, next to the project |
 | Needs | Nothing more | [`gh`](https://cli.github.com), signed in |
 
-Write any public `owner/name`, or use the suggested [llama.cpp](https://github.com/ggml-org/llama.cpp). Rules answer within seconds, and the local model reads the unclear cases in the background, which can take many minutes. Lore only reads from GitHub. The names and the results stay on your computer, and the invented people never get credit for real work. More in [open source](docs/open-source.md).
+Write any public `owner/name`, or use the suggested [llama.cpp](https://github.com/ggml-org/llama.cpp). Rules answer within seconds, and the local model reads the unclear cases in the background, which takes about half an hour the first time for 50 pull requests. Its answers are kept, so the next start is fast. Lore only reads from GitHub. The names and the results stay on your computer, and the invented people never get credit for real work. More in [open source](docs/open-source.md).
 
 The two commands above build a small company in a temporary folder. In it, Lore:
 

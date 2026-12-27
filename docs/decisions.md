@@ -339,9 +339,12 @@ Two earlier versions were wrong. First, the real project was a separate page wit
 - **"What if this person left?" is a test on this computer.** Nothing is sent anywhere
 - **Names stay on this computer.** The import is not in Git. Lines with email addresses, like "Co-authored-by", are removed
 - **Lore looks for new pull requests every minute.** It asks GitHub only for the newest commit, and downloads only what is new. The folders that count as services stay the same
-- **Rules answer first, and the model reads the rest in the background.** Its answers are kept on this computer, so the next start is fast
+- **The map never waits for the model.** Rules answer first, in about ten seconds. The model reads the rest in the background: first new Slack messages, then who did what, and the reasons for changes last. The map is updated after every 8 answers
+- **No question is asked twice.** The model's answers are kept on this computer. For the invented company, the answers saved for people without a model are used too, because the same model gives the same answer
+- **The questions that the page offers need no model,** because they use exact names
 
 ### Limits
+- The first reading by the model is slow: about ten seconds for each unclear case, so about half an hour for 50 pull requests of llama.cpp. It happens once
 - With few pull requests, Lore knows only what happened lately. Somebody who built a folder years ago does not appear
 - Lore is not shown the project's own list of owners. How often it agrees with that list is measured apart, in [open source](open-source.md)
 - The invented tickets, documents and Slack messages are about other services, so they rarely explain a change in the real code

@@ -16,6 +16,7 @@ sys.path.insert(0, str(ROOT / "company"))
 
 import chat  # noqa: E402
 import project  # noqa: E402
+import saved  # noqa: E402
 from demo import build_company, set_who_works_here  # noqa: E402
 
 from lore.answers import responsible_team  # noqa: E402
@@ -204,13 +205,44 @@ class ProjectTest(unittest.TestCase):
         source, file = self.company(), self.code / "answers.jsonl"
         reading = project.Reading(file, source, lambda *question: {"kind": question[0]})
         with self.assertRaises(NotYet):
-            reading.answer("one")
+            reading.answer("one", "")
         turns = iter([True, True, False])
         reading.run(lambda: next(turns))
-        self.assertEqual(reading.answer("one"), {"kind": "one"})
+        self.assertEqual(reading.answer("one", ""), {"kind": "one"})
+        self.assertEqual(reading.left()[0], 0)
         self.assertTrue((source / "read_by_model.json").exists())
         file.write_text(file.read_text() + '["half a li')
-        self.assertEqual(project.Reading(file, source, None).answer("one"), {"kind": "one"})
+        self.assertEqual(project.Reading(file, source, None).answer("one", ""), {"kind": "one"})
+
+    def test_what_the_map_shows_is_read_before_the_reasons(self):
+        reading = project.Reading(self.code / "answers.jsonl", self.company(), None)
+        for name, system in (("who", project.SYSTEM.format(part="author", kinds="")), ("why", project.PICK),
+                             ("slack", "Who is responsible?")):
+            with self.assertRaises(NotYet):
+                reading.answer(name, system)
+        order = []
+        while reading.waiting:
+            order.append(reading.waiting.pop(reading.next())[0])
+        self.assertEqual(order, ["slack", "who", "why"])
+
+    def test_the_first_reading_waits_for_nothing_and_later_slack_is_asked_at_once_and_kept(self):
+        source, file, asked = self.company(), self.code / "answers.jsonl", []
+        reading = project.Reading(file, source, lambda *question: asked.append(question) or {"kind": "none"})
+        with self.assertRaises(NotYet):
+            reading.ask_first("message", "")
+        self.assertEqual(asked, [])
+        with patch.object(project, "last_update", return_value=("version", "time")):
+            self.assertEqual(reading.ask_first("message", ""), {"kind": "none"})
+            self.assertEqual(reading.ask_first("message", ""), {"kind": "none"})
+        self.assertEqual(len(asked), 1)
+        self.assertEqual(reading.left()[0], 0)
+        self.assertEqual(project.Reading(file, source, None).answer("message", ""), {"kind": "none"})
+
+    def test_an_answer_that_the_model_already_gave_is_not_asked_again(self):
+        with patch.object(saved, "FILE", self.root / "saved.json"), patch.object(saved, "plain_git"):
+            saved.FILE.write_text(json.dumps({saved.key_of("old"): {"n": 1}}))
+            find = saved.saved_first(lambda *question: {"n": 2})
+        self.assertEqual((find("old"), find("new")), ({"n": 1}, {"n": 2}))
 
     def test_another_code_stops_the_reading(self):
         with self.assertRaises(URLError):

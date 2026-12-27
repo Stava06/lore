@@ -899,7 +899,7 @@ def route_by_names(db, question, before=None):
         asked["kind"] = "attention"
     elif re.search(CHANGES, text):
         asked["kind"] = "changes"
-    asked["steps"] = [("code", "Looked for exact names and simple words, because the local model is not running")]
+    asked["steps"] = [("code", "Looked for exact names and simple words. This question needed no model")]
     return asked
 
 
@@ -913,7 +913,7 @@ class Show:
         self.connected = connected  # the folder whose Slack connection is used too
         self.saved_answers = saved_answers  # the model is not here, so nothing new can be read
         self.lock = threading.RLock()
-        self.folder = self.watcher = None
+        self.folder = self.watcher = self.reading = None
         self.restart()
 
     def restart(self):
@@ -928,11 +928,13 @@ class Show:
             self.running = running = threading.Event()
             running.set()
             model.answer_from, model.answer_about_code = project.while_needed(self.ask_model, running.is_set), None
+            self.reading = None
             if self.code:
                 code = project.folder_of(self.code, self.projects.root)
                 project.put_code(self.source, code)
                 reading = project.Reading(code / "answers.jsonl", self.source, model.answer_from)
                 model.answer_about_code = reading.answer
+                self.reading = None if self.saved_answers else reading
                 if self.saved_answers:
                     model.answer_from = project.not_yet
                 else:
@@ -987,6 +989,8 @@ class Show:
                       "merged": self.merged, "written": self.written, "message": MESSAGE, "noticed": [],
                       "code": self.code, "projects": self.projects.state(), "slack": slack.status(self.source),
                       "to_read": answers_to_come(self.source / "lore.db")}
+            if self.reading:
+                result["to_read"], result["minutes"] = self.reading.left()
             db = self.open()
             if db:
                 result["noticed"] = [plain(db, item["change"]) for item in reversed(recent(db, 50))]
@@ -1001,7 +1005,8 @@ class Show:
         if db is None:
             return {"title": "One moment", "text": "I am still reading the company for the first time."}
         try:
-            by_names = self.code and self.saved_answers
+            # The questions that the page offers use exact names, so they need no model.
+            by_names = self.code and (self.saved_answers or question in questions_about(db))
             answer = reply(db, source, question[:LONGEST], before, route_by_names if by_names else route)
             if last_update(source / "lore.db")[0] != sources_version(source):
                 answer["text"] = f"{answer.get('text', '')} I am still reading the last change, so ask again in a moment.".strip()
@@ -1202,6 +1207,8 @@ def main():
     if saved_answers:
         saved.use_saved_answers()
         print(f"Using answers that the model {MODEL} gave earlier. {NEEDS_MODEL}")
+    else:
+        model.answer_from = saved.saved_first(model.answer_from)
     if connected:
         print("Your connected Slack is read too. Whoever sees the page can see quotes from it.")
     show = Show(saved_answers, CONNECTED if connected else None, code=project.last_choice())
