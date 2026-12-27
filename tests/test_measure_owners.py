@@ -1,5 +1,8 @@
+import sqlite3
 import sys
+import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "sources"))
@@ -43,6 +46,19 @@ class AnswerKeyTest(unittest.TestCase):
         self.assertIsNone(measure.listed_owners(["src/web/a.js"], self.rules))
         self.assertIsNone(measure.listed_owners(["src/free/a.c"], self.rules))
         self.assertIsNone(measure.listed_owners([], self.rules))
+
+
+class InterruptedRunTest(unittest.TestCase):
+    def test_the_answers_of_the_model_are_kept(self):
+        with tempfile.TemporaryDirectory() as folder:
+            source = Path(folder)
+            for answer in ("kept", "from an older draft"):
+                with closing(sqlite3.connect(source / "lore.db.next")) as db, db:
+                    db.execute("CREATE TABLE model_answers (reason TEXT)")
+                    db.execute("INSERT INTO model_answers VALUES (?)", (answer,))
+                measure.keep_answers(source)
+            with closing(sqlite3.connect(source / "lore.db")) as db:
+                self.assertEqual(db.execute("SELECT reason FROM model_answers").fetchall(), [("kept",)])
 
 
 class ComparisonTest(unittest.TestCase):
