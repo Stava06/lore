@@ -327,18 +327,24 @@ Free questions are still possible without the model through Claude Code, after `
 - **Deleted messages leave the copy** at the next reading, and so does everything older than a year. Quotes that Lore already used can stay in its database
 - **Limits.** Messages that answer each other without a thread are read as separate conversations. A reply that is edited is noticed only when the conversation gets another reply. Messages from bots are skipped
 
-## 37. Only the code changes, the company stays the same
+## 37. A real project comes with its real people
 The user chooses where the code comes from: the invented services, or a real project on GitHub. A real project answers the doubt that the code was made to fit Lore.
 
-At first the real project was a separate page, without teams or Slack. That showed less of Lore, not more. In a real company Git is one source among several, so now only that source is replaced.
+Two earlier versions were wrong. First, the real project was a separate page without Slack, which showed less of Lore. Then invented developers "played" the real contributors, and the map said that an invented person understands a real folder. That looked made up, although the work behind it was real.
 
-- **From GitHub:** the code, pull requests and reviews. A linked issue becomes part of the description
-- **The same in both cases:** people, HR list, Slack (also a real one that is connected), tickets, documents and access lists
-- **The invented developers play the most active contributors.** The six people in the engineering teams get the work of the six most active contributors. Two contributors who often work in the same folders become one team. Once chosen, this stays
-- **Nobody real is shown by name.** Work of other contributors stays in the code history, as "outside contributor". So the page can show that someone leaves, without saying it about a real person
+- **From GitHub:** the code, pull requests, reviews, and the people who did them, with their GitHub names. A linked issue becomes part of the description
+- **Next to them:** the invented people, with their HR list, Slack (also a real one that is connected), tickets, documents and access lists. They get no real work, so they have no lines on the map
+- **Lore names a person, not a team.** GitHub does not say who works together, so each contributor counts alone
+- **Nobody can write in the name of a real contributor.** Only invented people write in Slack on the page. A team that is responsible only because they said so is marked as invented
+- **"What if this person left?" is a test on this computer.** Nothing is sent anywhere
+- **Names stay on this computer.** The import is not in Git. Lines with email addresses, like "Co-authored-by", are removed
 - **Lore looks for new pull requests every minute.** It asks GitHub only for the newest commit, and downloads only what is new. The folders that count as services stay the same
-- **Rules answer first, and the model reads the rest in the background.** Its answers are kept on this computer, so the next start is fast
+- **The map never waits for the model.** Rules answer first, in about ten seconds. The model reads the rest in the background: first new Slack messages, then who did what, and the reasons for changes last. The map is updated after every 8 answers
+- **No question is asked twice.** The model's answers are kept on this computer. For the invented company, the answers saved for people without a model are used too, because the same model gives the same answer
+- **The questions that the page offers need no model,** because they use exact names
 
 ### Limits
-- The teams and the people are not those of the project, so an answer here says nothing about who really owns the code. That is measured apart, in [open source](open-source.md)
-- The invented tickets and documents are about other services, so they rarely explain a change in the real code
+- The first reading by the model is slow: about ten seconds for each unclear case, so about half an hour for 50 pull requests of llama.cpp. It happens once
+- With few pull requests, Lore knows only what happened lately. Somebody who built a folder years ago does not appear
+- Lore is not shown the project's own list of owners. How often it agrees with that list is measured apart, in [open source](open-source.md)
+- The invented tickets, documents and Slack messages are about other services, so they rarely explain a change in the real code

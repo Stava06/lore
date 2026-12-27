@@ -58,12 +58,13 @@ body.wide .column { width: min(1200px, 100% - 40px); }
 .nodes { display: grid; grid-auto-rows: minmax(0, 1fr); align-items: center; }
 .node { width: 100%; height: 54px; padding: 0 14px; border-radius: 10px; text-align: left; font-size: 17px; line-height: 1.25; display: grid; align-content: center; }
 .node small { font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.person { background: var(--board); color: #fff; border-radius: 27px; padding: 0 22px; }
+.person { background: var(--board); color: #fff; border-radius: 27px; padding: 0 12px 0 18px; }
 .person small { color: var(--on-board); }
 button.person:not(:disabled):hover { background: var(--deep); }
 .person:disabled { opacity: 1; }
 .person.gone { background: none; color: var(--quiet); box-shadow: inset 0 0 0 1.5px #a79dc6; text-decoration: line-through; }
 .person.gone small { color: var(--quiet); }
+.person span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .service { background: var(--sky); grid-template-columns: 1fr auto; column-gap: 10px; }
 .service small { color: #4f5874; grid-column: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .service em { font-style: normal; font-size: 15px; grid-row: 1 / 3; grid-column: 2; align-self: center; }
@@ -71,6 +72,7 @@ button.person:not(:disabled):hover { background: var(--deep); }
 .service.lost small { color: #fff; }
 .service.fresh { background: var(--fresh); }
 .legend { display: flex; flex-wrap: wrap; gap: 2px 24px; margin-top: 10px; font-size: 15px; color: var(--quiet); }
+.added { margin-top: 12px; font-size: 15px; color: var(--quiet); max-width: 70ch; }
 .legend i { display: inline-block; width: 30px; border-top: 4px solid; border-image: linear-gradient(90deg, var(--board), var(--sky-deep)) 1; vertical-align: middle; margin-right: 8px; }
 .legend i.thin { border-top: 2px dotted #8a7fb0; border-image: none; }
 .side h2 { font-size: 24px; line-height: 1.2; }

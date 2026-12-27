@@ -27,15 +27,16 @@ uv run python company/demo.py    # the same story in the terminal
 ollama pull qwen3:8b
 ```
 
-**Choose where the code comes from** at the top of the page. Only the code changes:
+**Choose where the code comes from** at the top of the page:
 
 | | Invented services | A real project on GitHub |
 |---|---|---|
 | Code, pull requests, reviews | Written for this demo | Real. New ones arrive by themselves, checked every minute |
-| People, HR, Slack, tickets, documents, access | The same invented company | The same invented company |
+| People on the map | Invented | The real contributors, with their GitHub names |
+| Slack, tickets, documents, access | An invented company | The same invented company, next to the project |
 | Needs | Nothing more | [`gh`](https://cli.github.com), signed in |
 
-Write any public `owner/name`, or use the suggested [llama.cpp](https://github.com/ggml-org/llama.cpp). The six invented developers play its six most active contributors, so nobody real is shown by name. Rules answer within seconds, and the local model reads the unclear cases in the background. Lore only reads from GitHub, and the result stays on your computer. More in [open source](docs/open-source.md).
+Write any public `owner/name`, or use the suggested [llama.cpp](https://github.com/ggml-org/llama.cpp). Rules answer within seconds, and the local model reads the unclear cases in the background, which takes about half an hour the first time for 50 pull requests. Its answers are kept, so the next start is fast. Lore only reads from GitHub. The names and the results stay on your computer, and the invented people never get credit for real work. More in [open source](docs/open-source.md).
 
 The two commands above build a small company in a temporary folder. In it, Lore:
 

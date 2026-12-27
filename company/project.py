@@ -1,13 +1,11 @@
 """Give the invented company the code of a real project from GitHub.
 
-Only the code changes: the repositories, the pull requests and their reviews. The people, HR list, Slack,
-tickets, documents and access lists stay those of the invented company.
+The code is real, and so are the people who wrote it: they appear with their GitHub names and what they really did.
+The invented people stay next to them, with their Slack, tickets, documents and access lists. They get no real work.
 
-The company's developers play the most active contributors, so nobody real is shown by name.
 sources/github.py does the import, and only reads. Everything stays in build-github/, which is not in Git.
 """
 
-import hashlib
 import json
 import os
 import re
@@ -16,14 +14,16 @@ import subprocess
 import sys
 import threading
 import time
-from collections import defaultdict
-from itertools import combinations
 from pathlib import Path
 from urllib.error import URLError
 
+from saved import key_of
+
 from lore.collect import read_json
+from lore.gaps import JUDGE, MATCH, PICK
 from lore.model import NotYet
-from lore.pipeline import only_one_writer
+from lore.pipeline import last_update, only_one_writer
+from lore.understand import SYSTEM
 
 ROOT = Path(__file__).parent.parent
 FOLDER = ROOT / "build-github"
@@ -32,10 +32,9 @@ NAME = re.compile(r"[A-Za-z0-9][\w.-]*/[A-Za-z0-9_.-]*[A-Za-z0-9_-]")
 SUGGESTED = "ggml-org/llama.cpp"
 SIZES = (50, 100, 250)  # pull requests
 LOOK_EVERY = 60  # seconds between two looks for new pull requests
-OUTSIDE = "outside contributor"
-# Two developers in one team play two contributors who often work in the same folders.
-PAIRS = (("ron", "omer"), ("michal", "dana"))
-ALONE = ("maya", "noa")
+PORTION = 8  # answers of the model between two updates of the map
+REASONS = (PICK, JUDGE, MATCH)
+WHO_DID_WHAT = SYSTEM.split("{")[0]
 SIGNED = re.compile(r"^\s*(co-authored|signed-off|reviewed|reported|suggested|acked|tested)-by:.*$", re.I | re.M)
 
 
@@ -63,24 +62,7 @@ def remember_choice(name, root=None):
     (root / "last_choice.txt").write_text(name or "", encoding="utf-8")
 
 
-# --- Who plays whom, and what the folders are called ---
-
-
-def choose_players(records):
-    """{login: person in the invented company}, for the most active contributors."""
-    worked, areas = defaultdict(set), defaultdict(set)
-    for pr in records:
-        for who in {pr["author"], *(review["by"] for review in pr["reviews"])}:  # an approval alone shows little
-            worked[who].add(pr["number"])
-            areas[who].add(pr["service"])
-    left = sorted(worked, key=lambda who: (-len(worked[who]), who))[:2 * len(PAIRS) + len(ALONE)]
-    players = {}
-    for pair in PAIRS:
-        if len(left) > 1:
-            best = max(combinations(left, 2), key=lambda two: len(areas[two[0]] & areas[two[1]]))
-            players.update(zip(best, pair))
-            left = [who for who in left if who not in best]
-    return players | dict(zip(left, ALONE))
+# --- What the folders are called ---
 
 
 def short_names(folders, before):
@@ -95,52 +77,57 @@ def short_names(folders, before):
     return names
 
 
-def casting(code):
-    """Read who plays whom, and add what is new. It is saved, so an update never gives a person another past."""
-    file, records = code / "casting.json", read_json(code / "lore" / "pull_requests.json")
-    saved = read_json(file) if file.exists() else {"players": choose_players(records), "names": {}}
-    saved["names"] = short_names(read_json(code / "areas.json"), saved["names"])
-    file.write_text(json.dumps(saved, indent=1), encoding="utf-8")
-    return saved
+def service_names(code):
+    """Read the short names, and add the new ones. They are saved, so an update never renames a service."""
+    file = code / "names.json"
+    names = short_names(read_json(code / "areas.json"), read_json(file) if file.exists() else {})
+    file.write_text(json.dumps(names, indent=1), encoding="utf-8")
+    return names
 
 
 # --- The company with this code ---
 
 
-def without_names(text, players, first_names, logins):
-    """Mentions of a contributor become the person who plays them, or "someone"."""
-    def person(mention):
-        login = next((login for login in logins if login.lower() == mention[1].lower()), None)
-        return mention[0] if login is None else first_names.get(players.get(login), "someone")
-    return re.sub(r"@([A-Za-z0-9-]+)", person, SIGNED.sub("", text)).strip()
+def is_real(person):
+    """A contributor of the project. GitHub names no teams, so each one counts alone, as a team of one."""
+    return person["team"] == person["id"]
 
 
-def pull_requests_of(code, players, names, first_names):
-    """The imported pull requests, as work of the invented company."""
+def add_contributors(company, contributors):
+    """Return the HR list with the real contributors in it, and {login: id in the list}."""
+    invented = [person for person in company if not is_real(person)]
+    taken = {person["id"] for person in invented}
+    ids = {person["id"]: person["id"] + "-github" * (person["id"] in taken) for person in contributors}
+    before = {person["id"]: person for person in company}  # somebody may be marked as gone on the page
+    return [*invented, *({**person, **{key: value for key, value in before.get(ids[person["id"]], {}).items()
+                                       if key in ("active", "left_in_demo")},
+                          "id": ids[person["id"]], "team": ids[person["id"]],
+                          "role": person["role"][0].upper() + person["role"][1:].replace(" seen in the imported period", " active")} for person in contributors)], ids
+
+
+def pull_requests_of(code, ids, names):
+    """The imported pull requests. A linked issue becomes part of the description."""
     issues = {issue["id"]: issue for issue in read_json(code / "lore" / "tickets.json")}
-    logins = {person["id"] for person in read_json(code / "lore" / "hr.json")}
 
     def clean(text):
-        return without_names(text, players, first_names, logins)
+        return SIGNED.sub("", text).strip()  # these lines hold email addresses
     found = []
     for pr in read_json(code / "lore" / "pull_requests.json"):
         issue = issues.get(pr["ticket"])
         about = [pr["description"], f"GitHub {issue['id']}: {issue['title']}\n{issue['description']}" if issue else ""]
         found.append({
-            **pr, "service": names[pr["service"]], "ticket": None, "title": clean(pr["title"]),
+            **pr, "service": names[pr["service"]], "ticket": None,
             "description": clean("\n\n".join(filter(None, about))),
-            "author": players.get(pr["author"], OUTSIDE),
-            "approved_by": [players[who] for who in pr["approved_by"] if who in players],
-            "reviews": [{"by": players[review["by"]], "comment": clean(review["comment"])}
-                        for review in pr["reviews"] if review["by"] in players]})
+            "author": ids[pr["author"]], "approved_by": [ids[who] for who in pr["approved_by"]],
+            "reviews": [{"by": ids[review["by"]], "comment": clean(review["comment"])} for review in pr["reviews"]]})
     return found
 
 
 def put_code(source, code):
-    """Replace the company's code with the imported code. No other source is touched."""
-    cast = casting(code)
-    names, first_names = cast["names"], {p["id"]: p["name"].split()[0] for p in read_json(source / "hr.json")}
-    pull_requests = pull_requests_of(code, cast["players"], names, first_names)
+    """Replace the company's code with the imported code, and add the people who wrote it. Nothing else is touched."""
+    names = service_names(code)
+    people, ids = add_contributors(read_json(source / "hr.json"), read_json(code / "lore" / "hr.json"))
+    pull_requests = pull_requests_of(code, ids, names)
     services = [{**service, "id": names[service["id"]]} for service in read_json(code / "lore" / "services.json")]
     draft, repos, old = source / "repos.next", source / "repos", source / "repos.old"
     for folder in (draft, old):
@@ -148,7 +135,7 @@ def put_code(source, code):
     for repo in (code / "lore" / "repos").iterdir():
         shutil.copytree(repo, draft / names[repo.name])
     with only_one_writer(source):  # Lore must not read half of it
-        for name, data in (("pull_requests.json", pull_requests), ("services.json", services)):
+        for name, data in (("pull_requests.json", pull_requests), ("services.json", services), ("hr.json", people)):
             (source / name).write_text(json.dumps(data, indent=1, ensure_ascii=False), encoding="utf-8")
         repos.rename(old)
         draft.rename(repos)
@@ -170,14 +157,16 @@ def while_needed(ask, needed):
 class Reading:
     """The model reads the old code in the background, while Lore already answers from what it knows.
 
-    A project has hundreds of unclear cases, and each takes seconds. Without this, a new Slack message
-    would wait until all of them are read. The answers are kept, so the next start does not ask again.
+    A project has hundreds of unclear cases, and each takes about ten seconds. Without this, the map and
+    a new Slack message would wait until all of them are read. Every answer is kept, so it is asked only once.
     """
 
     def __init__(self, file, source, ask):
         self.file, self.source, self.ask = file, source, ask
         self.known, self.fresh, self.waiting = {}, {}, {}
         self.urgent = 0  # questions from Slack and from people, which go first
+        self.pace = 10  # seconds for one answer, until it is measured
+        self.writing = threading.Lock()
         for line in file.read_text(encoding="utf-8").splitlines() if file.exists() else []:
             try:
                 key, answer = json.loads(line)
@@ -186,7 +175,7 @@ class Reading:
             self.known[key] = answer
 
     def answer(self, *question):
-        key = hashlib.sha256(json.dumps(question).encode()).hexdigest()
+        key = key_of(*question)
         if key in self.known:
             return self.known[key]
         if key not in self.fresh:
@@ -194,30 +183,53 @@ class Reading:
         raise NotYet
 
     def ask_first(self, *question):
-        self.urgent += 1
-        try:
-            return self.ask(*question)
-        finally:
-            self.urgent -= 1
+        """For Slack and for people. The very first reading does not wait even for these, so the map comes at once."""
+        key = key_of(*question)
+        if key not in self.known and key not in self.fresh:
+            if not last_update(self.source / "lore.db"):
+                return self.answer(*question)
+            self.urgent += 1
+            try:
+                self.keep(key, self.ask(*question), self.known)
+            finally:
+                self.urgent -= 1
+        return self.known[key] if key in self.known else self.fresh[key]
+
+    def keep(self, key, answer, where):
+        where[key] = answer
+        self.waiting.pop(key, None)
+        with self.writing, open(self.file, "a", encoding="utf-8") as saved:
+            saved.write(json.dumps([key, answer], ensure_ascii=False) + "\n")
+
+    def next(self):
+        """Slack first, then who did what, because the map shows it. The reasons for changes come last."""
+        def rank(key):
+            asks = self.waiting.get(key, ("", ""))[1]
+            return 0 if asks in REASONS else 1 if asks.startswith(WHO_DID_WHAT) else 2
+        return max(reversed(list(self.waiting)), key=rank)  # the last one asked is about the newest work
 
     def run(self, needed):
         while needed():
             if self.urgent or not self.waiting:
                 time.sleep(0.5)
                 continue
-            key, question = self.waiting.popitem()  # the last one asked is about the newest work
+            key = self.next()
+            question, began = self.waiting.get(key), time.monotonic()
+            if question is None:
+                continue  # it was just answered for somebody who asked
             try:
                 answer = self.ask(*question)
             except (URLError, TimeoutError, ValueError):
-                self.waiting[key] = question
                 time.sleep(5)
                 continue
-            self.fresh[key] = answer
-            with open(self.file, "a", encoding="utf-8") as saved:
-                saved.write(json.dumps([key, answer], ensure_ascii=False) + "\n")
-            # Lore decides everything again after each portion, so the portions grow.
-            if needed() and (not self.waiting or len(self.fresh) >= max(5, len(self.known) // 3)):
+            self.pace += (time.monotonic() - began - self.pace) / 10
+            self.keep(key, answer, self.fresh)
+            if needed() and (not self.waiting or len(self.fresh) >= PORTION):
                 self.hand_over()
+
+    def left(self):
+        """How many answers are missing, and about how many minutes they take."""
+        return len(self.waiting), max(1, round(len(self.waiting) * self.pace / 60))
 
     def hand_over(self):
         """Lore notices the new file, like any other change in its sources."""

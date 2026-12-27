@@ -212,7 +212,8 @@ class ChatTest(unittest.TestCase):
         for name, data in {
             "lore/pull_requests": [{"service": "fast-gpu", "number": 1, "date": "2026-12-01", "author": "real-ann",
                                     "title": "Add a", "description": "", "ticket": None, "approved_by": [], "reviews": []}],
-            "lore/tickets": [], "lore/hr": [{"id": "real-ann"}], "areas": {"fast-gpu": "fast-gpu"},
+            "lore/tickets": [], "lore/hr": [{"id": "real-ann", "name": "real-ann", "email": "a@users.noreply.github.com",
+                                                 "active": True, "team": "real-ann", "manager": None, "role": "contributor"}], "areas": {"fast-gpu": "fast-gpu"},
             "lore/services": [{"id": "fast-gpu", "does": "The files in fast-gpu/", "registered_owner": None}]}.items():
             (code / f"{name}.json").write_text(json.dumps(data))
         with patch("project.Projects.look", return_value=False):
@@ -226,7 +227,7 @@ class ChatTest(unittest.TestCase):
             found = json.loads(self.send("GET", "/api/map")[1])
             self.assertEqual(state["code"], "acme/engine")
             self.assertEqual([service["id"] for service in found["services"]], ["fast-gpu"])
-            self.assertEqual([person["name"] for person in found["people"]], ["Maya Levin"])
+            self.assertEqual([person["name"] for person in found["people"]], ["real-ann"])
             self.assertEqual(len(json.loads(self.send("GET", "/api/story")[1])["people"]), 10)
             self.assertIn("comes from GitHub", show.own_merge())
             self.send("POST", "/api/code", {"project": None})

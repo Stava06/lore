@@ -108,12 +108,18 @@ def read_statements(db, source, model=MODEL):
     for thread in read_threads(source):
         if not worth_reading(thread, services, teams):
             continue
-        question = json.dumps([model, SYSTEM, services, teams, people, thread])
+        # An open-source project has many people who are a team of one. Only those who appear here matter,
+        # so the question stays short, and stays the same when somebody else leaves.
+        text = " ".join(message["text"] for message in thread["messages"])
+        wrote = {message["by"] for message in thread["messages"]}
+        here = [team for team in teams if people.get(team, {}).get("team") != team or team in wrote or mentions(text, team)]
+        writers = {who: person for who, person in people.items() if person["team"] != who or who in wrote}
+        question = json.dumps([model, SYSTEM, services, here, writers, thread])
         key = hashlib.sha256(question.encode()).hexdigest()
         saved = db.execute("SELECT reason FROM model_answers WHERE key = ?", (key,)).fetchone()
         if saved is None:
             try:
-                answer = read_thread(model, thread, services, teams, people)
+                answer = read_thread(model, thread, services, here, writers)
             except NotYet:
                 continue
             except (URLError, TimeoutError):

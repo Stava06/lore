@@ -41,6 +41,17 @@ def plain_git():
     os.environ.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
 
 
+def saved_first(ask):
+    """Return ask(), but use an answer that this model already gave to exactly the same question."""
+    answers = json.loads(FILE.read_text(encoding="utf-8"))
+    plain_git()
+
+    def find(*question):
+        saved = answers.get(key_of(*question))
+        return ask(*question) if saved is None else saved
+    return find
+
+
 def use_saved_answers():
     answers = json.loads(FILE.read_text(encoding="utf-8"))
 
