@@ -23,6 +23,8 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
+from merge import merge
+
 from demo import MESSAGE, build_company, merge_billing, merge_quiet_hours, set_who_works_here, write_in_slack
 
 from lore.answers import KNOWS, current_state, key_words, responsible_team, who_knows
@@ -30,7 +32,7 @@ from lore.changes import recent
 from lore.collect import read_json
 from lore.gaps import shown_reason
 from lore.model import ask
-from lore.overview import company_overview, understood_by
+from lore.overview import company_overview, files_of, understood_by
 from lore.ownership import active_teams
 from lore.pipeline import last_update, sources_version, watch
 from lore.repos import git, merged
@@ -40,6 +42,7 @@ from lore.understand import MODEL
 PORT = 8717
 PAGE = Path(__file__).with_name("chat.html")
 MERGES = {"merge": "chat-api", "billing": "billing-api"}  # what happened, and in which service
+LONGEST_FILE = 5000
 LONGEST = 300  # characters in one question
 
 ROUTE = """You receive one question from someone who works in a company. Say what it is about.
@@ -472,6 +475,10 @@ def plain(db, text):
         return f"{match[1]} left, but still has access: {match[2]}."
     if match := re.fullmatch(r"(.+)/(.+): nobody who works here understands it now", text):
         return f"Nobody here understands {match[2]} in {match[1]} now."
+    if match := re.fullmatch(r"(.+)/(.+): no longer depends on one person", text):
+        return f"{match[2]} in {match[1]} no longer depends on one person."
+    if match := re.fullmatch(r"(.+): no longer moved \((.+)\)", text):
+        return f"{match[1]} moved back. It is no longer part of: {match[2]}."
     if match := re.fullmatch(r"(.+): responsible team changed from .+ to (.+)", text):
         if match[2] == "nobody":
             return f"{match[1]} has no responsible team now."
@@ -488,7 +495,7 @@ def sources_of(db, text):
     """Say which records are behind a saved notice."""
     if match := re.fullmatch(r"(.+) does not work here but still has access: (.+)", text):
         return [f"HR list: {match[1]} does not work here.", f"Access list: {match[1]} is still in {match[2]}."]
-    if match := re.fullmatch(r"(.+?)/(.+): (?:nobody|only) .+", text):
+    if match := re.fullmatch(r"(.+?)/(.+): (?:nobody|only|no longer depends) .+", text):
         return [f"{service}#{number}: {name} {DID[kind]}{'' if active else ', and left'}."
                 for service, number, name, kind, active in db.execute(f"""
                     SELECT DISTINCT involvement.service, involvement.pr, name, kind, active FROM changed_files
@@ -527,7 +534,30 @@ def code_of(source, service):
     return {"file": files[-1] if files else service, "lines": lines}
 
 
-def company_map(db, source, gone, since, last):
+def learned(db, source, service):
+    """What Lore decided about the author of the last merge in a service, and who decided: rules or model."""
+    last = [pr for pr in read_json(source / "pull_requests.json") if pr["service"] == service][-1]
+    row = db.execute("""
+        SELECT name, kind, reason, decided_by FROM involvement JOIN people ON people.id = person_id
+        WHERE service = ? AND pr = ? AND person_id = ?
+    """, (service, last["number"], last["author"])).fetchone()
+    if not row:
+        return None  # Lore has not read it yet
+    name, kind, why, decided_by = row
+    return {"text": f"It is not clear what {name} did here." if kind == "unclear" else f"{name} {DID[kind]}.",
+            "why": why or "", "by": "code" if decided_by == "rules" else "model",
+            "source": f"{service}#{last['number']}"}
+
+
+def story(source):
+    """Everything a person can choose from when they write their own event."""
+    return {"people": [{"id": p["id"], "name": p["name"]} for p in read_json(source / "hr.json") if p["active"]],
+            "services": {repo.name: {file: git(repo, "show", f"{merged(repo)}:{file}") or ""
+                                     for file in files_of(repo).splitlines()}
+                         for repo in sorted((source / "repos").iterdir())}}
+
+
+def company_map(db, source, gone, since, last, own=None):
     """Who here has shown that they understand which service, and what Lore noticed since the last event."""
     code = {(service, name) for (service, _), names in understood_by(db, source).items() for name in names}
     if gone:  # understood_by leaves out people who left, and the map still shows this one
@@ -544,6 +574,7 @@ def company_map(db, source, gone, since, last):
     """, (gone, *KNOWS)):
         people[who] = {"id": who, "name": name, "team": team}
         links.append({"person": who, "service": service, "code": (service, name) in code})
+    where = own["service"] if last == "own" else MERGES.get(last)
     does = {service["id"]: service["does"] for service in read_json(source / "services.json")}
     noticed = [text for text, in db.execute("SELECT text FROM noticed WHERE id > ? ORDER BY id DESC", (since,))]
     others = [(link["service"], sorted(name for service, name in code
@@ -558,7 +589,8 @@ def company_map(db, source, gone, since, last):
         "found": [{"text": plain(db, text), "proof": sources_of(db, text)} for text in noticed] if last else [],
         "still": [f"{join(names)} still understand{'s' if len(names) == 1 else ''} {service}."
                   for service, names in others if names] if last == "leave" else [],
-        "last": last, "code": code_of(source, MERGES[last]) if last in MERGES else None}
+        "last": last, "code": code_of(source, where) if where else None,
+        "learned": learned(db, source, where) if where else None}
 
 
 def about_changes(db):
@@ -671,7 +703,7 @@ class Show:
             self.folder = tempfile.TemporaryDirectory()
             self.source = build_company(self.folder.name)
             self.merged = self.moved = self.written = False
-            self.gone, self.since, self.last = None, 0, None
+            self.gone, self.since, self.last, self.own = None, 0, None, None
             self.running = running = threading.Event()
             running.set()
             self.watcher = threading.Thread(
@@ -695,7 +727,7 @@ class Show:
         with self.lock:
             saved = last_update(self.source / "lore.db")
             result = {"ready": bool(saved), "version": saved and saved[0], "gone": self.gone,
-                      "last": self.last, "moved": self.moved,
+                      "last": self.last, "own": self.own, "moved": self.moved,
                       "up_to_date": bool(saved) and saved[0] == sources_version(self.source),
                       "merged": self.merged, "written": self.written, "message": MESSAGE, "noticed": []}
             db = self.open()
@@ -731,7 +763,7 @@ class Show:
         return self.read(how_it_is_built)
 
     def map(self):
-        return self.read(company_map, self.gone, self.since, self.last)
+        return self.read(company_map, self.gone, self.since, self.last, self.own)
 
     def happens(self, what):
         """Remember what Lore knew before something happens, so the page can show what is new."""
@@ -750,6 +782,52 @@ class Show:
             self.happens("leave" if person else None)
             set_who_works_here(self.source, person)
             self.gone = person
+
+    def story(self):
+        with self.lock:
+            return story(self.source)
+
+    def own_merge(self, by="", service="", file="", text="", title="", why=""):
+        """Merge what a person wrote on the page. Return what is wrong with it, or None."""
+        by, service, file, title, why = (str(value).strip() for value in (by, service, file, title, why))
+        title, text = " ".join(title.split()), str(text).replace("\r\n", "\n").rstrip() + "\n"
+        with self.lock:
+            choices = story(self.source)
+            names = {person["id"]: person["name"] for person in choices["people"]}
+            files = choices["services"].get(service)
+            if by not in names or files is None:
+                return "Choose a person and a service."
+            if file not in files and not re.fullmatch(r"[a-z][a-z0-9_]{0,40}\.py", file):
+                return "Use a simple file name, like night_mode.py."
+            if not title:
+                return "Write a title for the change."
+            if not text.strip():
+                return "The file cannot be empty."
+            if len(title) > 100 or len(why) > LONGEST or len(text) > LONGEST_FILE:
+                return "This is too long."
+            if text == files.get(file, "").rstrip() + "\n":
+                return "Change something in the code first."
+            self.happens("own")
+            merge(self.source, service, by, self.email(by), title, {file: text}, description=why,
+                  approved_by=[approver := "ron" if by != "ron" else "tamar"],
+                  reviews=[{"by": approver, "comment": "Looks good"}])
+            self.own = {"what": f"{names[by]} merges a change to {service}", "service": service}
+
+    def own_message(self, by="", text=""):
+        """Write a person's own message in Slack. Return what is wrong with it, or None."""
+        text = str(text).strip()
+        with self.lock:
+            names = {person["id"]: person["name"] for person in story(self.source)["people"]}
+            if by not in names:
+                return "Choose a person."
+            if not text or len(text) > LONGEST:
+                return f"Write a message of up to {LONGEST} characters."
+            self.happens("own")
+            write_in_slack(self.source, by, text)
+            self.own = {"what": f"{names[by]} writes in Slack", "service": None, "message": text}
+
+    def email(self, person):
+        return next(p["email"] for p in read_json(self.source / "hr.json") if p["id"] == person)
 
     def merge(self):
         with self.lock:
@@ -802,12 +880,18 @@ def make_handler(show, port):
                 return self.reply(200, show.built())
             if self.path == "/api/map":
                 return self.reply(200, show.map())
+            if self.path == "/api/story":
+                return self.reply(200, show.story())
             self.reply(404, {})
 
         def do_POST(self):
             if not self.from_this_page() or self.headers.get("Content-Type") != "application/json":
                 return self.reply(403, {})
-            data = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 10000)) or b"{}")
+            data = json.loads(self.rfile.read(min(int(self.headers.get("Content-Length", 0)), 40000)) or b"{}")
+            own = {"/api/own-merge": show.own_merge, "/api/own-message": show.own_message}.get(self.path)
+            if own:
+                fields = own.__code__.co_varnames[1:own.__code__.co_argcount]
+                return self.reply(200, {"error": own(**{key: data[key] for key in fields if key in data})})
             if self.path == "/api/ask":
                 return self.reply(200, show.ask(str(data.get("question", "")), data.get("before")))
             if self.path == "/api/leave":

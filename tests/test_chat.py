@@ -213,6 +213,36 @@ class ChatTest(unittest.TestCase):
         self.assertIn("Maybe Identity, but a manager should decide.", " ".join(item["text"] for item in after["found"]))
         self.assertEqual({s["id"] for s in after["services"] if not s["sure"]}, {"chat-api", "notifications-api"})
 
+    def test_a_person_writes_their_own_event(self):
+        self.state()
+        story = json.loads(self.send("GET", "/api/story")[1])
+        self.assertNotIn("Amir Katz", [person["name"] for person in story["people"]])
+        self.assertIn("def start", story["services"]["organizations-api"]["startup.py"])
+
+        def merge(**changes):
+            data = {"by": "yael", "service": "payments-api", "file": "refunds.py", "text": "def refund():\n    return 1",
+                    "title": "Add refunds\nto payments", "why": ""}
+            status, answer = self.send("POST", "/api/own-merge", {**data, **changes})
+            self.assertEqual(status, 200)
+            return json.loads(answer)["error"]
+        for wrong in ({"by": "amir"}, {"service": "../x"}, {"file": "../x.py"}, {"file": ".git/config"}, {"title": " "},
+                      {"text": ""}, {"text": "x" * 6000}, {"file": ["x"]}, {"file": "config.yaml", "text": "auth: legacy-auth"}):
+            self.assertTrue(merge(**wrong), wrong)
+        self.assertIsNone(self.state()["last"])
+
+        self.assertIsNone(merge())
+        self.assertEqual(self.state()["own"]["what"], "Yael Baron merges a change to payments-api")
+        after = self.map()
+        self.assertEqual(after["code"]["lines"], ["+def refund():", "+    return 1"])
+        self.assertEqual((after["learned"]["text"], after["learned"]["by"]), ("Yael Baron built it.", "code"))
+        self.assertIn("Only Yael Baron understands refunds.py in payments-api", after["found"][0]["text"])
+        self.assertTrue(merge())  # nothing is different now
+
+        self.assertTrue(json.loads(self.send("POST", "/api/own-message", {"by": "yael", "text": " "})[1])["error"])
+        self.assertIsNone(json.loads(self.send("POST", "/api/own-message", {"by": "yael", "text": "Lunch?"})[1])["error"])
+        self.assertEqual(self.state()["own"]["message"], "Lunch?")
+        self.assertEqual(self.map()["found"], [])
+
     def test_only_people_on_the_map_can_leave(self):
         self.state()
         for person in ("amir", "no-such", ["maya"]):
