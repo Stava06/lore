@@ -117,18 +117,17 @@ def git(repo, *args, text=None, env=None):
     return result.stdout.decode("utf-8", "surrogateescape")
 
 
-def fetch_history(owner, name, newest, depth, folder):
+def fetch_history(owner, name, newest, oldest, depth, folder):
     """Get only the needed commits. Nothing is checked out, so no code of the project can run."""
     if not folder.exists():
         folder.mkdir(parents=True)
         git(folder, "init", "--quiet", "--bare")
     try:
-        git(folder, "rev-parse", "--verify", "--quiet", f"refs/depth/{depth}")
+        git(folder, "cat-file", "-e", f"{oldest}^")
     except subprocess.CalledProcessError:
         print(f"  Git history, {depth} commits", flush=True)
         git(folder, "-c", "credential.helper=!gh auth git-credential", "fetch", "--quiet", "--no-tags",
-            f"--depth={depth}", f"https://github.com/{owner}/{name}.git", newest)
-        git(folder, "update-ref", f"refs/depth/{depth}", newest)
+            f"--depth={depth}", f"https://github.com/{owner}/{name}.git", f"+{newest}:refs/heads/newest")
 
 
 # --- What Lore may read ---
@@ -373,7 +372,7 @@ def main():
         sys.exit("No merged pull requests were found.")
     first = json.loads((downloads / "pages" / "page-0001.json").read_text(encoding="utf-8"))
     repo = downloads / "history.git"
-    fetch_history(owner, name, first["nodes"][0]["oid"], seen + 1, repo)
+    fetch_history(owner, name, first["nodes"][0]["oid"], pull_requests[-1]["commit"], seen + 1, repo)
 
     pull_requests.reverse()
     changed, records, people = build(repo, pull_requests, args.into)

@@ -1,27 +1,74 @@
 """Compare the people that Lore names with the owners that a GitHub project lists itself.
 
     uv run python sources/measure_owners.py build-github
+    uv run python sources/measure_owners.py build-github --without-model   # only the rules, in seconds
 
 The project's CODEOWNERS file is the answer key. Lore never read it: sources/github.py hides it.
 The rules of the comparison are in docs/open-source.md. They were written before the first result.
 
-Only counts are printed. The names stay in owners.json, inside the ignored folder.
+Only counts are printed. The names stay in owners*.json, inside the ignored folder.
 """
 
 import argparse
 import json
 import math
 import re
+import sqlite3
 import subprocess
 import sys
 from collections import Counter
 from pathlib import Path
 
+from lore import pipeline
+from lore.classify import classify_all
+from lore.collect import collect
+from lore.database import create
+from lore.detect import detect_topics
+from lore.ownership import decide_all
 from lore.personal import knows
-from lore.pipeline import prepare
+from lore.state import remember_today
 
 FEWEST = 3  # pull requests in an area, or there is too little to learn from
 PLACES = (".github/CODEOWNERS", "CODEOWNERS", "docs/CODEOWNERS")
+
+
+# --- Reading the project ---
+
+
+def keep_answers(source):
+    """An interrupted run leaves a draft. Its model answers are kept, so the next run continues."""
+    draft, path = source / "lore.db.next", source / "lore.db"
+    with pipeline.only_one_writer(source):
+        if draft.exists() and not path.exists():
+            db = sqlite3.connect(draft)
+            db.execute("SELECT COUNT(*) FROM sqlite_master")  # undo a half-written change
+            db.close()
+            draft.replace(path)
+
+
+def read(source):
+    """Let Lore read everything, but not search for the reasons behind changes.
+
+    That search needs hours in a big project, and it does not influence who is named.
+    """
+    keep_answers(source)
+    pipeline.fill_gaps = lambda db, source: True
+    print("Lore is reading the project. With the local model this can take more than an hour.", flush=True)
+    db, model_ready = pipeline.prepare(source)
+    if not model_ready:
+        sys.exit("The local model stopped answering. Run the same command again to continue.")
+    return db
+
+
+def read_without_model(source):
+    """What the rules can decide alone. Unclear cases stay unclear, and are not counted."""
+    db = create(":memory:")
+    collect(db, source)
+    detect_topics(db, source)
+    remember_today(db, source / "repos")
+    classify_all(db, source)
+    decide_all(db, source)
+    return db
 
 
 # --- The answer key ---
@@ -160,19 +207,19 @@ def summary(rows):
 def main():
     parser = argparse.ArgumentParser(description="Compare Lore with a project's own list of owners.")
     parser.add_argument("into", type=Path, nargs="?", default=Path("build-github"))
-    into = parser.parse_args().into
+    parser.add_argument("--without-model", action="store_true", help="use only the rules")
+    args = parser.parse_args()
+    into = args.into
 
-    print("Lore is reading the project. With the local model this can take an hour.", flush=True)
-    db, model_ready = prepare(into / "lore")
-    if not model_ready:
-        sys.exit("The local model stopped answering. Run the same command again to continue.")
+    db = (read_without_model if args.without_model else read)(into / "lore")
     folders = json.loads((into / "areas.json").read_text(encoding="utf-8"))
     rows = measure(db, folders, read_key(find_key(into)))
     if not rows:
         sys.exit("No area has both a clear owner and enough pull requests.")
     result = {"areas imported": len(folders), **summary(rows)}
-    (into / "owners.json").write_text(json.dumps({"summary": result, "areas": rows}, indent=2) + "\n",
-                                      encoding="utf-8")
+    name = "owners-without-model.json" if args.without_model else "owners.json"
+    (into / name).write_text(json.dumps({"summary": result, "areas": rows}, indent=2) + "\n",
+                             encoding="utf-8")
     print(json.dumps(result, indent=2))
 
 
