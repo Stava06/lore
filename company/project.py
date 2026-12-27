@@ -145,10 +145,13 @@ def put_code(source, code):
 # --- The model's answers about this code ---
 
 
-def while_needed(ask, needed):
-    """Return ask(), but stop asking when the reading is not needed any more. Then another code can be shown at once."""
+def while_needed(ask, needed, stopped=()):
+    """Return ask(), but not for a reading that is not needed any more. Then another code can be shown at once.
+
+    stopped: the threads that read something older. They may still run, and must not ask in the name of the new one.
+    """
     def find(*question):
-        if not needed():
+        if not needed() or threading.current_thread() in stopped:
             raise URLError("another code was chosen")
         return ask(*question)
     return find
@@ -161,9 +164,9 @@ class Reading:
     a new Slack message would wait until all of them are read. Every answer is kept, so it is asked only once.
     """
 
-    def __init__(self, file, source, ask):
+    def __init__(self, file, source, ask, known=()):
         self.file, self.source, self.ask = file, source, ask
-        self.known, self.fresh, self.waiting = {}, {}, {}
+        self.known, self.fresh, self.waiting = dict(known), {}, {}
         self.urgent = 0  # questions from Slack and from people, which go first
         self.pace = 10  # seconds for one answer, until it is measured
         self.writing = threading.Lock()
@@ -198,6 +201,7 @@ class Reading:
     def keep(self, key, answer, where):
         where[key] = answer
         self.waiting.pop(key, None)
+        self.file.parent.mkdir(parents=True, exist_ok=True)
         with self.writing, open(self.file, "a", encoding="utf-8") as saved:
             saved.write(json.dumps([key, answer], ensure_ascii=False) + "\n")
 
