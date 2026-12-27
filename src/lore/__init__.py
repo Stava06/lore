@@ -5,7 +5,7 @@ from pathlib import Path
 
 from lore.corrections import NotAllowed, record, what_people_said
 from lore.overview import company_overview
-from lore.pipeline import after_a_correction, only_one_writer, prepare, update, watch
+from lore.pipeline import after_a_correction, only_one_writer, prepare_to_answer, update, watch
 from lore.setup import answer, may_answer, open_questions, start
 from lore.statements import shown
 
@@ -122,7 +122,9 @@ def main() -> None:
         run_setup(args.person)
         return
 
-    db, model_ready = prepare(SOURCE)
+    db, model_ready, problem = prepare_to_answer(SOURCE)
+    if problem:
+        print(f"This may be out of date. {problem}\n")
     if not model_ready:
         print("The local model is not running, so some cases stay unclear.\n")
 

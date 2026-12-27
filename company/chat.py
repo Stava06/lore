@@ -32,10 +32,10 @@ from lore.changes import recent
 from lore.collect import read_json
 from lore.gaps import shown_reason
 from lore.model import ask
-from lore.overview import company_overview, files_of, understood_by
+from lore.overview import company_overview, understood_by
 from lore.ownership import active_teams
 from lore.pipeline import last_update, sources_version, watch
-from lore.repos import git, merged
+from lore.repos import files_of, git, merged
 from lore.server import create_server
 from lore.understand import MODEL
 
@@ -43,6 +43,7 @@ PORT = 8717
 PAGE = Path(__file__).with_name("chat.html")
 MERGES = {"merge": "chat-api", "billing": "billing-api"}  # what happened, and in which service
 LONGEST_FILE = 5000
+LATEST = 6  # changes of one person in an answer
 LONGEST = 300  # characters in one question
 
 ROUTE = """You receive one question from someone who works in a company. Say what it is about.
@@ -118,17 +119,33 @@ def close_word(word, known):
     return word if word in known else next(iter(difflib.get_close_matches(word, known, 1, 0.8)), None)
 
 
+def find_person(db, text):
+    """The person that a text names. A family name is enough, and so is a small spelling mistake."""
+    people = {name.lower(): name for name, in db.execute("SELECT name FROM people ORDER BY name")}
+    words = re.findall(r"[a-z]+", text.lower())
+    counted = {full: len(set(full.split()) & set(words)) for full in people}
+    best = max(counted, key=counted.get, default=None)
+    if best and counted[best]:
+        return people[best]
+    pairs = [" ".join(pair) for pair in zip(words, words[1:])]
+    # One wrong word can also be a normal word, so it counts only when it is written like a name.
+    alone = [word.lower() for word in re.findall(r"(?<=\s)[A-Z][a-z]{3,}", text)]
+    first = {full.split()[0]: full for full in people}
+    return next((people[first.get(close, close)] for word, known in
+                 [*((pair, people) for pair in pairs), *((word, first) for word in alone)]
+                 for close in difflib.get_close_matches(word, list(known), 1, 0.8)), None)
+
+
 def named(db, text):
     """Find the names that are written in a text. Rules do this better than a small model."""
     words = re.findall(r"[a-z0-9-]+", text.lower())
     pairs = [*words, *map("-".join, zip(words, words[1:]))]
     services = {name.removesuffix("-api"): name for name, in db.execute("SELECT id FROM services")}
-    people = {name.lower().split()[0]: name for name, in db.execute("SELECT name FROM people")}
     teams = {f"{team.lower().replace(' ', '-')}-team": team for team in active_teams(db)}
     return {
         "system": next(filter(None, (close_word(word, list(systems(db))) for word in pairs)), None),
         "service": next((services[w.removesuffix("-api")] for w in words if w.removesuffix("-api") in services), None),
-        "person": next((people[word] for word in words if word in people), None),
+        "person": find_person(db, text),
         "team": next((teams[pair] for pair in pairs if pair in teams), None)}
 
 
@@ -200,6 +217,10 @@ def route(db, question, before=None):
         elif asked["kind"] == "state" and asked["service"] and not re.search(
                 "mov|migrat|use|sign|log|auth|switch", question.lower()):
             asked["kind"] = "team"  # nothing about a system, so it is a report of a problem
+    if names["person"] and asked["kind"] == "changes" and not re.search(r"\b(left|leav)", question.lower()):
+        asked.update(kind="person", person=names["person"], service=None)  # what this person changed
+    if asked["person"] and question.isascii() and asked["person"].lower().split()[0] not in question.lower():
+        asked["guessed"] = True
     subject = {field: asked[field] for field in SUBJECTS}
     continues(asked, names, question, checked(db, before))
     if subject != {field: asked[field] for field in SUBJECTS} and not any(names.values()):
@@ -307,17 +328,21 @@ def about_person(db, source, name):
         return {"title": "I do not know this person", "text": "Nobody with this name is in the HR list."}
     who, role, active, team = db.execute(
         "SELECT id, role, active, team FROM people WHERE name = ?", (name,)).fetchone()
-    did = {}
-    for service, kind, number in db.execute(
-            "SELECT service, kind, pr FROM involvement WHERE person_id = ? ORDER BY service, pr", (who,)):
-        did.setdefault(service, []).append((kind, number))
-    lines = [f"{service}: {join(dict.fromkeys(DID[kind] for kind, _ in what))}" for service, what in did.items()]
+    did = db.execute("""
+        SELECT date, involvement.service, pr, title, kind FROM involvement
+        JOIN pull_requests ON pull_requests.service = involvement.service AND number = pr
+        WHERE person_id = ? ORDER BY date DESC, pull_requests.rowid DESC
+    """, (who,)).fetchall()
+    lines = [f"{date}, {service}: {DID[kind]} (\"{title}\")" for date, service, _, title, kind in did[:LATEST]]
+    if len(did) > LATEST:
+        lines.append(f"And {len(did) - LATEST} older.")
     lines += [f"Is on the access list {permission}" for permission, ids in
               read_json(source / "access.json").items() if who in ids]
     return {"title": name,
-            "text": f"{role} in the {team} team." if active else f"{role}. Has left the company, so do not wait for an answer.",
+            "text": (f"{role} in the {team} team." if active else f"{role}. Has left the company, so do not wait for an answer.")
+            + (" The latest work comes first." if len(did) > 1 else "" if did else " I found no work in pull requests."),
             "list": lines,
-            "proof": [f"{service}#{number}" for service, what in did.items() for _, number in what]}
+            "proof": [f"{service}#{number}" for _, service, number, *_ in did[:LATEST]]}
 
 
 def about_members(db, team):
@@ -559,7 +584,7 @@ def story(source):
 
 def company_map(db, source, gone, since, last, own=None):
     """Who here has shown that they understand which service, and what Lore noticed since the last event."""
-    code = {(service, name) for (service, _), names in understood_by(db, source).items() for name in names}
+    code = {(service, name) for (service, _), names in understood_by(db).items() for name in names}
     if gone:  # understood_by leaves out people who left, and the map still shows this one
         code |= set(db.execute(f"""
             SELECT changed_files.service, name FROM changed_files
@@ -595,7 +620,10 @@ def company_map(db, source, gone, since, last, own=None):
 
 def about_changes(db):
     noticed = recent(db, 8)
-    return {"title": "Lately" if noticed else "Nothing has changed since I started",
+    service, number, title = db.execute("""
+        SELECT service, number, title FROM pull_requests ORDER BY date DESC, rowid DESC LIMIT 1""").fetchone()
+    return {"title": "Lately" if noticed else "Nothing that needs attention",
+            "text": f"The last merged change is \"{title}\" in {service}.", "proof": [f"{service}#{number}"],
             "list": [plain(db, item["change"]) for item in noticed]}
 
 
@@ -644,7 +672,8 @@ def write(db, source, asked):
     if kind == "access":
         return about_access(db, source, service, system)
     if kind == "person":
-        return about_person(db, source, asked["person"])
+        found = about_person(db, source, asked["person"])
+        return {**found, "text": f"I think you mean {asked['person']}. {found['text']}"} if "guessed" in asked else found
     if kind == "members":
         return about_members(db, asked["team"])
     if kind == "about":
@@ -708,7 +737,7 @@ class Show:
             running.set()
             self.watcher = threading.Thread(
                 target=watch, args=(self.source, lambda time, text: print(f"{time[11:19]}  {text}"),
-                                    1, running.is_set), daemon=True)
+                                    1, running.is_set, False), daemon=True)  # nobody else uses this company
             self.watcher.start()
 
     def close(self):
@@ -742,7 +771,10 @@ class Show:
         if db is None:
             return {"title": "One moment", "text": "I am still reading the company for the first time."}
         try:
-            return reply(db, source, question[:LONGEST], before)
+            answer = reply(db, source, question[:LONGEST], before)
+            if last_update(source / "lore.db")[0] != sources_version(source):
+                answer["text"] = f"{answer.get('text', '')} I am still reading the last change, so ask again in a moment.".strip()
+            return answer
         except (OSError, ValueError, KeyError, sqlite3.Error):
             return {"title": "I could not read the question", "text": "The local model did not answer. Try again."}
         finally:

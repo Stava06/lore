@@ -1,4 +1,5 @@
 import json
+import os
 import re
 import subprocess
 import threading
@@ -32,7 +33,9 @@ def git(repo, *args):
             "SELECT output FROM git_answers WHERE repo = ? AND args = ?", key).fetchone()
         if saved:
             return saved[0]
-    result = subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True)
+    # Without the ceiling, a folder that lost its history would get answers from the project around it.
+    result = subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True,
+                            env={**os.environ, "GIT_CEILING_DIRECTORIES": str(repo.resolve().parent)})
     if result.returncode != 0:
         return None
     if key:
@@ -47,6 +50,10 @@ def merged(repo):
         if commit:
             return commit.strip()
     return None
+
+
+def files_of(repo):
+    return git(repo, "ls-tree", "-r", "--name-only", merged(repo) or "HEAD") or ""
 
 
 def read_settings(repo, commit, file):

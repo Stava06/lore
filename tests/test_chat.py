@@ -118,6 +118,26 @@ class ChatTest(unittest.TestCase):
                          ["Dana Cohen, Backend Developer", "Michal Arbel, Team Lead"])
         self.assertIn("Creates invoices", self.ask("about", "billing-api")["text"])
 
+    def test_what_a_person_changed_lately(self):
+        self.state()
+        before = self.ask("changes", question="what is the latest changes of Tamar Golan?")
+        self.assertIn("I found no work", before["text"])
+        story = json.loads(self.send("GET", "/api/story")[1])
+        code = story["services"]["reports-api"]["export.py"] + "\n\ndef one_more():\n    return 1\n"
+        with patch("lore.pipeline.code_version", return_value="newer code"):  # Lore was edited meanwhile
+            self.send("POST", "/api/own-merge", {"by": "tamar", "service": "reports-api", "file": "export.py",
+                                                 "text": code, "title": "Add one more"})
+            self.state()
+        self.assertIn('"Add one more', self.ask("changes")["text"])
+        for question in ("what is the latest changes of Tamar Golan?", "what is the latest changes of Tomer Golan?",
+                         "what did golan change?", "what did tamra goln change?", "What did Tamarr change?"):
+            for kind in ("changes", "other"):
+                answer = self.ask(kind, question=question)
+                self.assertEqual(answer["title"], "Tamar Golan", question)
+                self.assertIn('"Add one more', answer["list"][0])
+        self.assertIn("I think you mean Tamar Golan", self.ask("other", question="and Tomer Golan?")["text"])
+        self.assertEqual(self.ask("other", question="write a poem")["title"], "I cannot help with that")
+
     def test_the_next_question_continues(self):
         self.state()
         first = self.ask("team", "reports-api", question="Who should fix the export?")
@@ -140,7 +160,7 @@ class ChatTest(unittest.TestCase):
         self.assertLess(built["by_rules"], built["decisions"])
         self.assertEqual({tool["name"] for tool in built["tools"]},
                          {"who_knows", "responsible_team", "current_state", "what_happened",
-                          "recent_changes", "company_overview"})
+                          "recent_changes", "company_overview", "who_is"})
         self.send("POST", "/api/merge")
         self.state()
         later = json.loads(self.send("GET", "/api/built")[1])

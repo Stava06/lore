@@ -1,5 +1,6 @@
 """Answer questions from what Lore collected. Every answer says where it comes from."""
 
+import difflib
 import json
 import re
 
@@ -7,6 +8,8 @@ from lore.collect import read_json
 from lore.conversations import about_the_words, around_the_change, show
 from lore.corrections import what_people_said
 from lore.gaps import shown_reason
+from lore.overview import knowledge_at_risk
+from lore.ownership import active_teams
 from lore.statements import shown
 
 SKIP = {"the", "and", "for", "how", "who", "what", "why", "with", "does", "was", "are"}
@@ -96,6 +99,78 @@ def who_knows(db, source, about, model_ready=True):
         "no_longer_here": left,
         "has_access": access,
         "only_one_person_knows": len(explain) == 1,
+        "not_known": not_known,
+    }
+
+
+def name_words(text):
+    return set(re.findall(r"\w+", text.lower())) - {"team", "the"}
+
+
+def close_names(asked, known):
+    """The names that were probably meant, when no name was found as it is written."""
+    return {close for word in asked if len(word) > 3
+            for close in difflib.get_close_matches(word, sorted(known), 1, 0.8)}
+
+
+def who_is(db, source, name, model_ready=True):
+    """Find people and teams by name. Several people can match a first name."""
+    asked = name_words(name)
+    people = db.execute("SELECT id, name, role, team, active, manager FROM people ORDER BY name").fetchall()
+    names = {row[0]: row[1] for row in people}
+    known = set().union(*(name_words(text) for text in [*names.values(), *active_teams(db)]))
+    guessed = not asked & known
+    if guessed:
+        asked = close_names(asked, known)
+    teams = [team for team in sorted(active_teams(db)) if name_words(team) <= asked]
+    in_a_team = set().union(*map(name_words, teams))
+    scores = {row[0]: len(name_words(row[1]) & (asked - in_a_team)) for row in people}
+    best = max(scores.values(), default=0)
+    found = [row for row in people if best and scores[row[0]] == best]
+    if not found and not teams:
+        return {"found": False, "not_known": [f"Nobody and no team called {name} is in the HR list."]}
+
+    access = read_json(source / "access.json")
+    alone, _ = knowledge_at_risk(db)
+    shown_people = []
+    for who, full_name, role, team, active, manager in found:
+        did = [{"what": kind, "source": f"{service}#{number}", "date": date, "title": title}
+               for kind, service, number, date, title in db.execute("""
+                   SELECT kind, involvement.service, pr, date, title FROM involvement
+                   JOIN pull_requests ON pull_requests.service = involvement.service AND number = pr
+                   WHERE person_id = ? ORDER BY date DESC
+               """, (who,))]
+        shown_people.append({
+            "name": full_name,
+            "role": role,
+            "team": team,
+            "still_works_here": bool(active),
+            "manager": names.get(manager),
+            "manages": [row[1] for row in people if row[5] == who and row[4]],
+            "did": did[:MAX_EVENTS],
+            "older_work_not_shown": len(did[MAX_EVENTS:]),
+            "has_access": sorted(role for role, ids in access.items() if who in ids),
+            "files_only_they_understand": alone.get(full_name, []) if active else [],
+        })
+    not_known = [] if model_ready else note(True, model_ready)
+    if guessed:
+        not_known.append("No name is written like this, so this is the closest one. It may be someone else.")
+    if found and best < len(asked - in_a_team):
+        not_known.append("Not every part of the name was found, so this may be someone else.")
+    if len(found) > 1:
+        not_known.append("More than one person matches this name.")
+    not_known.append("Work is known from pull requests only. People may know more than they show.")
+    return {
+        "found": True,
+        "people": shown_people,
+        "teams": [{
+            "team": team,
+            "members": [{"name": row[1], "role": row[2]} for row in people if row[3] == team and row[4]],
+            "responsible_for": [{"service": service, "how_we_know": STATUS[status]}
+                                for service, status in db.execute(
+                                    "SELECT service, status FROM ownership WHERE team = ? ORDER BY service",
+                                    (team,))],
+        } for team in teams],
         "not_known": not_known,
     }
 
