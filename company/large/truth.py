@@ -11,7 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
 
-from build import create  # noqa: E402
+from build_large import create  # noqa: E402
 from generate import DETAILED, SHORT  # noqa: E402
 
 # Hand-written pull requests that did not add or fix anything.

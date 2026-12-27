@@ -11,7 +11,7 @@
 | `hard_questions.yaml` | 10 questions about the whole company, with answers and grading rules |
 | `truth.py` | Works out those answers from the truth, without Lore |
 | `generate.py` | Everyday work around the stories. The same seed gives the same company |
-| `build.py` | Writes everything Lore may read to `build-large/` |
+| `build_large.py` | Writes everything Lore may read to `build-large/` |
 
 **The questions and answers were committed before Lore ran on this company.** Answers must not change after a run. If one turns out to be wrong, record it in the results instead.
 

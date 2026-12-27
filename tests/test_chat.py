@@ -251,16 +251,20 @@ class ChatTest(unittest.TestCase):
     def test_how_it_is_built(self):
         self.state()
         built = json.loads(self.send("GET", "/api/built")[1])
-        self.assertEqual(built["read"]["pull requests"], 10)
-        self.assertLess(built["by_rules"], built["decisions"])
-        self.assertEqual({tool["name"] for tool in built["tools"]},
-                         {"who_knows", "responsible_team", "current_state", "what_happened",
-                          "recent_changes", "company_overview", "who_is"})
+        self.assertEqual(set(built["sources"]), {"git", "pr", "ticket", "slack", "doc", "hr"})
+        self.assertIn("Dana Cohen added a new file in reports-api", built["sources"]["git"]["says"])
+        self.assertEqual(built["sources"]["pr"]["learns"], "Michal Arbel shaped its design, and can explain it.")
+        self.assertIn("decides nothing", built["sources"]["slack"]["learns"])
+        self.assertIn("The document is old", built["sources"]["doc"]["learns"])
+        self.assertEqual([built["questions"][name]["answer"] for name in ("explain", "team", "true")],
+                         ["Dana Cohen", "Reports", "Not yet"])
+        self.assertIn("Growth", built["questions"]["team"]["more"])
+        self.assertEqual(built["by_rules"] + built["by_model"], 20)
+        self.assertLess(built["by_model"], built["by_rules"])
         self.send("POST", "/api/merge")
         self.state()
         later = json.loads(self.send("GET", "/api/built")[1])
-        self.assertNotEqual(later["fingerprint"], built["fingerprint"])
-        self.assertIn("Only Noa Friedman", later["noticed"][0]["text"])
+        self.assertGreater(later["by_rules"] + later["by_model"], 20)
         steps = self.ask("team", question="who is responsible on keycloack?")["steps"]
         self.assertEqual([step["by"] for step in steps], ["code", "model", "code", "code"])
         self.assertIn("keycloak", steps[0]["did"])

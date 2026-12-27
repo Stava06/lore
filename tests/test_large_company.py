@@ -29,7 +29,7 @@ def git(service, *args):
 class LargeCompanyTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        subprocess.run([sys.executable, LARGE / "build.py"], cwd=ROOT,
+        subprocess.run([sys.executable, LARGE / "build_large.py"], cwd=ROOT,
                        check=True, capture_output=True)
         cls.prs = built("pull_requests.json")
         cls.by_title = {pr["title"]: pr for pr in cls.prs}

@@ -1,6 +1,6 @@
 """Build the large fictional company into build-large/.
 
-    uv run python company/large/build.py
+    uv run python company/large/build_large.py
 """
 
 import shutil
