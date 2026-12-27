@@ -107,6 +107,24 @@ Claude Code can also read the files in this folder. To see what Lore knows by it
 claude --tools "" --mcp-config .mcp.json --strict-mcp-config
 ```
 
+### Connect Slack
+
+Lore can read public channels that you choose. It cannot write, and it cannot see private channels or direct messages.
+
+1. Create an app at [api.slack.com/apps](https://api.slack.com/apps) from the manifest [docs/slack-app.yaml](docs/slack-app.yaml), install it, and copy the **Bot User OAuth Token**
+2. In every channel that Lore may read, write `/invite @Lore`
+3. Connect. Lore asks for the token and keeps it outside the project, readable only by you. Or set `LORE_SLACK_TOKEN`
+
+```bash
+uv run lore slack connect engineering help   # choose the channels, and read them
+uv run lore slack link you@example.com tamar   # when HR has another email for this person
+uv run lore slack status                     # what is read, and when that last worked
+uv run lore slack read                       # read again now
+uv run lore slack disconnect                 # delete the token and the messages
+```
+
+After that `lore watch` and the MCP server read Slack again every 10 minutes. A person is recognized by the email in the HR list. Messages of others are shown, but never decide who is responsible. What Lore quotes reaches your AI assistant's provider, so get approval for the channels first.
+
 | Tool | What it answers |
 |---|---|
 | `who_knows` | Who can explain this, and who has access |
@@ -119,7 +137,7 @@ claude --tools "" --mcp-config .mcp.json --strict-mcp-config
 
 ## What is missing for a real product
 
-- A connection to GitHub, Slack and an HR system. Today Lore reads local files and repositories
+- A connection to GitHub and an HR system. Today Lore reads those from local files and repositories
 - A real sign-in. `--as` believes whoever runs the command
 - Permissions for reading. Today everyone sees everything. People should get only answers whose sources they may open
 - A test on data that was not invented for this project

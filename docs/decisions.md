@@ -315,3 +315,14 @@ Now the answers that the model gave for the small company are saved in `company/
 - **A cloud model was the other choice.** It needs a key and a payment, which is only a different barrier
 
 Free questions are still possible without the model through Claude Code, after `uv run python company/build.py --saved`. Claude understands the question, and Lore gives the facts.
+
+## 36. Slack is copied, not asked on every question
+`lore slack connect` reads the chosen channels through Slack's API and keeps a copy next to the other sources. Everything after that is the same as for the Slack file: the same rules, model and checks.
+
+- **Only named public channels.** Someone must name the channel, and invite Lore to it. The app has no permission to write or to read private channels
+- **People are matched by email, never by name.** Anyone can choose a name in Slack, and a statement can change which team is responsible. Without a match the message is shown, but decides nothing
+- **An account can be linked to a person by hand**, when HR has another email, or to try Lore with the invented company and a real Slack. Like `--as`, this believes whoever runs the command, and all messages of the account count as that person's
+- **A copy, read every 10 minutes.** Answers stay fast and work without Slack. Every answer says when Slack was last read, and what went wrong since
+- **A reply counts from its own day**, not from the day the conversation began
+- **Deleted messages leave the copy** at the next reading, and so does everything older than a year. Quotes that Lore already used can stay in its database
+- **Limits.** Messages that answer each other without a thread are read as separate conversations. A reply that is edited is noticed only when the conversation gets another reply. Messages from bots are skipped
