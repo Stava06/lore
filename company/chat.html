@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="/style.css">
 </head>
 <body class="wide">
-<div class="choose"><div class="column"><span>Code from</span><span id="codes"></span><span id="same">The rest stays the same: people, Slack, tickets, access</span></div>
+<div class="choose"><div class="column"><span>Code from</span><span id="codes"></span><span id="same">The invented people, Slack and tickets stay</span></div>
 <form class="column pick" id="import" hidden><label>Public project on GitHub<input id="name" autocomplete="off" spellcheck="false" placeholder="owner/name"></label><label>Newest pull requests<select id="count"></select></label><button id="read">Read it</button><p>Lore only reads from GitHub, and what it reads stays on this computer. It needs the program <code>gh</code>, signed in.</p></form>
 <div class="column"><p id="code-news" role="status"></p></div></div>
 <header><div class="column"><strong>Lore</strong><nav><button id="tab-map" aria-pressed="true">Map</button><button id="tab-talk" aria-pressed="false">Ask</button><button id="tab-built" aria-pressed="false">How it is built</button></nav><span id="status" role="status"></span><button id="restart">Start over</button></div></header>
@@ -50,7 +50,7 @@ function hello() {
   $("talk").replaceChildren(el("div", "hello",
     el("h1", "", "Ask who to talk to, and why things are the way they are"),
     el("p", "", "At work, records get old: teams close, people leave, and nobody writes down why. Lore reads what people really did in code, tickets and Slack, and answers with proof."),
-    el("p", "", "The company is invented. Its code can be invented too, or come from a real project. Choose a question below, or write your own if the local model is running. Open “How does Lore know?” under any answer to see how it was made.")));
+    el("p", "", "The company is invented. Its code can be invented too, or come from a real project with its real contributors. Choose a question below, or write your own if the local model is running. Open “How does Lore know?” under any answer to see how it was made.")));
 }
 
 async function post(path, data = {}) {
@@ -152,7 +152,7 @@ function drawCodes() {
   if (!$("count").options.length) { $("count").append(...sizes.map(n => new Option(n, n))); $("count").value = 100; $("name").value = suggested; }
   $("read").disabled = !!busy;
   $("code-news").textContent = problem || (busy ? `Reading ${busy} from GitHub. ${line || ""}`
-    : isReal() ? "Real code and reviews. Invented developers play the 6 most active contributors." + (looked ? ` Checked for new code at ${looked}.` : "") : "");
+    : isReal() ? "Real code, and the real people who wrote it." + (looked ? ` Checked for new code at ${looked}.` : "") : "");
   const key = JSON.stringify([ready, state.code]);
   if (key !== codesKey) {
     codesKey = key;
@@ -233,8 +233,7 @@ async function openOwn(kind) {
     const text = area(5);
     text.maxLength = 300; text.placeholder = "Mention a change and why it was made. Or write about lunch, and see what Lore does.";
     if (isReal() && shown?.services.length) {
-      const about = shown.services[0], teams = [...new Set(shown.people.map(p => p.team))].filter(t => t !== about.team);
-      text.value = `${teams[0] || "Billing"} is responsible for ${about.id} now`;
+      text.value = `${shown.services[0].team === "Identity" ? "Billing" : "Identity"} is responsible for ${shown.services[0].id} now`;
       who.value = "tamar";
     }
     fields.push(field("Who", who, "full"), field("Message", text, "full"));
@@ -283,10 +282,10 @@ function lines(m) {
 function web(m, busy) {
   const people = m.people.map(p => {
     const gone = p.id === state.gone;
-    const node = el("button", "node person" + (gone ? " gone" : ""), el("span", "", p.name), el("small", "", gone ? "Left" : `${p.team} team`));
+    const node = el("button", "node person" + (gone ? " gone" : ""), el("span", "", p.name), el("small", "", gone ? "Left" : p.real ? "Contributor" : `${p.team} team`));
     const does = m.links.filter(l => l.person === p.id).map(l => l.service).join(", ");
     node.title = gone ? "" : `Show what happens if ${p.name} leaves`;
-    node.setAttribute("aria-label", gone ? `${p.name} left` : `${p.name}, ${p.team} team. Knows ${does}. Choose to see what happens if ${p.name} leaves`);
+    node.setAttribute("aria-label", gone ? `${p.name} left` : `${p.name}, ${p.real ? "real contributor" : `${p.team} team`}. Knows ${does}. Choose to see what happens if ${p.name} leaves`);
     node.disabled = busy || !!state.gone;
     node.onclick = () => cause("leave", { person: p.id });
     return node;
@@ -294,7 +293,7 @@ function web(m, busy) {
   const services = m.services.map(s => {
     const old = base?.services.find(x => x.id === s.id);
     const fresh = old && (old.team !== s.team || [[m, base], [base, m]].some(([a, b]) => a.links.some(l => l.service === s.id && !b.links.some(x => x.person === l.person && x.service === l.service))));
-    return el("div", "node service" + (s.team ? fresh ? " fresh" : "" : isReal() ? "" : " lost"), el("span", "", s.id), el("small", "", s.does), el("em", "", s.team ? s.team + (s.sure ? "" : "?") : isReal() ? "Not known" : "No team"));
+    return el("div", "node service" + (s.team ? fresh ? " fresh" : "" : isReal() ? "" : " lost"), el("span", "", s.id), el("small", "", s.does), el("em", "", s.team ? s.team + (s.invented ? " (invented)" : s.sure ? "" : "?") : isReal() ? "Not known" : "No team"));
   });
   const whole = el("div", "web", el("div", "nodes", people), lines(m), el("div", "nodes", services));
   whole.style.setProperty("--rows", Math.max(people.length, services.length));
@@ -302,7 +301,7 @@ function web(m, busy) {
 }
 function side(m, busy) {
   const gone = m.people.find(p => p.id === state.gone), last = state.last, parts = [];
-  if (last === "leave" && gone) parts.push(el("h2", "", `${gone.name} leaves the company`), el("p", "", "Only the HR list changed. Nobody told Lore."));
+  if (last === "leave" && gone) parts.push(el("h2", "", isReal() ? `What if ${gone.name} left?` : `${gone.name} leaves the company`), el("p", "", isReal() ? "This is only a test on your computer. Lore was not told, and works out what would be lost." : "Only the HR list changed. Nobody told Lore."));
   else if (last === "own") parts.push(el("h2", "", state.own.what), state.own.message ? el("p", "said", `“${state.own.message}”`) : el("p", "", EVENTS.merge[1]));
   else if (EVENTS[last]) parts.push(el("h2", "", EVENTS[last][0]), el("p", "", EVENTS[last][1]));
   else parts.push(el("h2", "", "Change something, and watch"), el("p", "", "Lore is not told what happened. It notices, and works out what it means."));
@@ -323,7 +322,7 @@ function side(m, busy) {
   const act = (label, run, main) => { const b = el("button", main ? "first" : "", label); b.disabled = busy; b.onclick = run; return b; };
   parts.push(el("div", "actions",
     gone && act(`${first(gone.name)} comes back`, () => cause("leave", { person: null })),
-    !gone && m.people.length > 0 && act(`${first(m.people[0].name)} leaves the company`, () => cause("leave", { person: m.people[0].id }), !last),
+    !gone && m.people.length > 0 && act(isReal() ? `What if ${m.people[0].name} left?` : `${first(m.people[0].name)} leaves the company`, () => cause("leave", { person: m.people[0].id }), !last),
     !state.saved_answers && act(isReal() ? "Write in Slack" : "Write your own", () => openOwn(isReal() ? "message" : "merge")),
     !isReal() && !state.merged && act("Noa merges quiet hours into chat-api", () => cause("merge")),
     !isReal() && !state.moved && act("Omer merges billing-api's move to Keycloak", () => cause("billing")),
@@ -334,13 +333,14 @@ function paint() {
   const m = state?.ready && shown;
   if (!m) return $("map").replaceChildren(el("div", "column", el("h1", "", "Who understands what, and what happens when that changes"),
     el("p", "lead", "Lore is reading the Git history, pull requests, tickets, Slack and HR list of an invented company. The map appears when it is done, in about 15 seconds.")));
-  const lead = isReal() ? `The code and reviews are real, from ${state.code}. Lore worked out these links from them.` + (m.hidden ? ` These are the ${m.services.length} busiest of ${m.services.length + m.hidden} folders.` : "")
+  const lead = isReal() ? `Real people and real folders of ${state.code}. Lore worked out the lines from their pull requests and reviews.` + (m.hidden || m.hidden_people ? ` Shown: ${m.people.length} of ${m.people.length + m.hidden_people} people, and the ${m.services.length} busiest of ${m.services.length + m.hidden} folders.` : "")
     : "Lore worked out these links from what people did in Git and in reviews. Nobody filled them in.";
   const busy = acting || !state.up_to_date;
   $("map").replaceChildren(el("div", "column", el("h1", "", "Who understands what, and what happens when that changes"),
     el("p", "lead", lead),
     el("div", "scene", el("div", "", web(m, busy),
-      el("div", "legend", el("span", "", el("i"), "Understands the code"), el("span", "", el("i", "thin"), isReal() ? "Took part. What they understand is not clear" : "Changed only its settings"), el("span", "", "On the right: the responsible team"))),
+      el("div", "legend", el("span", "", el("i"), "Understands the code"), el("span", "", el("i", "thin"), isReal() ? "Took part. What they understand is not clear" : "Changed only its settings"), el("span", "", isReal() ? "On the right: who is responsible. “?” means that the work does not show it clearly" : "On the right: the responsible team")),
+      isReal() && el("p", "added", el("b", "", "Added to this project: "), "12 invented people with an HR list, Slack and tickets. They did not work on this code, so they have no lines. They can write in Slack.")),
       own ? ownSide() : side(m, busy))));
 }
 

@@ -11,8 +11,8 @@ from what Lore knows, so the chat cannot invent one.
 
 Without the local model it uses answers that the model gave earlier (saved.py), and says so.
 
-On the page, the code can also come from a real project on GitHub (project.py). The people, Slack,
-tickets and everything else stay the same. The next start shows the same code again.
+On the page, the code can also come from a real project on GitHub (project.py). Its real
+contributors come with it, and the invented people, Slack and tickets stay. The next start shows the same code again.
 
 This is a way to show Lore. At work, people ask through the assistant they already use.
 """
@@ -58,7 +58,7 @@ PAGE = Path(__file__).with_name("chat.html")
 FILES = {"/": ("chat.html", "text/html"), "/style.css": ("style.css", "text/css")}
 MERGES = {"merge": "chat-api", "billing": "billing-api"}  # what happened, and in which service
 LONGEST_FILE = 5000
-MOST_SERVICES = 9  # on the map. A real project can have dozens
+MOST_SERVICES = MOST_PEOPLE = 9  # on the map. A real project can have dozens
 MOST_CHOICES = 60  # changes that the model can choose from in one question
 MOST_FILES = 5  # of one kind, in the list of what needs attention
 LATEST = 5  # changes of one person in an answer
@@ -125,6 +125,12 @@ ASKS = {"team": "who is responsible", "explain": "who can explain it", "why": "t
         "other": "nothing that Lore knows about"}
 
 
+def the_team(db, team, start="the"):
+    """"the Billing team", or only the name of a real contributor, who belongs to no team that Lore knows."""
+    alone = db.execute("SELECT 1 FROM people WHERE id = ? AND team = id", (team,)).fetchone()
+    return team if alone else f"{start} {team} team"
+
+
 def join(items):
     items = list(items)
     return " and ".join(filter(None, [", ".join(items[:-1]), items[-1]])) if items else ""
@@ -144,6 +150,10 @@ def close_word(word, known):
 def find_person(db, text):
     """The person that a text names. A family name is enough, and so is a small spelling mistake."""
     people = {name.lower(): name for name, in db.execute("SELECT name FROM people ORDER BY name")}
+    # A GitHub name is one word that can hold digits, so it must appear whole.
+    if login := next((word for word in re.findall(r"[a-z0-9-]+", text.lower()) if " " not in people.get(word, " ")), None):
+        return people[login]
+    people = {name: full for name, full in people.items() if " " in name}
     words = re.findall(r"[a-z]+", text.lower())
     counted = {full: len(set(full.split()) & set(words)) for full in people}
     best = max(counted, key=counted.get, default=None)
@@ -254,7 +264,7 @@ def route(db, question, before=None):
         steps.append(("code", "The question names nothing, so it continues from the one before: "
                       + next(asked[field] for field in reversed(SUBJECTS) if asked[field])))
     asked["latest"] = bool(re.search(CHANGES, question.lower())) and not re.search(r"\b(left|leav)", question.lower())
-    asked["steps"] = steps
+    asked["steps"], asked["named"] = steps, bool(asked["service"] and asked["service"] == names["service"])
     return asked
 
 
@@ -359,7 +369,7 @@ def about_person(db, source, name, latest=False):
         "SELECT id, role, active, team FROM people WHERE name = ?", (name,)).fetchone()
     did, first = work_of(db, who), name.split()[0]
     asks, talks = asked_for(db, source, who), talked_about(db, source, who)
-    text = f"{role} in the {team} team." if active else f"{role}. Has left the company, so do not wait for an answer."
+    text = (f"{role}." if team == who else f"{role} in the {team} team.") if active else f"{role}. Has left the company, so do not wait for an answer."
     if not did:
         text += " I found no work of theirs in the code."
     if latest and did:
@@ -463,14 +473,16 @@ def about_team(db, service):
         "title": team,
         "text": f"This is about {service}. " + (
             f"{said['by']} said so in Slack: “{said['quote']}”." if said else
-            f"The {team} team {join(did)}." if did and not real else
-            f"The company's record names the {team} team, and nothing clearly says otherwise.") + talk_to(db, service, team),
-        "record": None if real else
+            f"{the_team(db, team, 'The')} {join(did)}." if did and not real else
+            f"The company's record names {the_team(db, team)}, and nothing clearly says otherwise.") + talk_to(db, service, team),
+        "record": None if real or found["ownership_record_says"] is None else
         f"The company's record says \"{found['ownership_record_says']}\", but there is no such team.",
         "proof": [*([f"Slack, #{said['channel']}, {said['date']}: {said['by']}"] if said else []), *(f"{EVIDENCE[kind]}: " + ", ".join(
             f"{name} ({', '.join(f'{service}#{n}' for n in numbers)})" for name, numbers in teams.items())
             for kind, teams in evidence.items())],
-        "sure": found["how_we_know"][0].upper() + found["how_we_know"][1:]}
+        "sure": "Not settled: the work does not show it clearly"
+                if the_team(db, team) == team and found["how_we_know"] == STATUS["needs_manager"]
+                else found["how_we_know"][0].upper() + found["how_we_know"][1:]}
 
 
 def team_lead(db, team):
@@ -484,6 +496,8 @@ def talk_to(db, service, team):
     said = f" {join(sorted(back))} said that they no longer take care of it." if back else ""
     person = next((name for name, where, _ in who_can_explain(db, service)[0]
                    if where == team and name not in back), None)
+    if person == team:
+        return said
     if person:
         return f"{said} Talk to {person}, who knows it best in the team."
     if (lead := team_lead(db, team)) and lead not in back:
@@ -492,15 +506,20 @@ def talk_to(db, service, team):
     return f"{said} Ask {manager[0]}, who manages the team, who takes care of it now." if back and manager else said
 
 
-def about_people(db, source, service, words):
-    """Who can explain it. The exact words come first, and then the whole service."""
+def about_people(db, source, service, words, named=False):
+    """Who can explain it. The exact words come first, and then the whole service.
+
+    named: the question itself names the service, so work in another one is not an answer. A name
+    like src also appears in texts about other folders.
+    """
     texts = {word for text, in db.execute("SELECT text FROM pull_requests") for word in key_words(text)}
     words = " ".join(close_word(word, texts) or word for word in key_words(words))
     found = who_knows(db, source, words) if words else {"found": False}
     exact = found["found"] and not any("Not every word" in text for text in found["not_known"])
-    if exact and found["can_explain"]:
-        can = [(p["name"], p["team"], [(d["what"], d["source"]) for d in p["did"] if d["what"] in KNOWS])
-               for p in found["can_explain"]]
+    can = [(p["name"], p["team"], [(d["what"], d["source"]) for d in p["did"] if d["what"] in KNOWS
+                                   and (not named or d["source"].startswith(f"{service}#"))])
+           for p in found["can_explain"]] if exact else []
+    if can := [person for person in can if person[2]]:
         left = [(p["name"], [(d["what"], d["source"]) for d in p["did"]]) for p in found["no_longer_here"]]
     elif service is None:
         return nothing_about(db, words)
@@ -510,14 +529,14 @@ def about_people(db, source, service, words):
         team = responsible_team(db, service)["services"][0]["team"]
         return {"title": "Nobody is known to understand it",
                 "text": f"This is about {service}. I found no one here who built, fixed or reviewed it."
-                + (f" Start with the {team} team, which is responsible for it." if team else "")}
+                + (f" Start with {the_team(db, team)}, which is responsible for it." if team else "")}
 
     def say(did):
         return join(dict.fromkeys(DID[kind] for kind, _ in did))
     name, team, did = can[0]
     answer = {"title": name,
-              "text": f"This is about {service or words}. {name.split()[0]} {say(did)}, "
-                      f"and works in the {team} team.",
+              "text": f"This is about {service or words}. {name.split()[0]} {say(did)}"
+                      + (f", and works in {the_team(db, team)}." if the_team(db, team) != team else "."),
               "proof": [f"{who}: " + ", ".join(f"{DID[kind]} ({where})" for kind, where in what)
                         for who, _, what in can]}
     if len(can) > 1:
@@ -585,14 +604,15 @@ def plain(db, text):
             return f"{match[1]} has no responsible team now."
         if db.execute("SELECT 1 FROM ownership WHERE service = ? AND team = ? AND status = 'needs_manager'",
                       (match[1], match[2])).fetchone():
-            return f"It is not clear who is responsible for {match[1]} now. Maybe {match[2]}, but a manager should decide."
-        return f"The {match[2]} team is responsible for {match[1]} now."
+            return f"It is not clear who is responsible for {match[1]} now. Maybe {match[2]}, but "\
+                   + ("the work does not show it clearly." if the_team(db, match[2]) == match[2] else "a manager should decide.")
+        return f"{the_team(db, match[2], 'The')} is responsible for {match[1]} now."
     if match := re.fullmatch(r"(.+): (.+) says they are (no longer responsible for it|responsible for it now)", text):
         team, = db.execute("SELECT team FROM ownership WHERE service = ?", (match[1],)).fetchone()
         if "now" in match[3]:
             return f"{match[2]} takes care of {match[1]} now."
         return f"{match[2]} is no longer responsible for {match[1]}." + (
-            f" The {team} team still is." if team else "")
+            f" {the_team(db, team, 'The')} still is." if team else "")
     if match := re.fullmatch(r"(.+): nobody else in the (.+) team has worked on it(?:, so (.+) should choose someone)?", text):
         return f"No one else in the {match[2]} team has worked on {match[1]}." + (
             f" {match[3]} should choose who takes care of it." if match[3] else "")
@@ -670,7 +690,9 @@ def learned(db, source, service):
 
 def story(source, with_code=True):
     """Everything a person can choose from when they write their own event."""
-    return {"people": [{"id": p["id"], "name": p["name"]} for p in read_json(source / "hr.json") if p["active"]],
+    # Nobody writes here in the name of a real contributor.
+    return {"people": [{"id": p["id"], "name": p["name"]} for p in read_json(source / "hr.json")
+                       if p["active"] and not project.is_real(p)],
             "services": {repo.name: {file: git(repo, "show", f"{merged(repo)}:{file}") or ""
                                      for file in files_of(repo).splitlines()}
                          for repo in sorted((source / "repos").iterdir())} if with_code else {}}
@@ -696,7 +718,7 @@ def company_map(db, source, gone, since, last, own=None, took_part=False):
         SELECT DISTINCT people.id, name, people.team, service FROM involvement JOIN people ON people.id = person_id
         WHERE (active = 1 OR people.id = ?) AND kind IN ({", ".join("?" * len(kinds))})
     """, (gone, *kinds)):
-        people[who] = {"id": who, "name": name, "team": team}
+        people[who] = {"id": who, "name": name, "team": team, "real": team == who}
         if (service, who) in back and (service, name) not in code:
             continue  # changed only a setting there, and does not take care of it any more
         links.append({"person": who, "service": service, "code": (service, name) in code})
@@ -711,10 +733,18 @@ def company_map(db, source, gone, since, last, own=None, took_part=False):
     shown = {link["service"] for link in links}
     shown = set(sorted(shown, key=busy.index)[:MOST_SERVICES]) if len(does) > MOST_SERVICES else set(does)
     links = [link for link in links if link["service"] in shown]
+    count = {who: (sum(link["code"] for link in links if link["person"] == who),
+                   sum(link["person"] == who for link in links)) for who in people}
+    order = sorted(people, key=lambda who: (who == gone, count[who], who), reverse=True)
+    if took_part:
+        order = order[:MOST_PEOPLE]
+        links = [link for link in links if link["person"] in order]
+    invented = {team for team in active_teams(db) if the_team(db, team) != team} if took_part else set()
     return {
-        "hidden": len(does) - len(shown),
-        "people": sorted(people.values(), key=lambda p: (-sum(link["person"] == p["id"] for link in links), p["name"])),
-        "services": [{"id": service, "does": does[service], "team": team, "sure": status != "needs_manager"}
+        "hidden": len(does) - len(shown), "hidden_people": len(people) - len(order),
+        "people": sorted((people[who] for who in order), key=lambda p: (-sum(link["person"] == p["id"] for link in links), p["name"])),
+        "services": [{"id": service, "does": does[service], "team": team, "sure": status != "needs_manager",
+                      "invented": team in invented}
                      for service, team, status in db.execute(
                          "SELECT service, team, status FROM ownership ORDER BY rowid") if service in shown],
         "links": links,
@@ -752,16 +782,18 @@ def about_attention(db, source):
     return {"title": "This needs attention", "list": [
         *few(f"{item['service']} is registered to \"{item['record_says']}\", which is not a team. "
              f"{item['responsible_today'] or 'Nobody'} looks after it." if item["record_says"] else
-             f"{item['service']} has no team on record. Lore thinks it is {item['responsible_today']}."
+             (f"{item['service']} has no team on record. Lore thinks it is {item['responsible_today']}."
+              if the_team(db, item["responsible_today"]) != item["responsible_today"] else
+              f"Lore thinks that {item['responsible_today']} is responsible for {item['service']}. Nobody confirmed it.")
              for item in found["services_without_a_valid_team_on_record"]
              if item["record_says"] or item["responsible_today"]),
-        *(f"{service} needs a new person in the {now['team']} team." for service, now in
+        *(f"{service} needs a new person in {the_team(db, now['team'])}." for service, now in
           found["services_that_need_a_new_person"].items()),
         *(f"{item['person']} left and still has access: {item['access']}."
           for item in found["access_of_people_who_left"]),
         *(f"The document \"{item['title']}\" is out of date." for item in found["documents_that_are_out_of_date"]),
         *few(f"Nobody here understands {file}." for file in found["files_nobody_here_understands"] if file in changed),
-        *(f"Only {person} understands {join(few(files)) if len(files) <= MOST_FILES + 1 else f'{len(files)} files, for example {join(files[:3])}'}."
+        *few(f"Only {person} understands {join(few(files)) if len(files) <= MOST_FILES + 1 else f'{len(files)} files, for example {join(files[:3])}'}."
           for person, files in found["files_only_one_person_here_understands"].items())]}
 
 
@@ -788,7 +820,7 @@ def write(db, source, asked):
             return about_system(db, source, system, kind)
         if service and kind == "team":
             return about_team(db, service)
-        return about_people(db, source, service, words)
+        return about_people(db, source, service, words, asked.get("named", False))
     if kind == "why":
         return about_reason(db, source, asked["change"], service, system)
     if kind == "state":
@@ -849,14 +881,14 @@ def questions_about(db):
         WHERE active = 1 AND kind IN ({", ".join("?" * len(KNOWS))})
         GROUP BY involvement.service ORDER BY COUNT(*) DESC, involvement.service LIMIT 2""", KNOWS)]
     return [*(f"Who can explain {service}?" for service in busy[:1]),
-            *(f"Which team is responsible for {service}?" for service in busy[1:]),
+            *(f"Who is responsible for {service}?" for service in busy[1:]),
             "What changed lately?", "What needs our attention?"]
 
 
 def route_by_names(db, question, before=None):
     """Without the model: understand a question that uses exact names and simple words."""
     names, text = named(db, question), question.lower()
-    asked = {"kind": "other", "change": None, "words": "", **names, "latest": False}
+    asked = {"kind": "other", "change": None, "words": "", **names, "latest": False, "named": True}
     if names["person"]:
         asked.update(kind="person", latest=bool(re.search(CHANGES, text)))
     elif names["team"]:

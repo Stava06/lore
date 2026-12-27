@@ -1,9 +1,8 @@
 """Give the invented company the code of a real project from GitHub.
 
-Only the code changes: the repositories, the pull requests and their reviews. The people, HR list, Slack,
-tickets, documents and access lists stay those of the invented company.
+The code is real, and so are the people who wrote it: they appear with their GitHub names and what they really did.
+The invented people stay next to them, with their Slack, tickets, documents and access lists. They get no real work.
 
-The company's developers play the most active contributors, so nobody real is shown by name.
 sources/github.py does the import, and only reads. Everything stays in build-github/, which is not in Git.
 """
 
@@ -16,8 +15,6 @@ import subprocess
 import sys
 import threading
 import time
-from collections import defaultdict
-from itertools import combinations
 from pathlib import Path
 from urllib.error import URLError
 
@@ -32,10 +29,6 @@ NAME = re.compile(r"[A-Za-z0-9][\w.-]*/[A-Za-z0-9_.-]*[A-Za-z0-9_-]")
 SUGGESTED = "ggml-org/llama.cpp"
 SIZES = (50, 100, 250)  # pull requests
 LOOK_EVERY = 60  # seconds between two looks for new pull requests
-OUTSIDE = "outside contributor"
-# Two developers in one team play two contributors who often work in the same folders.
-PAIRS = (("ron", "omer"), ("michal", "dana"))
-ALONE = ("maya", "noa")
 SIGNED = re.compile(r"^\s*(co-authored|signed-off|reviewed|reported|suggested|acked|tested)-by:.*$", re.I | re.M)
 
 
@@ -63,24 +56,7 @@ def remember_choice(name, root=None):
     (root / "last_choice.txt").write_text(name or "", encoding="utf-8")
 
 
-# --- Who plays whom, and what the folders are called ---
-
-
-def choose_players(records):
-    """{login: person in the invented company}, for the most active contributors."""
-    worked, areas = defaultdict(set), defaultdict(set)
-    for pr in records:
-        for who in {pr["author"], *(review["by"] for review in pr["reviews"])}:  # an approval alone shows little
-            worked[who].add(pr["number"])
-            areas[who].add(pr["service"])
-    left = sorted(worked, key=lambda who: (-len(worked[who]), who))[:2 * len(PAIRS) + len(ALONE)]
-    players = {}
-    for pair in PAIRS:
-        if len(left) > 1:
-            best = max(combinations(left, 2), key=lambda two: len(areas[two[0]] & areas[two[1]]))
-            players.update(zip(best, pair))
-            left = [who for who in left if who not in best]
-    return players | dict(zip(left, ALONE))
+# --- What the folders are called ---
 
 
 def short_names(folders, before):
@@ -95,52 +71,57 @@ def short_names(folders, before):
     return names
 
 
-def casting(code):
-    """Read who plays whom, and add what is new. It is saved, so an update never gives a person another past."""
-    file, records = code / "casting.json", read_json(code / "lore" / "pull_requests.json")
-    saved = read_json(file) if file.exists() else {"players": choose_players(records), "names": {}}
-    saved["names"] = short_names(read_json(code / "areas.json"), saved["names"])
-    file.write_text(json.dumps(saved, indent=1), encoding="utf-8")
-    return saved
+def service_names(code):
+    """Read the short names, and add the new ones. They are saved, so an update never renames a service."""
+    file = code / "names.json"
+    names = short_names(read_json(code / "areas.json"), read_json(file) if file.exists() else {})
+    file.write_text(json.dumps(names, indent=1), encoding="utf-8")
+    return names
 
 
 # --- The company with this code ---
 
 
-def without_names(text, players, first_names, logins):
-    """Mentions of a contributor become the person who plays them, or "someone"."""
-    def person(mention):
-        login = next((login for login in logins if login.lower() == mention[1].lower()), None)
-        return mention[0] if login is None else first_names.get(players.get(login), "someone")
-    return re.sub(r"@([A-Za-z0-9-]+)", person, SIGNED.sub("", text)).strip()
+def is_real(person):
+    """A contributor of the project. GitHub names no teams, so each one counts alone, as a team of one."""
+    return person["team"] == person["id"]
 
 
-def pull_requests_of(code, players, names, first_names):
-    """The imported pull requests, as work of the invented company."""
+def add_contributors(company, contributors):
+    """Return the HR list with the real contributors in it, and {login: id in the list}."""
+    invented = [person for person in company if not is_real(person)]
+    taken = {person["id"] for person in invented}
+    ids = {person["id"]: person["id"] + "-github" * (person["id"] in taken) for person in contributors}
+    before = {person["id"]: person for person in company}  # somebody may be marked as gone on the page
+    return [*invented, *({**person, **{key: value for key, value in before.get(ids[person["id"]], {}).items()
+                                       if key in ("active", "left_in_demo")},
+                          "id": ids[person["id"]], "team": ids[person["id"]],
+                          "role": person["role"][0].upper() + person["role"][1:].replace(" seen in the imported period", " active")} for person in contributors)], ids
+
+
+def pull_requests_of(code, ids, names):
+    """The imported pull requests. A linked issue becomes part of the description."""
     issues = {issue["id"]: issue for issue in read_json(code / "lore" / "tickets.json")}
-    logins = {person["id"] for person in read_json(code / "lore" / "hr.json")}
 
     def clean(text):
-        return without_names(text, players, first_names, logins)
+        return SIGNED.sub("", text).strip()  # these lines hold email addresses
     found = []
     for pr in read_json(code / "lore" / "pull_requests.json"):
         issue = issues.get(pr["ticket"])
         about = [pr["description"], f"GitHub {issue['id']}: {issue['title']}\n{issue['description']}" if issue else ""]
         found.append({
-            **pr, "service": names[pr["service"]], "ticket": None, "title": clean(pr["title"]),
+            **pr, "service": names[pr["service"]], "ticket": None,
             "description": clean("\n\n".join(filter(None, about))),
-            "author": players.get(pr["author"], OUTSIDE),
-            "approved_by": [players[who] for who in pr["approved_by"] if who in players],
-            "reviews": [{"by": players[review["by"]], "comment": clean(review["comment"])}
-                        for review in pr["reviews"] if review["by"] in players]})
+            "author": ids[pr["author"]], "approved_by": [ids[who] for who in pr["approved_by"]],
+            "reviews": [{"by": ids[review["by"]], "comment": clean(review["comment"])} for review in pr["reviews"]]})
     return found
 
 
 def put_code(source, code):
-    """Replace the company's code with the imported code. No other source is touched."""
-    cast = casting(code)
-    names, first_names = cast["names"], {p["id"]: p["name"].split()[0] for p in read_json(source / "hr.json")}
-    pull_requests = pull_requests_of(code, cast["players"], names, first_names)
+    """Replace the company's code with the imported code, and add the people who wrote it. Nothing else is touched."""
+    names = service_names(code)
+    people, ids = add_contributors(read_json(source / "hr.json"), read_json(code / "lore" / "hr.json"))
+    pull_requests = pull_requests_of(code, ids, names)
     services = [{**service, "id": names[service["id"]]} for service in read_json(code / "lore" / "services.json")]
     draft, repos, old = source / "repos.next", source / "repos", source / "repos.old"
     for folder in (draft, old):
@@ -148,7 +129,7 @@ def put_code(source, code):
     for repo in (code / "lore" / "repos").iterdir():
         shutil.copytree(repo, draft / names[repo.name])
     with only_one_writer(source):  # Lore must not read half of it
-        for name, data in (("pull_requests.json", pull_requests), ("services.json", services)):
+        for name, data in (("pull_requests.json", pull_requests), ("services.json", services), ("hr.json", people)):
             (source / name).write_text(json.dumps(data, indent=1, ensure_ascii=False), encoding="utf-8")
         repos.rename(old)
         draft.rename(repos)

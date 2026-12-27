@@ -34,7 +34,7 @@ It needs `gh`, signed in. It only reads from GitHub. Every page is saved, so a s
 - Long descriptions and comments are cut, because the model can read only so much
 - **`--update` adds only what is new**, and keeps the same areas. An interrupted update changes nothing
 
-The page (`company/chat.py`) uses the same import, but puts the code into the invented company: its developers play the contributors, and its teams, Slack, tickets and access lists stay. See number 37 in [decisions](decisions.md). The comparison below does not use that. It reads the project itself.
+The page (`company/chat.py`) uses the same import, and shows the real contributors with their GitHub names. The invented people stay next to them, with Slack, tickets and access lists. See number 37 in [decisions](decisions.md). The comparison below reads the project alone.
 
 ### Hiding the answer
 - CODEOWNERS, OWNERS, MAINTAINERS and AUTHORS files are removed from every commit of the history. Lore's repositories hold no trace of them

@@ -1,4 +1,4 @@
-"""The invented company can have the code of a real project, and nothing else about it changes."""
+"""The invented company can have the code of a real project, together with the people who wrote it."""
 
 import json
 import shutil
@@ -14,15 +14,16 @@ from urllib.error import URLError
 ROOT = Path(__file__).parent.parent
 sys.path.insert(0, str(ROOT / "company"))
 
+import chat  # noqa: E402
 import project  # noqa: E402
-from demo import build_company  # noqa: E402
+from demo import build_company, set_who_works_here  # noqa: E402
 
 from lore.answers import responsible_team  # noqa: E402
 from lore.model import NotYet  # noqa: E402
 from lore.pipeline import answers_to_come, prepare  # noqa: E402
 from tests.helpers import Repo  # noqa: E402
 
-SAME = ("hr.json", "slack.json", "tickets.json", "documents.json", "access.json")
+SAME = ("slack.json", "tickets.json", "documents.json", "access.json")
 
 
 def pr(number, service, author, title="Work", reviews=(), **more):
@@ -58,7 +59,8 @@ class ProjectTest(unittest.TestCase):
         people = {who for record in self.records for who in
                   (record["author"], *(review["by"] for review in record["reviews"]))}
         for name, data in {
-            "pull_requests": self.records, "hr": [{"id": who, "name": who} for who in people],
+            "pull_requests": self.records, "hr": [{"id": who, "name": who, "email": f"{who}@users.noreply.github.com", "active": True, "team": who,
+                    "manager": None, "role": "contributor, last seen on 2026-12-11"} for who in sorted(people)],
             "tickets": [{"id": "issue-7", "title": "It crashes", "description": "After an hour"}],
             "services": [{"id": "src-gpu-fast", "does": "The files in src/gpu-fast/", "registered_owner": None},
                          {"id": "docs", "does": "The files in docs/", "registered_owner": None}]}.items():
@@ -76,7 +78,7 @@ class ProjectTest(unittest.TestCase):
         self.addCleanup(db.close)
         return db, ready
 
-    def test_only_the_code_changes(self):
+    def test_slack_tickets_and_the_rest_stay(self):
         source = self.company()
         before = {name: (source / name).read_bytes() for name in SAME}
         project.put_code(source, self.code)
@@ -84,28 +86,82 @@ class ProjectTest(unittest.TestCase):
         self.assertEqual(sorted(repo.name for repo in (source / "repos").iterdir()), ["docs", "gpu-fast"])
         self.assertFalse((source / "repos.old").exists())
 
-    def test_nobody_real_is_named(self):
+    def test_real_contributors_keep_their_names_and_invented_people_get_no_work(self):
+        source = self.company()
+        invented = json.loads((source / "hr.json").read_text())
+        project.put_code(source, self.code)
+        people = json.loads((source / "hr.json").read_text())
+        self.assertEqual(people[:len(invented)], invented)
+        self.assertEqual(sum(project.is_real(person) for person in people), 7)
+        records = json.loads((source / "pull_requests.json").read_text())
+        did = {who for record in records for who in (record["author"], *(r["by"] for r in record["reviews"]))}
+        self.assertFalse(did & {person["id"] for person in invented})
+        found = {record["number"]: record for record in records}
+        self.assertEqual(found[3]["author"], "real-guest")
+        self.assertIn("It crashes", found[2]["description"])
+        self.assertNotIn("mail.example", found[2]["description"])
+
+    def test_a_contributor_can_be_responsible_without_a_team(self):
         source = self.company()
         project.put_code(source, self.code)
-        text = (source / "pull_requests.json").read_text()
-        self.assertNotIn("real-", text)
-        self.assertNotIn("Real Person", text)
-        found = {record["number"]: record for record in json.loads(text)}
-        self.assertEqual(found[3]["author"], project.OUTSIDE)
-        self.assertIn("and someone", found[2]["description"])
-        self.assertIn("It crashes", found[2]["description"])
+        db, _ = self.read_with(source, project.not_yet)
+        db.execute("UPDATE ownership SET team = 'real-ann' WHERE service = 'gpu-fast'")
+        self.assertEqual(chat.the_team(db, "real-ann"), "real-ann")
+        self.assertEqual(chat.the_team(db, "Billing", "The"), "The Billing team")
+        self.assertEqual(chat.find_person(db, "What does real-ann know?"), "real-ann")
+        self.assertEqual(chat.find_person(db, "who is maya"), "Maya Levin")
+        found = chat.company_map(db, source, None, 0, None, took_part=True)
+        self.assertTrue(all(person["real"] for person in found["people"]))
+        self.assertEqual([s["invented"] for s in found["services"] if s["id"] == "gpu-fast"], [False])
+        self.assertFalse({p["id"] for p in chat.story(source)["people"]} & {p["id"] for p in found["people"]})
 
-    def test_people_who_work_together_become_one_team(self):
-        players = project.choose_players(self.records)
-        self.assertEqual(len(players), 6)
-        self.assertEqual(sorted(players.values()), sorted([*project.PAIRS[0], *project.PAIRS[1], *project.ALONE]))
-        self.assertNotIn("real-guest", players)
-
-    def test_an_update_keeps_who_plays_whom(self):
-        first = project.casting(self.code)
-        self.records += [pr(n, "docs", "real-new") for n in range(12, 20)]
+    def test_the_name_of_a_folder_does_not_find_work_in_another_folder(self):
+        self.records[2]["description"] = "Explain gpu-fast"  # a change in docs
         self.write()
-        self.assertEqual(project.casting(self.code), first)
+        source = self.company()
+        project.put_code(source, self.code)
+        db, _ = self.read_with(source, project.not_yet)
+        db.execute("UPDATE involvement SET kind = 'introduced'")
+        found = chat.about_people(db, source, "gpu-fast", "explain gpu-fast", named=True)
+        self.assertEqual(found["title"], "real-ann")
+        self.assertTrue(all("gpu-fast#" in line for line in found["proof"]), found["proof"])
+
+    def test_only_people_in_the_conversation_are_given_to_the_model(self):
+        source = self.company()
+        project.put_code(source, self.code)
+        (source / "slack.json").write_text(json.dumps([{"date": "2026-12-20", "channel": "engineering", "messages": [
+            {"by": "tamar", "text": "real-ann is responsible for gpu-fast now"}]}]))
+        given = []
+        with patch("lore.statements.read_thread", side_effect=lambda model, thread, services, teams, people:
+                   given.append((teams, people)) or {"quote": "", "kind": "none", "service": "none", "team": "none"}):
+            self.read_with(source, project.not_yet)
+        teams, people = given[0]
+        self.assertIn("real-ann", teams)
+        self.assertIn("Identity", teams)
+        self.assertNotIn("real-bob", teams)
+        self.assertEqual(len(people), 12)
+
+    def test_a_contributor_with_the_name_of_an_invented_person_stays_apart(self):
+        for record in self.records:
+            record["author"] = "maya" if record["author"] == "real-cat" else record["author"]
+        self.write()
+        source = self.company()
+        project.put_code(source, self.code)
+        authors = {record["author"] for record in json.loads((source / "pull_requests.json").read_text())}
+        self.assertIn("maya-github", authors)
+        self.assertNotIn("maya", authors)
+
+    def test_an_update_keeps_who_left_and_adds_new_people(self):
+        source = self.company()
+        project.put_code(source, self.code)
+        set_who_works_here(source, "real-ann")
+        self.records.append(pr(12, "docs", "real-new"))
+        self.write()
+        project.put_code(source, self.code)
+        active = {person["id"]: person["active"] for person in json.loads((source / "hr.json").read_text())}
+        self.assertFalse(active["real-ann"])
+        self.assertTrue(active["real-new"])
+        self.assertEqual(len(active), 12 + 8)
 
     def test_names_of_services(self):
         folders = {"a-x-one": "a/x-one", "b-x-one": "b/x-one", "ggml-src-ggml-cuda": "ggml/src/ggml-cuda",
