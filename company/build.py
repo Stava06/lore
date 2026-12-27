@@ -1,12 +1,16 @@
 """Build the fictional company from the YAML files in this folder.
 
 Everything Lore may read is written to build/. The answers stay here.
+
+    uv run python company/build.py
+    uv run python company/build.py --saved    # and let Lore read it without the local model
 """
 
 import json
 import os
 import shutil
 import subprocess
+import sys
 from pathlib import Path
 
 import yaml
@@ -160,3 +164,10 @@ def main():
 
 if __name__ == "__main__":
     main()
+    if "--saved" in sys.argv:
+        from saved import use_saved_answers
+
+        from lore.pipeline import prepare
+        use_saved_answers()
+        prepare(BUILD)[0].close()
+        print("Lore has read the company, with answers that the local model gave earlier.")

@@ -167,6 +167,7 @@ button:disabled { opacity: .5; cursor: default; }
 <main id="scroll"><div id="map"></div><div class="column" id="talk" aria-live="polite" hidden></div><div id="built" hidden></div></main>
 <footer hidden><div class="column">
   <div id="next"></div>
+  <p id="no-model" hidden>The local model is not running here, so these questions use answers that it gave earlier. To ask your own, install the model. The README says how.</p>
   <form id="form"><input id="question" maxlength="300" autocomplete="off" dir="auto" aria-label="Your question" placeholder="Ask about this company, in English"><button id="ask">Ask</button></form>
 </div></footer>
 
@@ -195,13 +196,14 @@ function answer(a) {
     (proof.length > 0 || a.steps) && el("details", "", el("summary", "", "How does Lore know?"),
       proof.length > 0 && el("ul", "", proof.map(item => el("li", "", item))),
       a.steps && el("h3", "", "How this answer was made"),
-      a.steps && el("ul", "steps", a.steps.map(step => el("li", "", el("b", step.by, step.by === "model" ? "Local model" : "Code"), el("span", "", step.did))))));
+      a.steps && el("ul", "steps", a.steps.map(step => el("li", "", el("b", step.by, step.by === "model" ? modelName() : "Code"), el("span", "", step.did))))));
 }
+const modelName = () => state?.saved_answers ? "Model, saved" : "Local model";
 function hello() {
   $("talk").replaceChildren(el("div", "hello",
     el("h1", "", "Ask who to talk to, and why things are the way they are"),
     el("p", "", "At work, records get old: teams close, people leave, and nobody writes down why. Lore reads what people really did in code, tickets and Slack, and answers with proof."),
-    el("p", "", "This is an invented company with 8 services. Choose a question below, or write your own. Open “How does Lore know?” under any answer to see how it was made.")));
+    el("p", "", "This is an invented company with 8 services. Choose a question below, or write your own if the local model is running. Open “How does Lore know?” under any answer to see how it was made.")));
 }
 
 async function post(path, data = {}) {
@@ -253,7 +255,9 @@ async function refresh() {
 function draw() {
   const locked = !state?.ready || waiting || acting;
   $("status").textContent = !state?.ready ? `Reading the company for the first time, ${Math.round((Date.now() - began) / 1000)} s`
-    : state.up_to_date ? "Up to date" : "Something changed. Reading it";
+    : (state.up_to_date ? "Up to date" : "Something changed. Reading it") + (state.saved_answers ? ". Using saved model answers" : "");
+  $("form").hidden = !!state?.saved_answers;
+  $("no-model").hidden = !state?.saved_answers;
   $("ask").disabled = locked;
   const list = FIRST.filter(q => !asked.has(q + false) && !asked.has(q + true)).map(q => [q, () => ask(q)]);
   if (state?.merged && !asked.has(WHY + state.written)) list.unshift([WHY, () => ask(WHY)]);
@@ -415,9 +419,9 @@ function side(m, busy) {
   else parts.push(el("h2", "", "Change something, and watch"), el("p", "", "Lore is not told what happened. It notices, and works out what it means."));
   if (m.code && last === m.last) parts.push(el("div", "code", el("div", "", m.code.file),
     m.code.lines.map(l => el("div", l[0] === "+" ? "plus" : l[0] === "-" ? "minus" : "", l))));
-  if (m.learned && last === m.last && !busy) parts.push(el("p", "learned", el("b", m.learned.by, m.learned.by === "model" ? "Local model" : "Rules"), m.learned.text, m.learned.why && el("small", "", m.learned.why)));
+  if (m.learned && last === m.last && !busy) parts.push(el("p", "learned", el("b", m.learned.by, m.learned.by === "model" ? modelName() : "Rules"), m.learned.text, m.learned.why && el("small", "", m.learned.why)));
   if (last) {
-    const n = m.found.length, inTime = took ? `, in ${took} second${took === 1 ? "" : "s"}` : "";
+    const n = m.found.length, inTime = took && !state.saved_answers ? `, in ${took} second${took === 1 ? "" : "s"}` : "";
     const count = el("p", "count", busy ? "Lore is working it out" : n ? `Lore noticed ${n} thing${n === 1 ? "" : "s"}${inTime}` : `Lore checked, and nothing needs attention${inTime}`);
     count.setAttribute("role", "status");
     parts.push(count);
@@ -431,7 +435,7 @@ function side(m, busy) {
   parts.push(el("div", "actions",
     gone && act(`${first(gone.name)} comes back`, () => cause("leave", { person: null })),
     !gone && act(`${first(m.people[0].name)} leaves the company`, () => cause("leave", { person: m.people[0].id }), !last),
-    act("Write your own", () => openOwn("merge")),
+    !state.saved_answers && act("Write your own", () => openOwn("merge")),
     !state.merged && act("Noa merges quiet hours into chat-api", () => cause("merge")),
     !state.moved && act("Omer merges billing-api's move to Keycloak", () => cause("billing")),
     !gone && el("p", "", "Or choose any person on the map to see what happens if they leave.")));
@@ -459,6 +463,7 @@ const PARTS = {
     rules.style.flex = b.by_rules; model.style.flex = Math.max(left, b.decisions * .2);
     const quote = m && (m.why.match(/\("(.+)"\)/) || [])[1];
     return [[el("p", "", "Rules decide the clear cases. A small model on this computer reads only the rest."),
+      state.saved_answers && el("p", "", "The model is not running now. These are the answers it gave earlier to the same questions."),
       el("p", "", "Code checks the model: its quote must really appear in the source. If not, the answer is “not known”.")],
       [el("div", "bar", rules, model), m && el("p", "", quote ? `The model read: “${quote}”` : m.why), m && el("p", "", `So ${m.name} ${m.did} (${m.source}).`)]];
   },

@@ -14,11 +14,17 @@ Lore works out the answers from what really happened: Git, pull requests, ticket
 
 ## See it in three minutes
 
-You need [uv](https://docs.astral.sh/uv/), Git, and [Ollama](https://ollama.com) with the `qwen3:8b` model.
+You need a Mac or Linux computer with [uv](https://docs.astral.sh/uv/) and Git.
 
 ```bash
 uv run python company/chat.py    # a live map, a chat, and how Lore is built
 uv run python company/demo.py    # the same story in the terminal
+```
+
+**The AI model is optional here.** Without it, Lore uses answers that the model gave earlier for this company, and says so on the screen. Everything else really runs. To ask your own questions and write your own events, install [Ollama](https://ollama.com) and the model (5 GB):
+
+```bash
+ollama pull qwen3:8b
 ```
 
 Both build a small company in a temporary folder. In it, Lore:
@@ -27,7 +33,7 @@ Both build a small company in a temporary folder. In it, Lore:
 2. Finds who can explain a feature, and skips the person who only removed old code and left
 3. Asks a manager the only two questions that it could not settle alone (terminal only)
 4. Notices by itself what changed after a merge: who understands the new code, and what depends on one person
-5. Reacts to a merge or a Slack message that you write yourself (browser only)
+5. Reacts to a merge or a Slack message that you write yourself (browser only, needs the model)
 6. Notices what breaks when someone leaves: open access, services with no team, code that nobody understands (browser only)
 7. Finds in Slack the missing reason for a change
 8. Hears when someone writes that they are no longer responsible, and says who should choose the next person (browser only)
@@ -80,7 +86,7 @@ Details and limits: [comparison](docs/comparison.md) and [decisions](docs/decisi
 ## Use it
 
 ```bash
-uv run python company/build.py              # create the small company in build/
+uv run python company/build.py              # create the small company in build/ (without the model: add --saved)
 uv run lore owners                          # which team is responsible for each service
 uv run lore people reports-api              # what each person did in it
 uv run lore history reports-api             # what happened in one service

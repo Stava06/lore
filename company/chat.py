@@ -2,10 +2,13 @@
 
     uv run python company/chat.py             # opens the browser
     uv run python company/chat.py --no-open
+    uv run python company/chat.py --saved     # without the local model, also when it is installed
 
 It builds a new copy of the small company in a temporary folder and runs the real `lore watch`
 on it. The local model only works out what a question is about. Ordinary code writes the answer
 from what Lore knows, so the chat cannot invent one.
+
+Without the local model it uses answers that the model gave earlier (saved.py), and says so.
 
 This is a way to show Lore. At work, people ask through the assistant they already use.
 """
@@ -18,13 +21,13 @@ import sqlite3
 import sys
 import tempfile
 import threading
-import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 from merge import merge
 
+import saved
 from demo import MESSAGE, build_company, merge_billing, merge_quiet_hours, set_who_works_here, write_in_slack
 
 from lore.answers import (KNOWS, asked_for, current_state, key_words, known_services, responsible_team, talked_about,
@@ -50,6 +53,7 @@ MOST_KNOWN = 3  # services in the summary of one person
 MOST_ASKED = 2  # tickets in the summary of one person
 CHANGES = r"\b(chang\w*|did|done|lately|latest|recent\w*|last|new|merged?|commits?|history)\b"
 LONGEST = 300  # characters in one question
+NEEDS_MODEL = "Your own questions and events need the local model. The README says how to install it."
 
 ROUTE = """You receive one question from someone who works in a company. Say what it is about.
 Do not answer it.
@@ -796,7 +800,8 @@ def how_it_is_built(db, source):
 class Show:
     """The temporary company, and Lore watching it in the background."""
 
-    def __init__(self):
+    def __init__(self, saved_answers=False):
+        self.saved_answers = saved_answers  # the model is not here, so nothing new can be read
         self.lock = threading.RLock()
         self.folder = self.watcher = None
         self.restart()
@@ -829,10 +834,11 @@ class Show:
 
     def state(self):
         with self.lock:
-            saved = last_update(self.source / "lore.db")
-            result = {"ready": bool(saved), "version": saved and saved[0], "gone": self.gone,
+            updated = last_update(self.source / "lore.db")
+            result = {"ready": bool(updated), "version": updated and updated[0], "gone": self.gone,
+                      "saved_answers": self.saved_answers,
                       "last": self.last, "own": self.own, "moved": self.moved,
-                      "up_to_date": bool(saved) and saved[0] == sources_version(self.source),
+                      "up_to_date": bool(updated) and updated[0] == sources_version(self.source),
                       "merged": self.merged, "written": self.written, "message": MESSAGE, "noticed": []}
             db = self.open()
             if db:
@@ -851,6 +857,8 @@ class Show:
                 answer["text"] = f"{answer.get('text', '')} I am still reading the last change, so ask again in a moment.".strip()
             return answer
         except (OSError, ValueError, KeyError, sqlite3.Error):
+            if self.saved_answers:
+                return {"title": "I have no saved answer for this question", "text": NEEDS_MODEL}
             return {"title": "I could not read the question", "text": "The local model did not answer. Try again."}
         finally:
             db.close()
@@ -896,6 +904,8 @@ class Show:
 
     def own_merge(self, by="", service="", file="", text="", title="", why=""):
         """Merge what a person wrote on the page. Return what is wrong with it, or None."""
+        if self.saved_answers:
+            return NEEDS_MODEL
         by, service, file, title, why = (str(value).strip() for value in (by, service, file, title, why))
         title, text = " ".join(title.split()), str(text).replace("\r\n", "\n").rstrip() + "\n"
         with self.lock:
@@ -922,6 +932,8 @@ class Show:
 
     def own_message(self, by="", text=""):
         """Write a person's own message in Slack. Return what is wrong with it, or None."""
+        if self.saved_answers:
+            return NEEDS_MODEL
         text = str(text).strip()
         with self.lock:
             names = {person["id"]: person["name"] for person in story(self.source)["people"]}
@@ -1018,17 +1030,8 @@ def make_handler(show, port):
     return Handler
 
 
-def model_is_ready():
-    try:
-        with urllib.request.urlopen("http://localhost:11434/api/tags", timeout=3) as response:
-            return any(m["name"] == MODEL for m in json.load(response)["models"])
-    except OSError:
-        return False
-
-
 def main():
-    if not model_is_ready():
-        sys.exit(f"The chat needs the local model. Start Ollama and check that {MODEL} is installed.")
+    saved_answers = "--saved" in sys.argv or not saved.model_is_ready()
     port = int(sys.argv[sys.argv.index("--port") + 1]) if "--port" in sys.argv else PORT
     address = f"http://127.0.0.1:{port}"
     try:
@@ -1036,7 +1039,10 @@ def main():
     except OSError:
         sys.exit(f"The chat is probably open already: {address}\n"
                  "To start a new one, press Ctrl+C in the terminal where it runs.")
-    show = Show()
+    if saved_answers:
+        saved.use_saved_answers()
+        print(f"Using answers that the model {MODEL} gave earlier. {NEEDS_MODEL}")
+    show = Show(saved_answers)
     server.RequestHandlerClass = make_handler(show, port)
     print(f"Lore is reading the company. Open {address}\nPress Ctrl+C to stop.", flush=True)
     if "--no-open" not in sys.argv:

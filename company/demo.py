@@ -2,10 +2,12 @@
 
     uv run python company/demo.py             # press Enter between the steps
     uv run python company/demo.py --no-wait   # everything at once
+    uv run python company/demo.py --saved     # without the local model, also when it is installed
 
 It builds a new copy of the small company in a temporary folder and deletes it at the end,
 so it can run again and again and never touches build/. Nothing here is a fixed answer:
-Lore works everything out while the demo runs, and needs the local model.
+Lore works everything out while the demo runs. Without the local model it uses answers
+that the model gave earlier (saved.py), and says so.
 The demo starts each update itself. In normal use `lore watch` or the server does it.
 """
 
@@ -18,6 +20,7 @@ import time
 from pathlib import Path
 
 import build as company
+import saved
 from merge import merge
 
 from lore.answers import responsible_team, who_knows
@@ -85,7 +88,7 @@ def update(source):
     began = time.time()
     db, model_ready = prepare(source)
     if not model_ready:
-        sys.exit("The demo needs the local model. Start Ollama and check that qwen3:8b is installed.")
+        sys.exit("The local model stopped answering. Start Ollama again, or add --saved.")
     print(f"(Lore updated in {time.time() - began:.1f} seconds)\n")
     return db
 
@@ -112,9 +115,11 @@ def show_reason(db, service, number):
         print("  Why? Not known. Lore searched and found no written reason.")
 
 
-def main(source):
+def main(source, saved_answers=False):
     print("A fictional company: 12 people, 8 services. Lore reads its Git history, pull requests,\n"
-          "tickets, Slack, documents and HR list. The AI model runs on this computer.")
+          "tickets, Slack, documents and HR list. " + (
+              "The AI model does not run now: its answers were saved earlier."
+              if saved_answers else "The AI model runs on this computer."))
     db = update(source)
 
     step("1. Who is responsible for reports-api?")
@@ -161,8 +166,11 @@ def main(source):
 
 
 if __name__ == "__main__":
+    no_model = "--saved" in sys.argv or not saved.model_is_ready()
+    if no_model:
+        saved.use_saved_answers()
     with tempfile.TemporaryDirectory() as folder:
         try:
-            main(build_company(folder))
+            main(build_company(folder), no_model)
         except (KeyboardInterrupt, EOFError):
             print("\nStopped.")
