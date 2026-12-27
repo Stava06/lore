@@ -55,26 +55,14 @@ The two commands above build a small company in a temporary folder. In it, Lore:
 
 ## How it works
 
-```
-Git, pull requests, tickets, Slack, documents, HR
-        |
-        v
-  Rules decide the clear cases
-        |
-        v
-  A local model reads the unclear ones, and code checks its quotes
-        |
-        v
-  Decisions with sources: responsible team, who understands, what is true today
-        |
-        v
-  MCP server for an AI assistant, and a command line
-```
+![Six sources lead into Lore, and three questions come out: who can explain it, who is responsible, and what is true today. The example is a pull request: a local model reads it, and code checks its quote.](docs/images/how-it-is-built.jpg)
 
-![How Lore is built: sources, analysis with rules and a local model, facts, and Claude and people. In this run rules decided 14 cases and the model 6.](docs/images/how-it-is-built.jpg)
+*The tab "How it is built". Choose a source or a question, and see a real example from the company on the screen.*
 
+- **Rules first.** They decide the clear cases: 14 of 20 in the small company
+- **A local model for the rest.** It must copy a quote, and code checks that the quote is really there
+- **Every answer has a source.** "Not known" is a valid answer. An AI assistant gets the same answers through MCP
 - **It works alone.** People are asked once, during the setup. After that Lore updates after every merge
-- **Every answer has a source.** "Not known" is a valid answer
 - **It keeps what it learned.** When Git is missing, Lore answers from its last good update and says that the answer may be old
 - **People win.** A correction is always possible, and it is remembered
 
@@ -107,7 +95,7 @@ uv run lore overview                        # what needs attention in the whole 
 uv run lore setup                           # once: what Lore could not settle, and who can answer
 uv run lore not-ours reports-api --as michal   # correct a decision (also: confirm, assign)
 uv run lore watch                           # update after every merge, and print what changed
-uv run python -m unittest discover tests    # run the checks
+uv run python -m unittest discover tests    # run the checks, about 4 minutes
 ```
 
 `.mcp.json` connects Lore to Claude Code. Open Claude Code in this folder, approve the `lore` server, and ask, for example, "Who can help me with Keycloak?"
@@ -153,7 +141,7 @@ After that `lore watch` and the MCP server read Slack again every 10 minutes. A 
 - A connection to a company's own GitHub and HR system. The demo can read a public GitHub project, and `lore` itself still reads local files and repositories
 - A real sign-in. `--as` believes whoever runs the command
 - Permissions for reading. Today everyone sees everything. People should get only answers whose sources they may open
-- A test on data that was not invented for this project
+- A measured test on a real project. The demo can read one, but how often Lore is right there is not known yet
 - Better protection from text that tries to give the model orders
 
 ## Where things are
@@ -162,7 +150,8 @@ After that `lore watch` and the MCP server read Slack again every 10 minutes. A 
 |---|---|
 | `src/lore/` | Lore itself |
 | `company/` | The invented companies and the correct answers. **Lore never reads this folder** |
-| `build/` | What Lore may read. Generated, not in Git |
+| `sources/` | Reads a public GitHub project |
+| `build/`, `build-github/` | What Lore may read. Generated, not in Git |
 | `tests/` | Automated checks |
 | `evals/` | Comparisons and cases for the model, with all the replies |
 | `docs/` | [Specification](docs/SPEC.md), [decisions](docs/decisions.md), [comparison](docs/comparison.md) |

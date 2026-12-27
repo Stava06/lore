@@ -344,59 +344,97 @@ function paint() {
       own ? ownSide() : side(m, busy))));
 }
 
-const PARTS = {
-  "Sources": b => [
-    [el("p", "", "Git says what changed and who did it. The other sources say why, and who works here."), el("p", "", "Lore only reads them. It never writes back.")],
-    [el("p", "", "In this company: " + Object.entries(b.read).map(([name, n]) => `${n} ${n === 1 ? name.replace(/s$/, "") : name}`).join(", ") + ".")]],
-  "Analysis": b => {
-    const left = b.decisions - b.by_rules, m = b.model_example;
-    const rules = el("span", "", `Rules: ${b.by_rules}`), model = el("span", "", `Model: ${left}`);
-    rules.style.flex = b.by_rules; model.style.flex = Math.max(left, b.decisions * .2);
-    const quote = m && (m.why.match(/\("(.+)"\)/) || [])[1];
-    return [[el("p", "", "Rules decide the clear cases. A small model on this computer reads only the rest."),
-      state.saved_answers && el("p", "", "The model is not running now. These are the answers it gave earlier to the same questions."),
-      el("p", "", "Code checks the model: its quote must really appear in the source. If not, the answer is “not known”.")],
-      [el("div", "bar", rules, model), m && el("p", "", quote ? `The model read: “${quote}”` : m.why), m && el("p", "", `So ${m.name} ${m.did} (${m.source}).`)]];
-  },
-  "Facts": b => [
-    [el("p", "", "Everything Lore decided is in one SQLite file, and every fact keeps its source."), el("p", "", "People can correct a responsible team. Their answer wins, and Lore remembers it.")],
-    [el("p", "", `${b.decisions} decisions about what people did in ${b.read["pull requests"]} pull requests.`)]],
-  "Claude and people": b => [
-    [el("p", "", "Claude Code starts Lore from this small file, and gets seven tools that can only read."), el("p", "", "You ask in your own words. Claude chooses a tool, and gets facts with their sources."),
-      el("p", "", b.tools.map(t => t.name).join(", "))],
-    [el("div", "code", ['.mcp.json', '"lore": {', '  "command": "uv",', '  "args": ["run", "lore", "serve"]', '}'].map(l => el("div", "", l)))]],
-  "Stays up to date by itself": b => [
-    [el("p", "", "Lore makes a fingerprint of all the sources: every second here, every 5 seconds in normal use."),
-      el("p", "", "If it is different, Lore decides again on a copy, replaces the file in one step, and says what changed.")],
-    [el("p", "", `Fingerprint now: ${b.fingerprint}, last update ${b.updated}`),
-      ...(b.noticed.length ? b.noticed.map(n => el("p", "", `${n.time}  ${n.text}`)) : [el("p", "", "Nothing has changed yet. Change something on the map, and come back.")])]],
+/* The diagram: [id, name, who reads it, which questions it helps to answer, how it is read]. The examples come from this run. */
+const SOURCES = [
+  ["git", "Code in Git", "rules", ["explain", "team", "true"], "Rules. A new file is a clear case, so it needs no AI."],
+  ["pr", "Pull requests", "ai", ["explain", "team"], "A local model reads it and copies a quote. Code checks that the quote is really there."],
+  ["ticket", "Tickets", "rules", ["team"], "Rules. A ticket names its team."],
+  ["slack", "Slack", "ai", ["team"], "A local model reads the message. Code checks its quote."],
+  ["doc", "Documents", "rules", ["true"], "Rules compare the document with the code."],
+  ["hr", "People and access", "rules", ["explain", "team"], "Rules. The HR list says who still works here."]];
+const QUESTIONS = [
+  ["explain", "Who can explain it?", "A person, and how Lore knows", "Git and pull requests show who did the work. The HR list shows who is still here."],
+  ["team", "Who is responsible?", "A team, even if the record is old", "Changes, fixes, reviews and tickets, by the team people are in today. Clear words in Slack count too."],
+  ["true", "What is true today?", "Checked in the code itself", "The settings in the code. A document that says something else is marked as old."]];
+const ICONS = {
+  git: '<circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="7" r="2.5"/><path d="M6 7.5v9M18 9.5c0 4-4 4.5-12 5"/>',
+  pr: '<circle cx="6" cy="5" r="2.5"/><circle cx="6" cy="19" r="2.5"/><circle cx="18" cy="19" r="2.5"/><path d="M6 7.5v9M18 16.5V9q0-4-4-4h-2M14.5 2.5 12 5l2.5 2.5"/>',
+  ticket: '<path d="M2.5 6h19v4a2 2 0 0 0 0 4v4h-19v-4a2 2 0 0 0 0-4zM14 6v2.5M14 11v2M14 15.500V18"/>',
+  slack: '<path d="M4 4h16v13H10l-4 4v-4H4z"/>',
+  doc: '<path d="M5 2.500h9l5 5v14H5zM14 2.500v5h5M8.5 12.500h7M8.5 16.500h7"/>',
+  hr: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c0-8 13-8 13 0M16 4.700a3.5 3.5 0 0 1 0 6.600M18.5 14.500c2 .8 3 2.5 3 5.5"/>' };
+let builtKey = "", chosen = "pr";
+const isOn = id => {
+  const source = SOURCES.find(s => s[0] === chosen);
+  return id === chosen || (source ? source[3].includes(id) : !!SOURCES.find(s => s[0] === id)?.[3].includes(chosen));
 };
-let builtKey = "", part = "Analysis";
+function drawWires() {
+  const net = document.querySelector(".net");
+  if (!net || !net.offsetWidth) return;
+  const box = net.getBoundingClientRect(), core = net.querySelector(".core").getBoundingClientRect(), middle = core.top + core.height / 2 - box.top;
+  const wires = [...net.querySelectorAll("button")].map(button => {
+    const r = button.getBoundingClientRect(), y = r.top + r.height / 2 - box.top, on = isOn(button.dataset.id);
+    const [x1, y1, x2, y2] = button.closest("ul") ? [r.right - box.left + 4, y, core.left - box.left + 2, middle] : [core.right - box.left - 2, middle, r.left - box.left - 4, y];
+    return [on, `<path pathLength="1" class="${on ? "on" : ""}" d="M${x1} ${y1}C${(x1 + x2) / 2} ${y1} ${(x1 + x2) / 2} ${y2} ${x2} ${y2}"/>`];
+  });
+  const svg = net.querySelector("svg.wires");
+  svg.setAttribute("viewBox", `0 0 ${box.width} ${box.height}`);
+  svg.innerHTML = wires.sort((a, b) => a[0] - b[0]).map(w => w[1]).join("");
+}
+const sizes = new ResizeObserver(drawWires);
 async function drawBuilt() {
   let b;
   try { b = await (await fetch("/api/built")).json(); } catch { return; }
-  const key = part + JSON.stringify(b);
+  const key = chosen + JSON.stringify(b) + state?.saved_answers;
   if (key === builtKey) return;
   builtKey = key;
-  const box = (name, className, ...inside) => {
-    const button = el("button", className, el("b", "", name), ...inside);
-    button.setAttribute("aria-pressed", name === part);
-    button.onclick = async () => { part = name; await drawBuilt(); document.querySelector("#built [aria-pressed=true]").focus(); };
-    return button;
+  const focused = document.activeElement?.closest(".net button");
+  const pick = (id, ...inside) => {
+    const button = el("button", isOn(id) ? "on" : "", ...inside);
+    button.dataset.id = id;
+    button.setAttribute("aria-pressed", id === chosen);
+    button.onclick = () => { chosen = id; drawBuilt(); };
+    return el("li", "", button);
   };
-  const text = t => el("span", "", t);
-  const detail = b.read && PARTS[part](b);
+  const drawing = (className, inside = "") => {
+    const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svg.setAttribute("class", className);
+    svg.setAttribute("aria-hidden", "true");
+    if (inside) svg.setAttribute("viewBox", "0 0 24 24");
+    svg.innerHTML = inside;
+    return svg;
+  };
+  const source = SOURCES.find(s => s[0] === chosen), question = QUESTIONS.find(q => q[0] === chosen);
+  const readers = source ? [source[2]] : SOURCES.filter(s => s[3].includes(chosen)).map(s => s[2]);
+  const used = who => readers.includes(who) ? " on" : "";
+  let cells = null;
+  if (b.sources && source) {
+    const example = b.sources[chosen] || { says: "Nothing was read here yet.", learns: "Nothing yet." };
+    cells = [["What it says", example.says], ["Who reads it", source[4]], ["What Lore learns", example.learns]];
+  } else if (b.sources) {
+    const example = b.questions[chosen] || { asks: question[1], answer: "Not known", more: "" };
+    cells = [["You ask", example.asks], ["Where Lore looks", question[3]], ["The answer", el("b", "", `${example.answer}.`), ` ${example.more}`]];
+  }
+  const net = el("div", "net", drawing("wires"),
+    el("ul", "", SOURCES.map(([id, name]) => pick(id, el("span", "dot", drawing("icon", ICONS[id])), name))),
+    el("div", "core", el("strong", "", "Lore"), el("span", "step" + used("rules"), "Rules decide"),
+      el("span", "step ai" + used("ai"), "A local model reads"), el("span", "step" + used("ai"), "Code checks it")),
+    el("ol", "", QUESTIONS.map(([id, name, sub]) => pick(id, el("b", "", name), el("small", "", sub)))));
+  net.querySelector("ul").setAttribute("aria-label", "What people already do");
+  net.querySelector("ol").setAttribute("aria-label", "What you can ask");
+  const story = el("div", "story", cells ? cells.map(([title, ...text]) => el("div", "", el("h2", "", title), el("p", "", ...text))) : el("p", "", "Lore is still reading the company."));
+  story.setAttribute("aria-live", "polite");
   $("built").replaceChildren(el("div", "column",
-    el("h1", "", "Ordinary code does most of the work"),
-    el("p", "lead", "A small AI model reads only what code cannot settle. Lore runs on one computer. Choose a part to see it at work."),
-    el("div", "parts",
-      box("Sources", "part", text("Git and pull requests"), text("Tickets, Slack, documents"), text("HR and access lists")),
-      box("Analysis", "part", text("Rules decide the clear cases"), el("span", "ai", "Local model reads the rest"), text("Code checks the model")),
-      box("Facts", "part", text("One SQLite file"), text("Every fact has a source"), text("People can correct it")),
-      box("Claude and people", "part", text("Claude asks through MCP"), text("Terminal commands"), text("Says what changed"))),
-    box("Stays up to date by itself", "part loop", text("Looks for a change, decides again, and says what is different")),
-    detail ? el("div", "detail", el("div", "", el("h2", "", part), ...detail[0]), el("div", "", ...detail[1]))
-      : el("p", "lead", "Lore is still reading the company.")));
+    el("h1", "", "Let the work answer"),
+    el("p", "lead", "Choose a source to see what Lore learns from it, or a question to see where the answer comes from."),
+    net,
+    el("p", "colours", el("span", "", el("i", "ai"), "Pink: AI"), el("span", "", el("i", ""), "White: ordinary code"), el("span", "", el("i", "off"), "Faded: not used in this example")),
+    story,
+    b.sources && el("p", "numbers", `Here rules decided ${b.by_rules} cases and the local model read ${b.by_model}${state?.saved_answers ? " earlier" : ""}. Lore looks for changes by itself. Claude gets the same answers through MCP.`)));
+  sizes.disconnect();
+  sizes.observe(net);
+  drawWires();
+  if (focused) net.querySelector(`[data-id="${chosen}"]`).focus({ preventScroll: true });
 }
 function show(view) {
   document.body.classList.toggle("wide", view !== "talk");
