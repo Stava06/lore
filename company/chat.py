@@ -2,6 +2,7 @@
 
     uv run python company/chat.py             # opens the browser
     uv run python company/chat.py --no-open
+    uv run python company/chat.py --project    # open the page of a real project from GitHub
     uv run python company/chat.py --saved     # without the local model, also when it is installed
 
 It builds a new copy of the small company in a temporary folder and runs the real `lore watch`
@@ -27,6 +28,7 @@ from pathlib import Path
 
 from merge import merge
 
+import project
 import saved
 from demo import MESSAGE, build_company, merge_billing, merge_quiet_hours, set_who_works_here, write_in_slack
 
@@ -46,6 +48,7 @@ from lore.understand import MODEL
 
 PORT = 8717
 PAGE = Path(__file__).with_name("chat.html")
+FILES = {"/": ("chat.html", "text/html"), "/project": ("project.html", "text/html"), "/style.css": ("style.css", "text/css")}
 MERGES = {"merge": "chat-api", "billing": "billing-api"}  # what happened, and in which service
 LONGEST_FILE = 5000
 LATEST = 5  # changes of one person in an answer
@@ -970,7 +973,9 @@ class Show:
                 self.written = True
 
 
-def make_handler(show, port):
+def make_handler(show, port, projects=None):
+    projects = projects or project.Projects()
+
     class Handler(BaseHTTPRequestHandler):
         def reply(self, status, data, kind="application/json"):
             body = data if isinstance(data, bytes) else json.dumps(data).encode()
@@ -991,8 +996,11 @@ def make_handler(show, port):
         def do_GET(self):
             if not self.from_this_page():
                 return self.reply(403, {})
-            if self.path == "/":
-                return self.reply(200, PAGE.read_bytes(), "text/html")
+            if self.path in FILES:
+                name, kind = FILES[self.path]
+                return self.reply(200, PAGE.with_name(name).read_bytes(), kind)
+            if self.path == "/api/projects":
+                return self.reply(200, projects.state())
             if self.path == "/api/state":
                 return self.reply(200, show.state())
             if self.path == "/api/built":
@@ -1011,6 +1019,14 @@ def make_handler(show, port):
             if own:
                 fields = own.__code__.co_varnames[1:own.__code__.co_argcount]
                 return self.reply(200, {"error": own(**{key: data[key] for key in fields if key in data})})
+            name, asked = str(data.get("project", "")), str(data.get("about", ""))[:LONGEST]
+            if self.path == "/api/project/import":
+                return self.reply(200, {"error": projects.start(name, data.get("count"))})
+            looks = {"/api/project/map": (project.project_map,), "/api/project/without": (project.without, asked),
+                     "/api/project/help": (project.who_can_help, asked)}
+            if self.path in looks:
+                found = projects.ask(name, *looks[self.path])
+                return self.reply(404 if found is None else 200, found or {})
             if self.path == "/api/ask":
                 return self.reply(200, show.ask(str(data.get("question", "")), data.get("before")))
             if self.path == "/api/leave":
@@ -1046,7 +1062,7 @@ def main():
     server.RequestHandlerClass = make_handler(show, port)
     print(f"Lore is reading the company. Open {address}\nPress Ctrl+C to stop.", flush=True)
     if "--no-open" not in sys.argv:
-        webbrowser.open(address)
+        webbrowser.open(address + ("/project" if "--project" in sys.argv else ""))
     try:
         server.serve_forever()
     except KeyboardInterrupt:

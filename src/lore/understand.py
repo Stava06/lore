@@ -107,12 +107,17 @@ def unclear_cases(db, source):
             tickets.get(pr["ticket"]), comments if part == "reviewer" else None)
 
 
-def understand_all(db, source, model=MODEL):
-    """Return False if the model could not be reached. Those cases stay unclear."""
+def understand_all(db, source, model=MODEL, only_saved=False):
+    """Return False if the model could not be reached. Those cases stay unclear.
+
+    only_saved: do not ask the model. Use only what it already answered.
+    """
     for row, (_, _, part), case in unclear_cases(db, source):
         question = json.dumps([model, SYSTEM, KINDS, part, case])
         key = hashlib.sha256(question.encode()).hexdigest()
         saved = db.execute("SELECT kind, reason FROM model_answers WHERE key = ?", (key,)).fetchone()
+        if saved is None and only_saved:
+            continue
         if saved is None:
             try:
                 saved = understand(model, part, case)

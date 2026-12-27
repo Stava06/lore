@@ -315,3 +315,18 @@ Now the answers that the model gave for the small company are saved in `company/
 - **A cloud model was the other choice.** It needs a key and a payment, which is only a different barrier
 
 Free questions are still possible without the model through Claude Code, after `uv run python company/build.py --saved`. Claude understands the question, and Lore gives the facts.
+
+## 36. The user chooses: an invented company or a real project
+The invented company shows the full story, but someone can say that it was made to fit Lore. A real project answers that, but it has no HR list, no Slack and no access list.
+
+So the page offers both, and the user chooses at the top.
+
+- **The invented company opens first.** It works at once, also without an internet connection
+- **Any project can be read**, not only the suggested one. The page runs the importer, which only reads from GitHub
+- **Rules alone are enough to start.** In 500 pull requests of llama.cpp they needed 50 seconds, but left 1,362 of 2,513 cases unclear. The page says so, and calls those cases "changed" or "commented", never understanding
+- **Nobody is said to have left.** For a real person the page only answers "who else can help if they are not available?". Nothing is written about them
+- **The two views are separate pages.** Teams, access and warnings would be empty or wrong for an open project
+
+### Limits
+- A project that was imported before keeps its first download. To get newer pull requests, delete its folder in `build-github/`
+- To let the local model read the unclear cases: `LORE_SOURCE=build-github/<owner>__<name>/lore uv run lore owners`. For hundreds of pull requests this takes long

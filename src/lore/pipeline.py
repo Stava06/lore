@@ -73,13 +73,22 @@ def only_one_writer(source):
         yield
 
 
-def prepare(source):
-    """Return (db, model_ready). Without the model, some cases stay unclear."""
+def prepare(source, with_model=True):
+    """Return (db, model_ready). Without the model, some cases stay unclear.
+
+    with_model=False: let the rules decide alone, which takes seconds and not hours for a big project.
+    """
     saved = last_update(source / "lore.db")
-    if saved and saved[:2] == (sources_version(source), RUNNING):
+    if saved and saved[:2] in versions(source, with_model):
         return sqlite3.connect(source / "lore.db"), True
     with only_one_writer(source):
-        return update(source)
+        return update(source, with_model)
+
+
+def versions(source, with_model=True):
+    """What the saved database may be signed with to be up to date. A full reading is always good enough."""
+    now_ = sources_version(source)
+    return [(now_, RUNNING)] if with_model else [(now_, RUNNING), (now_, f"{RUNNING}, rules only")]
 
 
 def prepare_to_answer(source):
@@ -108,11 +117,12 @@ def check_history(path, source):
         raise FileNotFoundError(f"The Git history is missing: {', '.join(missing)}")
 
 
-def update(source):
+def update(source, with_model=True):
     """Bring the database up to date. Call it only inside only_one_writer."""
-    path, version = source / "lore.db", (sources_version(source), RUNNING)
+    path, good_enough = source / "lore.db", versions(source, with_model)
+    version = good_enough[-1]
     saved = last_update(path)
-    if saved and saved[:2] == version:  # someone else updated it while we waited
+    if saved and saved[:2] in good_enough:  # someone else updated it while we waited
         return sqlite3.connect(path), True
 
     check_history(path, source)
@@ -125,7 +135,7 @@ def update(source):
         shutil.copyfile(path, draft)
     # Closed also when the update fails, or the lock would stay as long as this program runs.
     with closing(create(draft)) as db, remember_commits(db):
-        model_ready = analyze(db, source)
+        model_ready = analyze(db, source, with_model)
         if model_ready:  # otherwise try again next time
             # A change in Lore itself is not news about the company.
             before = json.loads(saved[2]) if saved and saved[1] == version[1] else None
@@ -155,12 +165,16 @@ def after_a_correction(db, source):
         notice_changes(db, source, json.loads(saved[0]))
 
 
-def analyze(db, source):
+def analyze(db, source, with_model=True):
     collect(db, source)
     detect_topics(db, source)
     remember_today(db, source / "repos")
     check_all(db, source / "repos")
     classify_all(db, source)
+    if not with_model:
+        understand_all(db, source, only_saved=True)
+        decide_all(db, source)
+        return True
     model_ready = (understand_all(db, source) and read_statements(db, source)
                    and read_personal(db, source)
                    and fill_gaps(db, source))

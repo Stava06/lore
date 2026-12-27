@@ -4,7 +4,7 @@
 
 In a growing company the records answer these questions wrongly. Teams close, people move, and `git blame` shows who cleaned up the code, not who understands it.
 
-Lore works out the answers from what really happened: Git, pull requests, tickets, Slack, documents and the HR list. It runs on your computer with a small local model, and an AI assistant can ask it through MCP.
+Lore works out the answers from what really happened: Git, pull requests, tickets, Slack, documents and the HR list. It can read an invented company, or a real project from GitHub. It runs on your computer with a small local model, and an AI assistant can ask it through MCP.
 
 > A working prototype. All companies, people and data here are invented.
 
@@ -27,7 +27,16 @@ uv run python company/demo.py    # the same story in the terminal
 ollama pull qwen3:8b
 ```
 
-Both build a small company in a temporary folder. In it, Lore:
+**Choose what Lore reads** at the top of the page:
+
+| | Needs | What you see |
+|---|---|---|
+| **An invented company** | Nothing more | The full story: teams, tickets, Slack, people who leave, warnings |
+| **A real project from GitHub** | [`gh`](https://cli.github.com), signed in | Who to ask about a folder or a file, and what depends on one person |
+
+For a real project, write any `owner/name`, or use the suggested [llama.cpp](https://github.com/ggml-org/llama.cpp). Lore only reads from GitHub, and the result stays on your computer. More in [open source](docs/open-source.md).
+
+The two commands above build a small company in a temporary folder. In it, Lore:
 
 1. Finds the responsible team, although the record names a team that no longer exists
 2. Finds who can explain a feature, and skips the person who only removed old code and left

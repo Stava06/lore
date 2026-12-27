@@ -1,0 +1,145 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Lore, a real project</title>
+<link rel="stylesheet" href="/style.css">
+</head>
+<body class="wide project">
+<div class="choose"><div class="column">Lore reads <a href="/">An invented company</a><b>A real project from GitHub</b></div></div>
+<header><div class="column"><strong>Lore</strong><nav id="ready"></nav><span id="status" role="status"></span></div></header>
+<main id="scroll"><div class="column" id="map">
+  <h1 id="title">Read a real project from GitHub</h1>
+  <p class="lead" id="lead">Lore reads pull requests and reviews, and shows who to ask about each part of the code.</p>
+  <div class="scene" id="scene" hidden><div><div id="web"></div><p class="legend">A line shows who took part most often in a folder. On the right: how many of the pull requests changed it.</p></div><section class="side" id="side" aria-live="polite"></section></div>
+  <form class="pick" id="ask" hidden><label>Who can help with a folder or a file?<input id="about" autocomplete="off" spellcheck="false" list="folders"></label><datalist id="folders"></datalist><button>Find people</button></form>
+  <section id="help" aria-live="polite"></section>
+  <h2 id="more" hidden>Read another project</h2>
+  <form class="pick" id="import"><label>Project on GitHub<input id="name" autocomplete="off" spellcheck="false" placeholder="owner/name"></label><label>Newest pull requests<select id="count"></select></label><button id="read">Read it</button></form>
+  <p class="own"><span class="wrong" id="wrong" role="alert"></span></p>
+  <p class="lead">Lore only reads from GitHub, and what it reads stays on this computer. It needs the GitHub program <code>gh</code>, signed in. More pull requests take longer.</p>
+</div></main>
+<script>
+const $ = id => document.getElementById(id);
+let current = null, map = null, chosen = null, state = null, followed = null;
+
+function el(tag, className, ...children) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  node.append(...children.flat().filter(child => child || child === 0));
+  return node;
+}
+async function post(path, data) {
+  const reply = await fetch("/api/project/" + path, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(data) });
+  if (!reply.ok) throw new Error(reply.status);
+  return reply.json();
+}
+const count = (n, one) => `${n.toLocaleString("en")} ${one}${n === 1 ? "" : "s"}`;
+const proof = numbers => numbers.map(n => el("a", "", `#${n}`)).flatMap((a, i) => {
+  a.href = `https://github.com/${current}/pull/${numbers[i]}`; a.target = "_blank"; a.rel = "noreferrer";
+  return i ? [", ", a] : [a];
+});
+
+async function open(name) {
+  const found = await post("map", { project: name });
+  current = name; map = found; chosen = null;
+  $("title").textContent = `Who to ask in ${name}`;
+  $("lead").textContent = `${count(map.count, "pull request")} from ${map.from} to ${map.to}, and ${count(map.contributors, "person").replace("persons", "people")} who changed or discussed the code.`;
+  $("folders").replaceChildren(...map.all_areas.map(folder => new Option(folder)));
+  $("help").replaceChildren(); $("about").value = "";
+  for (const id of ["scene", "ask", "more"]) $(id).hidden = false;
+  draw(); drawReady();
+}
+function lines() {
+  const NS = "http://www.w3.org/2000/svg", svg = document.createElementNS(NS, "svg");
+  svg.setAttribute("viewBox", "0 0 100 100"); svg.setAttribute("preserveAspectRatio", "none"); svg.setAttribute("aria-hidden", "true");
+  const at = (i, n) => (i + .5) / n * 100;
+  for (const link of map.links) {
+    const line = document.createElementNS(NS, "line");
+    line.setAttribute("x1", 0); line.setAttribute("y1", at(map.people.indexOf(link.person), map.people.length));
+    line.setAttribute("x2", 100); line.setAttribute("y2", at(map.areas.findIndex(a => a.id === link.area), map.areas.length));
+    line.style.strokeWidth = Math.min(8, 1.5 + link.count / 4);
+    line.setAttribute("class", chosen ? link.person === chosen.person ? "on" : "quiet" : "");
+    svg.append(line);
+  }
+  return svg;
+}
+function draw() {
+  const people = map.people.map(name => {
+    const node = el("button", "node person", name);
+    node.title = name; node.setAttribute("aria-pressed", chosen?.person === name);
+    node.onclick = () => choose(name);
+    return node;
+  });
+  const areas = map.areas.map(a => el("div", "node service", el("span", "", a.folder), el("em", "", a.changes)));
+  const web = el("div", "web", el("div", "nodes", people), lines(), el("div", "nodes", areas));
+  web.style.setProperty("--rows", Math.max(people.length, areas.length));
+  $("web").replaceChildren(web);
+  $("side").replaceChildren(...(chosen ? about(chosen) : [
+    el("h2", "", "What if someone is not available?"),
+    el("p", "", "Choose a person on the map. Lore shows who else can help, and which files only they worked on."),
+    map.unread > 0 && el("p", "", `Rules decided ${count(map.cases - map.unread, "case")} alone. In ${count(map.unread, "case")} the local model has not read what the person really did, so Lore only says “changed” or “commented”.`),
+    el("p", "", "People may know more than these pull requests show.")].filter(Boolean)));
+}
+function about(w) {
+  const list = (items, line) => el("ul", "found", items.map(item => el("li", "", line(item), el("details", "", el("summary", "", "How does Lore know?"), el("p", "", item.did.join(", "), ". ", proof(item.proof))))));
+  return [el("h2", "", `If ${w.person} is not available`),
+    w.alone.length > 0 && el("p", "count", `Nobody else took part in ${count(w.alone.length, "folder")}`),
+    w.alone.length > 0 && list(w.alone, item => item.folder),
+    w.covered.length > 0 && el("p", "count", "Others can help"),
+    w.covered.length > 0 && list(w.covered, item => `${item.folder}: ask ${item.next.join(", ")}`),
+    w.more > 0 && el("p", "", `And ${count(w.more, "more folder")}.`),
+    w.all_files > 0 && el("p", "count", `Only they worked on ${count(w.all_files, "file")} in this period`),
+    w.all_files > 0 && el("ul", "people", w.files.map(file => el("li", "", file))),
+    w.all_files > w.files.length && el("p", "", `And ${w.all_files - w.files.length} more.`)].filter(Boolean);
+}
+async function choose(name) {
+  if (chosen?.person === name) chosen = null;
+  else chosen = await post("without", { project: current, about: name });
+  draw();
+  [...document.querySelectorAll(".person")].find(node => node.textContent === name)?.focus({ preventScroll: true });
+}
+$("ask").onsubmit = async event => {
+  event.preventDefault();
+  const found = await post("help", { project: current, about: $("about").value });
+  $("help").replaceChildren(el("h2", "", found.title), el("ul", "people", found.people.map(p =>
+    el("li", "", el("b", "", p.name), el("small", "", p.did.join(", "), ". ", proof(p.proof))))), found.text ? el("p", "", found.text) : "");
+};
+
+function drawReady() {
+  $("ready").replaceChildren(...state.ready.map(name => {
+    const button = el("button", "", name);
+    button.setAttribute("aria-pressed", name === current);
+    button.onclick = () => open(name);
+    return button;
+  }));
+}
+async function refresh() {
+  try { state = await (await fetch("/api/projects")).json(); }
+  catch { $("status").textContent = "Lore's program has stopped"; return; }
+  if (!$("count").options.length) {
+    $("count").append(...state.sizes.map(n => new Option(n, n))); $("count").value = 100;
+    $("name").value = state.suggested;
+  }
+  $("status").textContent = state.busy ? `Reading ${state.busy}. ${state.line || ""}` : "";
+  $("read").disabled = !!state.busy;
+  if (state.problem) $("wrong").textContent = state.problem;
+  drawReady();
+  const done = followed && !state.busy && !state.problem && state.ready.includes(followed) ? followed : null;
+  if (state.busy) followed = state.busy;
+  if (done) { followed = null; await open(done); }
+  else if (!current && state.ready.length && !state.busy) await open(state.ready[0]);
+}
+$("import").onsubmit = async event => {
+  event.preventDefault();
+  $("wrong").textContent = "";
+  const name = $("name").value.trim();
+  const { error } = await post("import", { project: name, count: Number($("count").value) });
+  if (error) $("wrong").textContent = error; else followed = name;
+  await refresh();
+};
+(async function loop() { await refresh(); setTimeout(loop, 1000); })();
+</script>
+</body>
+</html>
