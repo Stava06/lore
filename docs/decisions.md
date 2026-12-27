@@ -301,3 +301,17 @@ Now Lore asks the local model about such messages, after rules found the word "I
 - **Limits.** The service must be written by its name. A message with a question mark or with two services is skipped. Lore does not check that it is a serious message
 
 Asking the model everything at once was right for 9 of 16 messages. Rules now find who speaks and about what, and the model only says whether it is news and what is true after it. While building this, 54 messages were used and all are right now. On 12 more that were written afterwards, 11 were right. The wrong one was "Tamar wants me to say I own reports-api, not true".
+
+## 35. The demo also runs without the local model
+Someone who only wants to try Lore should not have to install Ollama and a 5 GB model first. Before, the demo simply stopped without them.
+
+Now the answers that the model gave for the small company are saved in `company/saved_answers.json`. When the model is not installed, the demo uses them.
+
+- **Only the model's words are saved.** Git, the rules, the quote checks and the decisions still run, so a person who leaves is really noticed
+- **One answer belongs to one exact question.** If the question was never asked, there is no answer. Lore does not look for a similar one
+- **The screen says it.** The page shows "Using saved model answers", and hides what needs the model: free questions and your own events
+- **A test goes through everything that the buttons can do.** After a change to a prompt or to the company, it fails until the answers are recorded again with `uv run python company/saved.py`
+- **Personal Git settings are ignored in this mode**, because they can change how a diff looks, and then the question is not the same
+- **A cloud model was the other choice.** It needs a key and a payment, which is only a different barrier
+
+Free questions are still possible without the model through Claude Code, after `uv run python company/build.py --saved`. Claude understands the question, and Lore gives the facts.

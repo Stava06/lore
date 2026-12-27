@@ -1,0 +1,197 @@
+{
+ "06dfa6c804c805eea09675ba438a2f66e0e098a8b789ceb792839f535cef1d7d": {
+  "change": "none",
+  "kind": "team",
+  "service": "reports-api",
+  "words": "report export"
+ },
+ "0a99874af4fb216a0de9ea3db726afcfe6f2b2222292dc9c59a81975ed238d2a": {
+  "kind": "suggests",
+  "quote": "It's a shared service, there is no specific owner. Maybe try Identity?",
+  "service": "organizations-api",
+  "team": "Engineering"
+ },
+ "142f5ecbd16023c7ce2a0ebda7d19d53c93416c69f01819d0a051f89d962bc8f": {
+  "change": "none",
+  "kind": "team",
+  "service": "none",
+  "words": "Keycloak responsibility"
+ },
+ "1660645934792864ef38f9c35639d863e1bd1cc15b503c06b2e8b5826369c45a": {
+  "change": "none",
+  "kind": "attention",
+  "service": "none",
+  "words": "attention risks"
+ },
+ "16ddb6b26336412bc05147337abb7049a9b0c6cb9f0abbf07c7b340c3cabadb5": {
+  "change": "none",
+  "kind": "team",
+  "service": "reports-api",
+  "words": "report export"
+ },
+ "1b57232fd0f9ca0f8191098cf8ed336ad7e8e85e7024e8256bcf2fa84a17a8e3": {
+  "change": "none",
+  "kind": "explain",
+  "service": "reports-api",
+  "words": "report export"
+ },
+ "201b264ac6f79af137552c116d61f0b9a3706c686d75f3b36f9d29d12d7aa057": {
+  "kind": "fixed",
+  "quote": "The service used to stop without saying which organization caused it.",
+  "reason": "The author fixed an issue where the service stopped without indicating which organization was missing."
+ },
+ "36eb5c83561d86230c72f97a5d5df1d78132052b782d2541d3355d10e21f145c": {
+  "change": "none",
+  "kind": "explain",
+  "service": "reports-api",
+  "words": "report export"
+ },
+ "39a7840443e82608daa696fb0062e722c792cd28e790545cb66d8c0be2a72e5a": {
+  "change": "none",
+  "kind": "why",
+  "service": "chat-api",
+  "words": "chatbot silent night"
+ },
+ "4e0e9a742b6ee44d3773a916cade4c4b8255789b03a2e90a199938cbf8f6b9ac": {
+  "change": "none",
+  "kind": "team",
+  "service": "none",
+  "words": "Keycloak responsibility"
+ },
+ "5323f4c23543b56a5210913e2e0365a95969c0c7ad58733764590800183cbab7": {
+  "because": "reason",
+  "verdict": "reason"
+ },
+ "6426ed32f8748f2de99f0087afe259fc73877ed83cbc25fa6b82e6ce0c07e4d2": {
+  "change": "none",
+  "kind": "team",
+  "service": "reports-api",
+  "words": "report export"
+ },
+ "6b9b5257bb899264b630660d0b400000569a1328efdff10282c54140c09a0dae": {
+  "kind": "reviewed",
+  "quote": "Please also cover a report whose rows are all filtered out.",
+  "reason": "The reviewer pointed out a case within the same approach, suggesting additional coverage for an edge scenario."
+ },
+ "70ee30dee242ce4b5f0fea0de092c98203cabe96f076d56e8c19d66392777e91": {
+  "change": "none",
+  "kind": "attention",
+  "service": "none",
+  "words": "attention risks"
+ },
+ "77ba5a383f81bbef207eade89639b86c65f630d4802c7b1e77078b410915859e": {
+  "change": "none",
+  "kind": "attention",
+  "service": "none",
+  "words": "attention needs"
+ },
+ "7ae8ec5cde27e65f438405bbf090f2206480c571b1de1f1763130b386a0419c1": {
+  "change": "none",
+  "kind": "explain",
+  "service": "reports-api",
+  "words": "report export"
+ },
+ "7d9a9f9b6fb15610b5c9157064c7eff9efd78e29f652d52761acad29944dbf8a": {
+  "change": "none",
+  "kind": "explain",
+  "service": "reports-api",
+  "words": "report export"
+ },
+ "7f018a19ff8d652c192517d4bd567c905aedd2b2c9bee83fcfc012fe9cba1e15": {
+  "kind": "suggests",
+  "quote": "It's a shared service, there is no specific owner. Maybe try Identity?",
+  "service": "organizations-api",
+  "team": "Engineering"
+ },
+ "7f7ef926716c4ac106213714f95ce36f944f61e7cbab67c30aff239733fc5a44": {
+  "kind": "introduced",
+  "quote": "Billing needs the currency next to each amount.",
+  "reason": "The author introduced a new feature to include currency in exported reports."
+ },
+ "84242be9bca732c492fece6703026242e1d8ee0407e7bbd370a93216861d4307": {
+  "because": "reason",
+  "verdict": "reason"
+ },
+ "9797936434f7f9e356153390b60e16c72949b137f2a70dfa4aade1b82e711147": {
+  "change": "none",
+  "kind": "team",
+  "service": "identity-api",
+  "words": "Keycloak responsibility"
+ },
+ "999923183b197d18bcbb34f48ae99171df7e184a30ac1aecbd86bf60a7d082f5": {
+  "kind": "designed",
+  "quote": "Large reports will time out if we build the file during the request. Create it in the background and send the customer a link.",
+  "reason": "The reviewer proposed a different approach to handle large reports by creating the file in the background."
+ },
+ "a021936328a44d11adfa096a690a016c715f4dada2257a0dfa1204777c62ee92": {
+  "change": "none",
+  "kind": "team",
+  "service": "identity-api",
+  "words": "Keycloak responsibility"
+ },
+ "b99c30645416de6239a37fe9b9b1b3057a2202e2d0ef62930b6b8e8515e85373": {
+  "change": "chat-api#2",
+  "kind": "why",
+  "service": "chat-api",
+  "words": "chatbot quiet hours"
+ },
+ "bc4d7180fe3846a4280e73dfbb2ace3428d1b9ddb7e96d9c5a286fde63112fbb": {
+  "change": "chat-api#1",
+  "kind": "why",
+  "service": "chat-api",
+  "words": "chatbot silent night"
+ },
+ "c59ff6f85c4fdabc451dfe1941bb7623bdec7c546e00d94267c735b4b05271cb": {
+  "kind": "team"
+ },
+ "c9c6ed2c44ae37ddbf2347f77019c7c4c7d520071c9d7d505b8021dd94126633": {
+  "kind": "fixed",
+  "quote": "Customers received a broken file. Now they get a file with headers only.",
+  "reason": "The author fixed an issue where an empty report resulted in a broken file by returning a file with headers only."
+ },
+ "c9ed669dd1985fc82714e75dfa521485033b572db496ca7efbb8a454415acdf2": {
+  "kind": "reviewed",
+  "quote": "Use the currency saved on the invoice, not the customer's current one.",
+  "reason": "The reviewer pointed out a specific detail about where the currency should be sourced from, within the same approach."
+ },
+ "d8baa567651a77186fb37c4a0c214f8c962455e47e4eec4e238e37d88f61b152": {
+  "number": 1
+ },
+ "d8c36e883f09e65b8cceaac9d7ed727bb97df0b7f071f6f857d8b3df476e880a": {
+  "kind": "suggests",
+  "quote": "It's a shared service, there is no specific owner. Maybe try Identity?",
+  "service": "organizations-api",
+  "team": "Engineering"
+ },
+ "de9d5406eb7c8852847138c54edee03975d129a1944d98498d5f92b4dd08118e": {
+  "number": 1
+ },
+ "e3e996529313a7f6984238e46ccbe22cf9b0402de618280721b1130efd881f78": {
+  "change": "chat-api#2",
+  "kind": "why",
+  "service": "chat-api",
+  "words": "chatbot quiet hours"
+ },
+ "ef66d549177993b4af7c84fb81b6cbac31fb6555d699d6dc088be08ad7da2f76": {
+  "change": "none",
+  "kind": "attention",
+  "service": "none",
+  "words": "attention needs"
+ },
+ "f1a054fc7dd8e69ccae9feba7a14ce5073b621cf5fd7a7310de1807d4d5fd6c3": {
+  "change": "Add quiet hours"
+ },
+ "f84bae769517cf98b64b5611c45c3b1ea08083ed8ab65154f8205f8f964347d7": {
+  "change": "none",
+  "kind": "team",
+  "service": "reports-api",
+  "words": "report export"
+ },
+ "f941c49a87d297ef7dae5d129f1cfbd73b074fad61ee65bccc6afe5f8c061d92": {
+  "because": "reason",
+  "verdict": "reason"
+ },
+ "fc13c0e040693bd8fa9df210fa3b100480492efd2156e27c5c3b47398f903273": {
+  "number": 1
+ }
+}
