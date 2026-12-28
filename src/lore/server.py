@@ -30,6 +30,8 @@ When you answer:
 - If you find no reason, say that you did not find one and where Lore searched. Do not say
   that it was never recorded, and do not guess.
 - If something is listed under not_known, say so.
+- Lore compares words. If it finds nothing, or says that words were not found, ask again with other_words
+  before you say that Lore does not know. If only other words were found, say so.
 - If someone says that they are no longer responsible, suggest another person first. They may still
   understand the code.
 - who_to_ask orders people by their work on the files, near them, and lately. If first_is_far_ahead
@@ -73,12 +75,13 @@ def create_server(source: Path) -> MCPServer:
                 db.close()
 
     @server.tool(annotations=READ_ONLY)
-    def who_knows(about: str) -> dict[str, Any]:
+    def who_knows(about: str, other_words: list[str] = []) -> dict[str, Any]:
         """Find who can explain a feature, service or technology, and who has access to it.
 
         about: one to three key words, for example "report export" or "keycloak".
+        other_words: what people may have written instead, for example ["sign in", "authentication"] for "login".
         """
-        return answer(lambda db, ready: answers.who_knows(db, source, about, ready))
+        return answer(lambda db, ready: answers.who_knows(db, source, about, ready, other_words))
 
     @server.tool(annotations=READ_ONLY)
     def who_to_ask(files: list[str]) -> dict[str, Any]:
@@ -101,12 +104,13 @@ def create_server(source: Path) -> MCPServer:
         return answer(lambda db, ready: answers.who_is(db, source, name, with_changes, ready))
 
     @server.tool(annotations=READ_ONLY)
-    def responsible_team(about: str) -> dict[str, Any]:
+    def responsible_team(about: str, other_words: list[str] = []) -> dict[str, Any]:
         """Find which team is responsible for a service or feature today, with the evidence.
 
         about: a service name such as "billing-api", or one to three key words.
+        other_words: what people may have written instead, for example ["sign in", "authentication"] for "login".
         """
-        return answer(lambda db, ready: answers.responsible_team(db, about, ready))
+        return answer(lambda db, ready: answers.responsible_team(db, about, ready, other_words))
 
     @server.tool(annotations=READ_ONLY)
     def current_state() -> dict[str, Any]:
@@ -115,13 +119,14 @@ def create_server(source: Path) -> MCPServer:
         return answer(lambda db, ready: answers.current_state(db, source))
 
     @server.tool(annotations=READ_ONLY)
-    def what_happened(about: str) -> dict[str, Any]:
+    def what_happened(about: str, other_words: list[str] = []) -> dict[str, Any]:
         """See the history of a feature, service, flag or error: what changed, who did what,
         and everything that may explain why: descriptions, tickets, review comments, Slack.
 
         about: a service name, or one to three key words from the feature or error message.
+        other_words: what people may have written instead, for example ["sign in", "authentication"] for "login".
         """
-        return answer(lambda db, ready: answers.what_happened(db, source, about, ready))
+        return answer(lambda db, ready: answers.what_happened(db, source, about, ready, other_words))
 
     @server.tool(annotations=READ_ONLY)
     def recent_changes() -> dict[str, Any]:

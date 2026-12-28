@@ -11,6 +11,7 @@ from lore.gaps import shown_reason
 from lore.overview import knowledge_at_risk, says
 from lore.ownership import active_teams
 from lore.personal import said_about_themselves, stepped_back
+from lore.search import texts_of, words_of
 from lore.slack import read_threads
 from lore.statements import shown
 from lore.suggest import APPROVED, all_changes, find_files, first_folder, is_clear, rank
@@ -36,24 +37,31 @@ def key_words(about):
     return {w for w in re.findall(r"[a-z0-9][a-z0-9-]{2,}", about.lower()) if w not in SKIP}
 
 
-def find_pull_requests(db, about):
-    """Return (rows, exact). Exact means every word was found."""
+def find_pull_requests(db, about, other_words=()):
+    """Return (rows, note). The note is None when every word was found, and otherwise says what is missing."""
     words = key_words(about)
     rows = db.execute("""
         SELECT service, number, date, title, description, ticket, ticket_title, change, text
         FROM pull_requests ORDER BY date
     """).fetchall()
-    scored = [(sum(word in row[-1] for word in words), row) for row in rows]
-    best = max((score for score, _ in scored), default=0)
-    if best == 0:
-        return [], False
-    return [row for score, row in scored if score == best], best == len(words)
+    exact = [row for row in rows if words and all(word in row[-1] for word in words)]
+    if exact:
+        return exact, None
+    close = texts_of(db).closest(about, other_words)
+    has = {word for found in close for word in found.words}
+    note = "No change has all of these words, so this may be about something else."
+    if has:
+        note += f" Found: {', '.join(sorted(has))}."
+    if missing := sorted(set(words_of(about).values()) - has):
+        note += f" Not found: {', '.join(missing)}."
+    if other := sorted({word for found in close for word in found.other}):
+        note += f" Found by other words: {', '.join(other)}."
+    keys = {found.key for found in close}
+    return [row for row in rows if row[:2] in keys], note
 
 
-def note(exact, model_ready):
-    notes = []
-    if not exact:
-        notes.append("Not every word was found, so this may be about something else.")
+def note(missing, model_ready):
+    notes = [missing] if missing else []
     if not model_ready:
         notes.append("The local model is not running, so some involvement is unclear.")
     return notes
@@ -63,8 +71,8 @@ def nothing(about):
     return {"found": False, "not_known": [f"Lore has nothing about: {about}"]}
 
 
-def who_knows(db, source, about, model_ready=True):
-    found, exact = find_pull_requests(db, about)
+def who_knows(db, source, about, model_ready=True, other_words=()):
+    found, missing = find_pull_requests(db, about, other_words)
     if not found:
         return nothing(about)
 
@@ -99,7 +107,7 @@ def who_knows(db, source, about, model_ready=True):
     access = {role: [names[who] for who in ids if who in names]
               for role, ids in read_json(source / "access.json").items()
               if words & set(role.lower().split("_"))}
-    not_known = note(exact, model_ready)
+    not_known = note(missing, model_ready)
     if not explain:
         not_known.append("Nobody who still works here is known to understand this.")
     return {
@@ -310,11 +318,11 @@ def who_is(db, source, name, with_changes=False, model_ready=True):
     }
 
 
-def responsible_team(db, about, model_ready=True):
+def responsible_team(db, about, model_ready=True, other_words=()):
     services = [row[0] for row in db.execute("SELECT id FROM services ORDER BY id")]
-    chosen, exact = [s for s in services if s in about.lower()], True
+    chosen, missing = [s for s in services if s in about.lower()], None
     if not chosen:
-        found, exact = find_pull_requests(db, about)
+        found, missing = find_pull_requests(db, about, other_words)
         chosen = sorted({row[0] for row in found})
     if not chosen:
         return nothing(about)
@@ -341,7 +349,7 @@ def responsible_team(db, about, model_ready=True):
             "teams_that_said_not_ours": sorted(what_people_said(db, service)[1]),
             "manager_to_ask": names.get(ask),
         })
-    return {"found": True, "services": results, "not_known": note(exact, model_ready)}
+    return {"found": True, "services": results, "not_known": note(missing, model_ready)}
 
 
 def current_state(db, source):
@@ -366,8 +374,8 @@ def current_state(db, source):
             "not_known": ["Lore sees only migrations that change a setting in a YAML file."]}
 
 
-def what_happened(db, source, about, model_ready=True):
-    found, exact = find_pull_requests(db, about)
+def what_happened(db, source, about, model_ready=True, other_words=()):
+    found, missing = find_pull_requests(db, about, other_words)
     threads = read_threads(source)
     names = dict(db.execute("SELECT id, name FROM people"))
     pull_requests = {(pr["service"], pr["number"]): pr
@@ -407,7 +415,7 @@ def what_happened(db, source, about, model_ready=True):
             "code_change": change[:MAX_CHANGE],
         })
     conversations, all_shown = show(close, talked, names)
-    not_known = note(exact, model_ready) if found else [
+    not_known = note(missing, model_ready) if found else [
         "No pull request matched. Only Slack conversations were found."]
     if len(found) > MAX_EVENTS:
         not_known.append(f"Only the newest {MAX_EVENTS} of {len(found)} changes are shown.")

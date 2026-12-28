@@ -1,0 +1,102 @@
+"""Rules that help the chat to understand a question. The model reads it first, and these correct it."""
+
+import re
+
+from lore.answers import KNOWS
+from lore.overview import left_with_access, outdated_documents
+from lore.search import texts_of, words_of
+
+ENOUGH = 0.5  # of the question must be in a change, before the answer is about that change
+LEFT = r"\b(left|quit|(no longer|not|n't|dont) works?( here)?)\b"
+PEOPLE = r"\b(who|people|person|anyone|anybody|someone|employees?|members?)\b"
+DOCUMENTS = r"\b(docs?|documents?|documentation|wiki|runbooks?|manuals?)\b"
+OLD = r"\b(old|outdated|stale|wrong|correct|trust|current|true|up.to.date|out.of.date)\b"
+MANY = r"\b(which|what|how many|all|every|other|any) (of (the|our) )?(services?|systems|apps)\b|\beverything\b"
+OWNER = r"\b(own|owns|owner|owners|owned|responsible)\b"
+NEWS = r"\b(chang\w*|lately|latest|recent\w*|new|news|today|yesterday|week|month|merged?|happened|happening)\b"
+WORRY = r"\b(attention|risks?|risky|worr\w+|care|dangers?|dangerous|urgent|important|priorit\w+|records?)\b"
+ASKS = r"\b(ask|contact|explains?|helps?|knows?|person|please|responsible|review|speak|talk|teams?|tell|understands?|understood)\b"
+BEFORE_NOW = {"introduced": "built it", "extended": "added to it", "fixed": "fixed it",
+              "designed": "shaped its design", "reviewed": "reviewed it in depth"}
+
+
+def asks_about_everyone(question):
+    """Some questions are about the whole company, and need no search."""
+    text = question.lower()
+    if re.search(LEFT, text) and re.search(PEOPLE, text):
+        return "left"
+    if re.search(DOCUMENTS, text) and re.search(OLD, text):
+        return "documents"
+    return None
+
+
+def similar_change(db, question):
+    """The change that a question describes in its own words, or None. One common word is not enough."""
+    question = re.sub(ASKS, " ", question.lower())  # these say what someone wants, not what it is about
+    found = texts_of(db).search(question)
+    if not found:
+        return None
+    best = max((close for _, close in found[:5]), key=lambda close: close.covers)
+    return best if best.covers >= ENOUGH and len(best.words) >= min(2, len(words_of(question))) else None
+
+
+def correct(db, question, asked):
+    """Change what does not fit the words of the question. Return what was done, for the page."""
+    text, steps = question.lower(), []
+    if kind := not asked["system"] and not asked["person"] and asks_about_everyone(question):
+        asked.update(kind=kind, service=None, change=None)
+        return [f"The words ask about {'people who left' if kind == 'left' else 'all documents'}"]
+    if asked["kind"] == "state" and re.search(MANY, text) and not asked["named"]:
+        asked["service"] = None
+        return ["The question is about every service"]
+    if asked["kind"] in ("explain", "about") and asked["service"] and re.search(OWNER, text):
+        asked["kind"] = "team"
+        steps.append("The words ask for the owner")
+    if asked["named"] or asked["system"] or asked["person"] or asked["team"]:
+        return steps
+    unclear = (asked["kind"] == "other" or asked["kind"] == "changes" and not re.search(NEWS, text)
+               or asked["kind"] == "attention" and not re.search(WORRY, text))
+    if not unclear and asked["kind"] not in ("team", "explain"):
+        return steps
+    if not (found := similar_change(db, question)):
+        return steps
+    service, number = found.key
+    if unclear or asked["service"] is None:
+        asked.update(kind="similar", service=service, change=f"{service}#{number}")
+        steps.append(f"Compared the words with every change. {service}#{number} is the closest")
+    elif asked["service"] != service:
+        there = [close.covers for _, close in texts_of(db).search(question) if close.key[0] == asked["service"]]
+        if max(there, default=0) < found.covers / 2:
+            asked["service"] = service
+            steps.append(f"The words of the question are in {service}#{number}, so it is about {service}")
+    return steps
+
+
+def who_did(db, change):
+    """[(name, what they did)] for the people here who understand one change, the closest work first."""
+    service, number = change.split("#")
+    return [(name, BEFORE_NOW[kind]) for name, kind in sorted(db.execute(f"""
+        SELECT name, kind FROM involvement JOIN people ON people.id = person_id
+        WHERE service = ? AND pr = ? AND active = 1 AND kind IN ({", ".join("?" * len(KNOWS))})
+    """, (service, int(number), *KNOWS)), key=lambda row: (row[1] == "reviewed", row[0]))]
+
+
+def about_left(db, source, join):
+    left = [name for name, in db.execute("SELECT name FROM people WHERE active = 0 ORDER BY name")]
+    if not left:
+        return {"title": "Nobody", "text": "Everyone that I know still works here."}
+    access = [f"{found['person']} still has access: {found['access']}." for found in left_with_access(db, source)]
+    return {"title": join(left) if len(left) <= 5 else f"{len(left)} people",
+            "text": f"{'They do' if len(left) > 1 else 'This person does'} not work here any more."
+            + ("" if access else " None of them still has access, in the lists that I can see."),
+            "list": access, "proof": ["The HR list", "The access lists"]}
+
+
+def about_documents(db, source, join):
+    old = outdated_documents(db, source)
+    if not old:
+        return {"title": "I know of no old document", "text": "Nothing in the code says that a document is wrong. "
+                "I can only see it when a document names a system that a service has left."}
+    return {"title": f"{len(old)} {'document is' if len(old) == 1 else 'documents are'} out of date",
+            "text": "The code says something else now. I can only see this for systems that a service has left.",
+            "list": [f"\"{found['title']}\": {join(found['why'])}." for found in old]}
