@@ -72,6 +72,14 @@ class ChatTest(unittest.TestCase):
         self.route = {"kind": kind, "service": service, "change": change, "words": words}
         return json.loads(self.send("POST", "/api/ask", {"question": question, "before": before})[1])
 
+    def test_a_question_about_a_file_needs_no_model(self):
+        self.state()
+        answer = self.ask("other", question="Who should I ask about export.py?")
+        self.assertEqual(answer["title"], "Dana Cohen")
+        self.assertIn("reports-api/export.py", answer["text"])
+        self.assertEqual({step["by"] for step in answer["steps"]}, {"code"})
+        self.assertEqual(json.loads(self.send("GET", "/api/back")[1]), {})  # only for a real project
+
     def test_the_whole_story(self):
         self.state()
         team = self.ask("team", "reports-api")

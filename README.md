@@ -68,7 +68,19 @@ The two commands above build a small company in a temporary folder. In it, Lore:
 
 ## Does it help?
 
-I compared the same AI assistant with and without Lore. **Lore did not make the answers more correct.** It made them faster and cheaper.
+**It finds the right person more often than the Git history does.** I went back in time in a real project, [llama.cpp](https://github.com/ggml-org/llama.cpp). For each of 927 changes, Lore saw only what came before it and said who to ask. Then I looked who really reviewed it.
+
+| | First name was right | One of the first three |
+|---|---|---|
+| **Lore** | **69%** | **89%** |
+| Git history: who wrote the most in these files | 43% | 65% |
+| Who changed the files last | 23% | 43% |
+
+The rules and the numbers were fixed before this part was measured. Lore wins because it also learns from reviews, and looks at files instead of whole services. A simple count that does both is just as good, so the idea matters and not my exact formula. This is one project. Details: [who to ask](docs/who-to-ask.md).
+
+To see it live, choose a real project on the page and open the tab **Look back**.
+
+**It did not make an AI assistant more correct, only faster and cheaper.** I compared the same assistant with and without Lore:
 
 | | Without Lore | With Lore |
 |---|---|---|
@@ -86,6 +98,7 @@ Details and limits: [comparison](docs/comparison.md) and [decisions](docs/decisi
 
 ```bash
 uv run python company/build.py              # create the small company in build/ (without the model: add --saved)
+uv run lore ask reports-api/export.py       # who to ask about some files, best first
 uv run lore owners                          # which team is responsible for each service
 uv run lore people reports-api              # what each person did in it
 uv run lore history reports-api             # what happened in one service
@@ -128,6 +141,7 @@ After that `lore watch` and the MCP server read Slack again every 10 minutes. A 
 
 | Tool | What it answers |
 |---|---|
+| `who_to_ask` | Who to ask about these files, or who should review a change of them |
 | `who_knows` | Who can explain this, and who has access |
 | `who_is` | Who a person is, what they understand, asked for and changed lately, and who is in a team |
 | `responsible_team` | Which team is responsible, and how we know |
@@ -141,7 +155,7 @@ After that `lore watch` and the MCP server read Slack again every 10 minutes. A 
 - A connection to a company's own GitHub and HR system. The demo can read a public GitHub project, and `lore` itself still reads local files and repositories
 - A real sign-in. `--as` believes whoever runs the command
 - Permissions for reading. Today everyone sees everything. People should get only answers whose sources they may open
-- An advantage on real projects. In the one that was measured, llama.cpp, Lore named a listed owner first in 12 of 22 folders. So did counting pull requests, and counting reviews too gave 15. See [open source](docs/open-source.md#results)
+- A test on more real projects. In llama.cpp Lore finds a reviewer well, but deciding on one responsible person for a folder does not work there yet: it settled 2 of 22. See [open source](docs/open-source.md#results)
 - Better protection from text that tries to give the model orders
 
 ## Where things are
@@ -154,4 +168,4 @@ After that `lore watch` and the MCP server read Slack again every 10 minutes. A 
 | `build/`, `build-github/` | What Lore may read. Generated, not in Git |
 | `tests/` | Automated checks |
 | `evals/` | Comparisons and cases for the model, with all the replies |
-| `docs/` | [Specification](docs/SPEC.md), [decisions](docs/decisions.md), [comparison](docs/comparison.md) |
+| `docs/` | [Specification](docs/SPEC.md), [decisions](docs/decisions.md), [comparison](docs/comparison.md), [who to ask](docs/who-to-ask.md) |

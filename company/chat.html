@@ -10,8 +10,8 @@
 <div class="choose"><div class="column"><span>Code from</span><span id="codes"></span><span id="same">The invented people, Slack and tickets stay</span></div>
 <form class="column pick" id="import" hidden><label>Public project on GitHub<input id="name" autocomplete="off" spellcheck="false" placeholder="owner/name"></label><label>Newest pull requests<select id="count"></select></label><button id="read">Read it</button><p>Lore only reads from GitHub, and what it reads stays on this computer. It needs the program <code>gh</code>, signed in.</p></form>
 <div class="column"><p id="code-news" role="status"></p></div></div>
-<header><div class="column"><strong>Lore</strong><nav><button id="tab-map" aria-pressed="true">Map</button><button id="tab-talk" aria-pressed="false">Ask</button><button id="tab-built" aria-pressed="false">How it is built</button></nav><span id="status" role="status"></span><button id="restart">Start over</button></div></header>
-<main id="scroll"><div id="map"></div><div class="column" id="talk" aria-live="polite" hidden></div><div id="built" hidden></div></main>
+<header><div class="column"><strong>Lore</strong><nav><button id="tab-map" aria-pressed="true">Map</button><button id="tab-talk" aria-pressed="false">Ask</button><button id="tab-back" aria-pressed="false">Look back</button><button id="tab-built" aria-pressed="false">How it is built</button></nav><span id="status" role="status"></span><button id="restart">Start over</button></div></header>
+<main id="scroll"><div id="map"></div><div class="column" id="talk" aria-live="polite" hidden></div><div id="back" hidden></div><div id="built" hidden></div></main>
 <footer hidden><div class="column">
   <div id="next"></div>
   <p id="no-model" hidden>The local model is not running here, so these questions use answers that it gave earlier. To ask your own, install the model. The README says how.</p>
@@ -97,6 +97,7 @@ async function refresh() {
   }
   draw();
   if (!$("built").hidden) drawBuilt();
+  if (!$("back").hidden) drawBack();
   await drawMap();
 }
 
@@ -436,18 +437,57 @@ async function drawBuilt() {
   drawWires();
   if (focused) net.querySelector(`[data-id="${chosen}"]`).focus({ preventScroll: true });
 }
+/* Go back to a real change: whom would Lore have named, and who really answered? */
+let back = null, backKey = "", at = 0, open = false, right = null;
+async function drawBack(again) {
+  const key = [state?.version, state?.code, state?.to_read].join();
+  if (state?.ready && isReal() && key !== backKey) {
+    try { back = await (await fetch("/api/back")).json(); } catch { return; }
+    backKey = key;
+    const now = back.changes?.findIndex(c => c.number === right) ?? -1;  // stay on the same change when new ones arrive
+    if (now < 0) { at = 0; open = false; } else at = now;
+  } else if (!again && $("back").childElementCount && isReal() === !!back) return;
+  if (!isReal()) { back = null; backKey = ""; }
+  const head = [el("h1", "", "Would Lore have asked the right person?"),
+    el("p", "lead", "Take a change that is already merged. Show Lore only what came before it, and let it name three people. Then look who really reviewed it.")];
+  if (!isReal() || !back?.total) {
+    return $("back").replaceChildren(el("div", "column", head, el("p", "lead", !state?.ready ? "Lore is still reading the project." : isReal() ? "There are not enough reviewed changes here yet. Choose a project with more pull requests."
+      : "This needs a real project. Choose one at the top, next to “Code from”. The invented company has only a few changes, and they were written for this demo.")));
+  }
+  const c = back.changes[at];
+  right = c.number;
+  const names = (title, note, list) => el("section", "", el("h3", "", title), el("p", "", note),
+    list.length ? el("ol", "", list.map(p => el("li", open ? p.right ? "right" : "wrong" : "", el("b", "", p.name), open && p.right && el("em", "", "Reviewed it"), p.why && el("small", "", p.why)))) : el("p", "", "Names nobody."));
+  const go = (label, run, className = "") => { const b = el("button", className, label); b.onclick = () => { run(); drawBack(true).then(() => $("back").querySelector(".actions button").focus({ preventScroll: true })); }; return b; };
+  const bar = (label, count, className) => { const b = el("i", className); b.style.width = `${100 * count / back.total}%`; return el("li", "", el("span", "", label), el("div", "", b), el("b", "", `${count} of ${back.total}`)); };
+  const answered = el("div", "answered", open && [el("h3", "", "Who really reviewed it"), el("p", "", c.answered.join(", "))]);
+  answered.setAttribute("aria-live", "polite");
+  $("back").replaceChildren(el("div", "column", head,
+    el("div", "change", el("p", "", `Change ${at + 1} of ${back.changes.length}. Merged ${c.date}, written by ${c.by}`), el("h2", "", c.title),
+      el("p", "files", c.files.map(f => el("code", "", f)), c.more_files > 0 && `and ${c.more_files} more`)),
+    el("div", "guesses", names("Lore names", "From who wrote, commented and approved, how near, and how lately", c.lore),
+      names("Git history names", "From who wrote the code. This is what git log can show", c.git)),
+    answered,
+    el("div", "actions", !open && go("Who really reviewed it?", () => { open = true; }, "first"),
+      open && go(at + 1 < back.changes.length ? "Next change" : "Back to the first", () => { at = (at + 1) % back.changes.length; open = false; }, "first")),
+    open && el("div", "score", el("h2", "", `The first name was right, in all ${back.total} reviewed changes`),
+      el("ul", "", bar("Lore", back.lore, "lore-bar"), bar("Git history", back.git, "")),
+      el("p", "", `Here both learned from only ${back.learned_from} pull requests, and that is hard for the Git history. In a bigger test, on 927 changes of llama.cpp, Lore was right in 69% and the Git history in 43%.`))));
+}
 function show(view) {
   document.body.classList.toggle("wide", view !== "talk");
-  for (const name of ["map", "talk", "built"]) {
+  for (const name of ["map", "talk", "back", "built"]) {
     $(name).hidden = name !== view;
     $("tab-" + name).setAttribute("aria-pressed", name === view);
   }
   document.querySelector("footer").hidden = view !== "talk";
   $("scroll").scrollTop = view === "talk" ? $("scroll").scrollHeight : 0;
   if (view === "built") drawBuilt();
+  if (view === "back") drawBack();
 }
 $("tab-map").onclick = () => show("map");
 $("tab-talk").onclick = () => show("talk");
+$("tab-back").onclick = () => show("back");
 $("tab-built").onclick = () => show("built");
 hello(); draw(); paint();
 (async function loop() { if (!acting) await refresh(); setTimeout(loop, 1000); })();

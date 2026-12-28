@@ -10,6 +10,7 @@ from mcp.types import ToolAnnotations
 
 from lore import answers
 from lore.overview import company_overview as look_at_everything
+from lore.overview import most_important
 from lore.changes import recent
 from lore.gaps import changes_without_a_reason
 from lore.pipeline import now, prepare_to_answer, watch
@@ -31,7 +32,11 @@ When you answer:
 - If something is listed under not_known, say so.
 - If someone says that they are no longer responsible, suggest another person first. They may still
   understand the code.
-- Do not suggest asking people who no longer work here, or who only approved or cleaned up.
+- who_to_ask orders people by their work on the files, near them, and lately. If first_is_far_ahead
+  is false, name the second person too. Someone with only_approved usually looks at these files, but
+  may not know the details, so say that.
+- Do not suggest asking people who no longer work here, or who only cleaned up. From who_knows, do
+  not suggest people who only approved.
 - If may_be_out_of_date is there, say it first, with the date of what Lore knows.
 - If slack_may_be_out_of_date is there, say that newer Slack messages may be missing.
 - Mention the source, for example reports-api#2.
@@ -74,6 +79,15 @@ def create_server(source: Path) -> MCPServer:
         about: one to three key words, for example "report export" or "keycloak".
         """
         return answer(lambda db, ready: answers.who_knows(db, source, about, ready))
+
+    @server.tool(annotations=READ_ONLY)
+    def who_to_ask(files: list[str]) -> dict[str, Any]:
+        """Find the best people to ask about some files, or to review a change of them. Use it when
+        you know which files the question is about, for example from a diff or an error.
+
+        files: names like "reports-api/export.py". A service name means all its files.
+        """
+        return answer(lambda db, ready: answers.who_to_ask(db, files, ready))
 
     @server.tool(annotations=READ_ONLY)
     def who_is(name: str, with_changes: bool = False) -> dict[str, Any]:
@@ -122,7 +136,7 @@ def create_server(source: Path) -> MCPServer:
         code that only one person or nobody here understands, and documents that are out of date.
         """
         return answer(lambda db, ready: {
-            **look_at_everything(db, source),
+            **most_important(db, look_at_everything(db, source)),
             "important_changes_without_a_written_reason": changes_without_a_reason(db)})
 
     return server

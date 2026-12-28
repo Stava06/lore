@@ -356,3 +356,17 @@ Lore named a listed owner of llama.cpp first in 12 of 22 folders. Counting pull 
 - **What we do not say any more:** that understanding the work finds the right person better than counting. It was not shown
 - **What was not tested:** noticing a change without a question, access that stayed after someone left, and remembering what people decided. A count of pull requests does not do these, but that they help people is not proven either
 - **Next:** test on another project whether a short approval should count a little
+
+## 39. Who to ask is a question about files, and reviews count
+The test in number 38 asked who owns a folder. People ask something smaller: who can help me with *this change*? For that question Lore now looks at the files, at everyone who wrote, commented or approved near them, and at how long ago it was.
+
+In 927 changes of llama.cpp that Lore had not seen, the first name was a real reviewer in 69%, and 43% with the Git history alone. The rules were committed first. Everything is in [who to ask](who-to-ask.md).
+
+- **An approval counts here.** Lore ignored approvals everywhere, and that cost the most in number 38. They still do not count as understanding, and never decide which team is responsible. The answer says when someone only approved
+- **No model.** Points in ordinary code are fast and repeatable. The model still describes what people did
+- **The formula is not the discovery.** Counting the closest files first is as good, 639 to 637. We kept the points because they also give more weight to new work, and show when Lore is sure
+- **The decision about a responsible team did not change.** On llama.cpp it settles few folders, because there everyone is a team of one. Changing it needs a project with known teams
+
+Two answers were too long for a real project, which the invented companies never showed:
+- **The overview for an assistant** held more than 4,000 file names of llama.cpp, 237,000 characters. Now it lists the 20 files that change most and says how many are left out: 7,000 characters. A file that never changed in what Lore has is called unknown, not "understood by nobody"
+- **Warnings** came one for each file. More than three of the same kind in a service are now one sentence

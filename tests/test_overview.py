@@ -6,7 +6,7 @@ from pathlib import Path
 from helpers import Repo
 
 from lore.database import create
-from lore.overview import company_overview
+from lore.overview import MOST_FILES, company_overview, most_important
 from lore.state import remember_today
 
 
@@ -53,6 +53,21 @@ class OverviewTest(unittest.TestCase):
         self.assertEqual(self.look("files_only_one_person_here_understands"),
                          {"Dana": ["cart-api/limits.py"]})
         self.assertEqual(self.look("files_nobody_here_understands"), ["cart-api/sharing.py"])
+
+    def test_a_long_list_is_cut_to_the_files_that_change_most(self):
+        files = [f"part{number}.py" for number in range(MOST_FILES + 5)]
+        self.db.executemany("INSERT INTO files_today VALUES ('cart-api', ?)", [(file,) for file in files])
+        for number, file in enumerate(files):
+            self.did("dana", "introduced", file, number)
+        self.did("dana", "extended", files[-1], 100)
+        whole = company_overview(self.db, self.source)
+        short = most_important(self.db, whole)
+        listed = short["files_only_one_person_here_understands"]["Dana"]
+        self.assertEqual((len(listed), listed[0]), (MOST_FILES, f"cart-api/{files[-1]}"))
+        self.assertEqual(len(whole["files_only_one_person_here_understands"]["Dana"]), MOST_FILES + 5)
+        self.assertEqual(short["files_nobody_here_understands"], [])  # nobody changed them in what Lore has
+        self.assertTrue(any("5 more" in note for note in short["not_known"]))
+        self.assertTrue(any("cannot say" in note for note in short["not_known"]))
 
     def test_access_of_someone_who_left_or_is_unknown(self):
         self.write(access={"admin": ["dana", "amir", "robot"]})
