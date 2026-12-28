@@ -21,7 +21,7 @@ uv run python company/chat.py    # a live map, a chat, and how Lore is built
 uv run python company/demo.py    # the same story in the terminal
 ```
 
-**The AI model is optional here.** Without it, Lore uses answers that the model gave earlier for this company, and says so on the screen. Everything else really runs. To ask your own questions and write your own events, install [Ollama](https://ollama.com) and the model (5 GB):
+**The AI model is optional here.** Without it, Lore uses answers that the model gave earlier for this company, and says so on the screen. Everything else really runs. Your own questions work too, read by simple rules: name a service or a feature. For free questions, other languages and your own events, install [Ollama](https://ollama.com) and the model (5 GB):
 
 ```bash
 ollama pull qwen3:8b
@@ -79,6 +79,8 @@ The two commands above build a small company in a temporary folder. In it, Lore:
 The rules and the numbers were fixed before this part was measured. Lore wins because it also learns from reviews, and looks at files instead of whole services. A simple count that does both is just as good, so the idea matters and not my exact formula. This is one project. Details: [who to ask](docs/who-to-ask.md).
 
 To see it live, choose a real project on the page and open the tab **Look back**.
+
+**It finds the change that a question is about.** I gave Lore 118 titles of real issues, written by other people. The change that fixed the issue was one of its first five results in 79%. With my first search it was 53%. Details: [search](docs/search.md).
 
 **It did not make an AI assistant more correct, only faster and cheaper.** I compared the same assistant with and without Lore:
 
@@ -168,4 +170,4 @@ After that `lore watch` and the MCP server read Slack again every 10 minutes. A 
 | `build/`, `build-github/` | What Lore may read. Generated, not in Git |
 | `tests/` | Automated checks |
 | `evals/` | Comparisons and cases for the model, with all the replies |
-| `docs/` | [Specification](docs/SPEC.md), [decisions](docs/decisions.md), [comparison](docs/comparison.md), [who to ask](docs/who-to-ask.md) |
+| `docs/` | [Specification](docs/SPEC.md), [decisions](docs/decisions.md), [comparison](docs/comparison.md), [who to ask](docs/who-to-ask.md), [search](docs/search.md) |

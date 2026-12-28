@@ -33,6 +33,7 @@ from pathlib import Path
 from merge import merge
 
 import look_back
+import questions
 import project
 import saved
 from demo import MESSAGE, build_company, merge_billing, merge_quiet_hours, set_who_works_here, write_in_slack
@@ -67,7 +68,8 @@ MOST_KNOWN = 3  # services in the summary of one person
 MOST_ASKED = 2  # tickets in the summary of one person
 CHANGES = r"\b(chang\w*|did|done|lately|latest|recent\w*|last|new|merged?|commits?|history)\b"
 LONGEST = 300  # characters in one question
-NEEDS_MODEL = "Your own questions and events need the local model. The README says how to install it."
+MOST_NAMES = 8  # services to suggest when nothing was found
+NEEDS_MODEL = "Your own events need the local model. The README says how to install it."
 
 ROUTE = """You receive one question from someone who works in a company. Say what it is about.
 Do not answer it.
@@ -124,6 +126,7 @@ SUBJECTS = ("service", "system", "person", "team", "change")
 ASKS = {"team": "who is responsible", "explain": "who can explain it", "why": "the reason for a change",
         "changes": "what is new", "attention": "what needs care", "state": "which system is used",
         "about": "what it is", "access": "who may enter", "person": "a person", "members": "a team",
+        "similar": "something that a change describes", "left": "people who left", "documents": "the documents",
         "other": "nothing that Lore knows about"}
 
 
@@ -267,6 +270,8 @@ def route(db, question, before=None):
                       + next(asked[field] for field in reversed(SUBJECTS) if asked[field])))
     asked["latest"] = bool(re.search(CHANGES, question.lower())) and not re.search(r"\b(left|leav)", question.lower())
     asked["steps"], asked["named"] = steps, bool(asked["service"] and asked["service"] == names["service"])
+    if subject == {field: asked[field] for field in SUBJECTS}:  # it does not continue from the one before
+        steps += [("code", did) for did in questions.correct(db, question if question.isascii() else found["words"], asked)]
     return asked
 
 
@@ -278,9 +283,11 @@ def place(source):
 
 
 def nothing_about(db, words):
-    services = join(name for name, in db.execute("SELECT id FROM services"))
+    services = [name for name, in db.execute("""
+        SELECT id FROM services LEFT JOIN pull_requests ON service = id GROUP BY id ORDER BY COUNT(number) DESC, id""")]
+    services = join(sorted(services[:MOST_NAMES]))
     return {"title": "I found nothing about that" if words.strip() else "I am not sure what you mean",
-            "text": f"Try other words, or ask about one of the services: {services}."}
+            "text": f"Try other words, or ask about a service, for example {services}."}
 
 
 def the_move(db, source, system):
@@ -517,7 +524,7 @@ def about_people(db, source, service, words, named=False):
     texts = {word for text, in db.execute("SELECT text FROM pull_requests") for word in key_words(text)}
     words = " ".join(close_word(word, texts) or word for word in key_words(words))
     found = who_knows(db, source, words) if words else {"found": False}
-    exact = found["found"] and not any("Not every word" in text for text in found["not_known"])
+    exact = found["found"] and not any("all of these words" in text for text in found["not_known"])
     can = [(p["name"], p["team"], [(d["what"], d["source"]) for d in p["did"] if d["what"] in KNOWS
                                    and (not named or d["source"].startswith(f"{service}#"))])
            for p in found["can_explain"]] if exact else []
@@ -549,6 +556,24 @@ def about_people(db, source, service, words, named=False):
         who, what = left[0]
         answer["record"] = f"{who} also appears in the code history, but {say(what)} and has left the company."
     return answer
+
+
+def about_similar(db, change, question):
+    """The question describes something that a change was about. Whoever did it can help."""
+    service, number = change.split("#")
+    title, = db.execute("SELECT title FROM pull_requests WHERE service = ? AND number = ?", (service, int(number))).fetchone()
+    did, team = questions.who_did(db, change), responsible_team(db, service)["services"][0]["team"]
+    text = f"This sounds like the change \"{title}\" in {service}."
+    if did:
+        text += f" {did[0][0].split()[0]} {did[0][1]}."
+    near = [f"{where}#{n}" for (where, n), *_ in questions.similar_changes(db, question)]
+    others = [name for other in near for name, _ in questions.who_did(db, other)]
+    if others := [name for name in dict.fromkeys(others) if not did or name != did[0][0]][:2]:
+        text += f" You can also ask {join(others)}."
+    if team and team != (did and did[0][0]):
+        text += f" {the_team(db, team, 'The')} is responsible for {service}."
+    return {"title": did[0][0] if did else team or "Nobody is known to understand it", "text": text,
+            "proof": [f"{change}: " + join(f"{name} {what}" for name, what in did) if did else change]}
 
 
 def about_reason(db, source, change, service, system):
@@ -763,7 +788,7 @@ def about_changes(db):
     noticed = recent(db, 8)
     service, number, title = db.execute("""
         SELECT service, number, title FROM pull_requests ORDER BY date DESC, rowid DESC LIMIT 1""").fetchone()
-    return {"title": "Lately" if noticed else "Nothing that needs attention",
+    return {"title": "Lately" if noticed else "Nothing important changed lately",
             "text": f"The last merged change is \"{title}\" in {service}.", "proof": [f"{service}#{number}"],
             "list": [plain(db, item["change"]) for item in noticed]}
 
@@ -835,10 +860,10 @@ def reply(db, source, question, before=None, route=route):
     asked = route(db, question, before)
     if asked["kind"] == "why" and asked["change"] and not asked["system"]:
         asked["service"] = asked["change"].split("#")[0]
-    elif asked["kind"] != "why":
+    elif asked["kind"] not in ("why", "similar"):
         asked["change"] = None
     about = {field: asked[field] for field in ("kind", *SUBJECTS)}
-    found = {**write(db, source, asked), "about": about if any(asked[field] for field in SUBJECTS) else None}
+    found = {**write(db, source, asked, question), "about": about if any(asked[field] for field in SUBJECTS) else None}
     steps = [*asked["steps"], ("code", f"Looked up {ASKS[asked['kind']]} in the facts that Lore saved"),
              ("code", "Wrote the answer from them. The model did not write any of it")]
     if asked["kind"] == "other":
@@ -846,7 +871,7 @@ def reply(db, source, question, before=None, route=route):
     return {**found, "steps": [{"by": by, "did": text} for by, text in steps]}
 
 
-def write(db, source, asked):
+def write(db, source, asked, question=""):
     kind, service, system, words = (asked[key] for key in ("kind", "service", "system", "words"))
     if kind in ("team", "explain"):
         if system:
@@ -867,6 +892,12 @@ def write(db, source, asked):
         return about_members(db, asked["team"])
     if kind == "about":
         return about_service(db, source, service, words)
+    if kind == "similar":
+        return about_similar(db, asked["change"], question)
+    if kind == "left":
+        return questions.about_left(db, source, join)
+    if kind == "documents":
+        return questions.about_documents(db, source, join)
     if kind == "changes":
         return about_changes(db)
     if kind == "attention":
@@ -964,20 +995,34 @@ def questions_about(db):
 
 
 def route_by_names(db, question, before=None):
-    """Without the model: understand a question that uses exact names and simple words."""
+    """Without the model: understand a question by its names and words."""
     names, text = named(db, question), question.lower()
-    asked = {"kind": "other", "change": None, "words": "", **names, "latest": False, "named": True}
+    asked = {"kind": "other", "change": None, "words": "", **names, "latest": False}
     if names["person"]:
         asked.update(kind="person", latest=bool(re.search(CHANGES, text)))
     elif names["team"]:
         asked["kind"] = "members"
+    elif re.match(r"\W*why\b", text):
+        asked["kind"] = "why"
+        if not names["system"] and (close := questions.similar_changes(db, re.sub(r"\bwhy\b", "", text))):
+            asked["change"] = "{}#{}".format(*close[0].key)
+    elif names["system"]:
+        asked["kind"] = ("access" if re.search(r"access|admin|permission|enter", text) else
+                         "team" if re.search(questions.OWNER, text) else
+                         "state" if names["service"] or re.search(questions.MANY, text) or re.search(questions.MOVED, text) else "explain")
     elif names["service"]:
-        asked["kind"] = "team" if re.search(r"team|responsible|fix|own", text) else "explain"
-    elif re.search(r"attention|risk", text):
+        asked["kind"] = ("team" if re.search(r"team|responsible|fix|own", text) else
+                         "about" if re.match(r"\W*what (is|does)\b", text) else "explain")
+    elif re.search(questions.WORRY, text):
         asked["kind"] = "attention"
-    elif re.search(CHANGES, text):
+    elif re.search(CHANGES, text) and not re.match(r"\W*who\b", text):
         asked["kind"] = "changes"
-    asked["steps"] = [("code", "Looked for exact names and simple words. This question needed no model")]
+    asked["named"] = bool(names["service"])
+    asked["steps"] = [("code", "Looked for names and simple words. This question needed no model"),
+                      *(("code", did) for did in questions.correct(db, question, asked))]
+    if asked["kind"] == "other" and (service := questions.service_by_words(db, question)):
+        asked.update(kind="team" if re.search(r"team|responsible|fix|own|wrong|broken", text) else "explain", service=service)
+        asked["steps"].append(("code", f"The words fit what {service} does"))
     return asked
 
 
@@ -1098,8 +1143,8 @@ class Show:
                 answer["text"] = f"{answer.get('text', '')} I am still reading the last change, so ask again in a moment.".strip()
             return answer
         except (OSError, ValueError, KeyError, sqlite3.Error):
-            if self.saved_answers:
-                return {"title": "I have no saved answer for this question", "text": NEEDS_MODEL}
+            if self.saved_answers:  # nobody asked the model this before, so rules do what they can
+                return reply(db, source, question[:LONGEST], before, route_by_names)
             return {"title": "I could not read the question", "text": "The local model did not answer. Try again."}
         finally:
             db.close()

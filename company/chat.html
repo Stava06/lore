@@ -14,7 +14,7 @@
 <main id="scroll"><div id="map"></div><div class="column" id="talk" aria-live="polite" hidden></div><div id="back" hidden></div><div id="built" hidden></div></main>
 <footer hidden><div class="column">
   <div id="next"></div>
-  <p id="no-model" hidden>The local model is not running here, so these questions use answers that it gave earlier. To ask your own, install the model. The README says how.</p>
+  <p id="no-model" hidden>The local model is not running. Simple rules read your own questions, so name a service or a feature.</p>
   <form id="form"><input id="question" maxlength="300" autocomplete="off" dir="auto" aria-label="Your question" placeholder="Ask about this company, in English"><button id="ask">Ask</button></form>
 </div></footer>
 
@@ -50,7 +50,7 @@ function hello() {
   $("talk").replaceChildren(el("div", "hello",
     el("h1", "", "Ask who to talk to, and why things are the way they are"),
     el("p", "", "At work, records get old: teams close, people leave, and nobody writes down why. Lore reads what people really did in code, tickets and Slack, and answers with proof."),
-    el("p", "", "The company is invented. Its code can be invented too, or come from a real project with its real contributors. Choose a question below, or write your own if the local model is running. Open “How does Lore know?” under any answer to see how it was made.")));
+    el("p", "", "The company is invented. Its code can be invented too, or come from a real project with its real contributors. Choose a question below, or write your own. Open “How does Lore know?” under any answer to see how it was made.")));
 }
 
 async function post(path, data = {}) {
@@ -106,7 +106,6 @@ function draw() {
   $("status").textContent = !state?.ready ? `Reading the company for the first time, ${Math.round((Date.now() - began) / 1000)} s`
     : state.to_read && !state.saved_answers ? state.up_to_date ? `Up to date. The local model still reads ${state.to_read} unclear cases, about ${state.minutes} minute${state.minutes === 1 ? "" : "s"}` : "Something changed. Reading it"
     : (state.up_to_date ? "Up to date" : "Something changed. Reading it") + (state.saved_answers ? isReal() ? ". Rules only, no model here" : ". Using saved model answers" : "");
-  $("form").hidden = !!state?.saved_answers && !isReal();
   $("no-model").hidden = !state?.saved_answers || isReal();
   $("ask").disabled = locked;
   const list = (state?.questions || FIRST).filter(q => !asked.has(q + false) && !asked.has(q + true)).map(q => [q, () => ask(q)]);

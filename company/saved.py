@@ -58,6 +58,12 @@ def use_saved_answers():
     model.answer_from = find
 
 
+def known_first():
+    """Answer from what is saved, and ask the model only what is new."""
+    answers = known_answers()
+    return lambda *question: answers.get(key_of(*question)) or model.ask_ollama(*question)
+
+
 def suggested_questions():
     """The questions that the page offers."""
     import chat

@@ -370,3 +370,12 @@ In 927 changes of llama.cpp that Lore had not seen, the first name was a real re
 Two answers were too long for a real project, which the invented companies never showed:
 - **The overview for an assistant** held more than 4,000 file names of llama.cpp, 237,000 characters. Now it lists the 20 files that change most and says how many are left out: 7,000 characters. A file that never changed in what Lore has is called unknown, not "understood by nobody"
 - **Warnings** came one for each file. More than three of the same kind in a service are now one sentence
+
+## 40. Better word search, and still no search by meaning
+Number 15 left this open: is search by meaning needed? In 118 questions from a real project, better word search found the right change in the first five in 93, and the old search in 62. Adding a second model gave 98. Details in [search](search.md).
+
+- **Words only.** Five more of 118 do not justify a model that reads every change. For questions with few shared words the model was clearly better, 16 of 28 to 8, so this can change
+- **The assistant brings other words.** Claude knows that "login" can be "sign in". Lore tells it which words were not found, and it asks again. A small local model also gave good words, but in development they found almost nothing more
+- **Lore says what is missing.** "Not found: spreadsheet" is more useful than "this may be about something else"
+
+**The chat corrects its model with rules.** The model picks a kind and a service for each question, and was often wrong when someone only described a problem. Now code compares the words with every change. "Customers get an empty file" leads to the person who fixed exactly that. A word must be in the title or the name of the service, because in a real project a long description has almost every word.

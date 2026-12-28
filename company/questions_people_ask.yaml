@@ -1,0 +1,62 @@
+# Everyday questions about the small company, to check the chat with the real model:
+#     uv run python company/ask_questions.py [--final]
+# expect: each group needs one of its words in the answer. expect: nothing = Lore should say that it does not know.
+# "final" was written before the chat was improved, and first asked after that.
+
+development:
+- {ask: "Who can explain the login?", expect: [[identity-api, Keycloak], [Maya]]}
+- {ask: "who knows about sign in", expect: [[identity-api, Keycloak], [Maya]]}
+- {ask: "The csv download is broken, who should I talk to?", expect: [[Reports], [Dana]]}
+- {ask: "customers get an empty file", expect: [[reports-api], [Dana]]}
+- {ask: "Who do I ask about money amounts in the exported file?", expect: [[reports-api], [Dana, Omer]]}
+- {ask: "Why did we add a currency column?", expect: [[Billing needs the currency]]}
+- {ask: "why was the report export built", expect: [[download]]}
+- {ask: "Which services still use the old login?", expect: [[billing-api], [payments-api]]}
+- {ask: "did we finish moving to keycloak?", expect: [[5 of 8], [billing-api]]}
+- {ask: "who has admin access to keycloak", expect: [[Maya Levin]]}
+- {ask: "Who is Dana?", expect: [[Dana Cohen], [Reports]]}
+- {ask: "what did dana work on lately", expect: [[Dana Cohen], [currency]]}
+- {ask: "Who is in the Reports team?", expect: [[Dana Cohen], [Michal Arbel]]}
+- {ask: "What does reports-api do?", expect: [[Creates and exports reports]]}
+- {ask: "What changed this week?", expect: [[merged change]]}
+- {ask: "What should I worry about?", expect: [[shared], [Growth]]}
+- {ask: "who left the company", expect: [[Amir Katz], [Lior Mizrahi]]}
+- {ask: "Who should review a change in export.py?", expect: [[Dana Cohen]]}
+- {ask: "who understands realms", expect: [[organizations-api]]}
+- {ask: "The service stops without an error message", expect: [[organizations-api]]}
+- {ask: "who knows the notifications service", expect: [[notifications-api]]}
+- {ask: "Is the documentation up to date?", expect: [[Creating a new organization]]}
+- {ask: "which team owns billing", expect: [[billing-api], [Billing]]}
+- {ask: "reprots-api owner", expect: [[Reports team]]}
+- {ask: "How many vacation days do I have?", expect: nothing}
+- {ask: "Who can help with the mobile app?", expect: nothing}
+- {ask: "who knows about machine learning", expect: nothing}
+- {ask: "Write me a poem", expect: nothing}
+- {ask: "מי אחראי על הדוחות?", expect: [[reports-api], [Reports]]}
+- {ask: "מי מבין בהתחברות של משתמשים?", expect: [[identity-api, Keycloak], [Maya]]}
+
+final:
+- {ask: "the exported file only has headers, is this known?", expect: [[reports-api], [Dana]]}
+- {ask: "a new organization cannot start because something is missing", expect: [[organizations-api]]}
+- {ask: "Who should I talk to about authentication?", expect: [[identity-api, Keycloak], [Maya]]}
+- {ask: "who can explain the feature flag for exports", expect: [[reports-api], [Dana]]}
+- {ask: "Which services have not moved yet?", expect: [[billing-api], [payments-api], [reports-api]]}
+- {ask: "Is payments-api on keycloak?", expect: [[payments-api uses legacy-auth]]}
+- {ask: "why did we leave legacy-auth?", expect: [[keycloak, Keycloak, legacy-auth]]}
+- {ask: "Does anyone who left still have access?", expect: [[access]]}
+- {ask: "Which documents are outdated?", expect: [[Creating a new organization]]}
+- {ask: "people who don't work here anymore", expect: [[Amir Katz], [Lior Mizrahi]]}
+- {ask: "owner of chat-api", expect: [[Conversations]]}
+- {ask: "who is the owner of dashboard-api", expect: [[Reports]]}
+- {ask: "Who built the currency column?", expect: [[Omer]]}
+- {ask: "what does Omer know", expect: [[Omer Dayan], [reports-api]]}
+- {ask: "Who is Michal?", expect: [[Michal Arbel], [Team Lead]]}
+- {ask: "show me the latest changes", expect: [[merged change]]}
+- {ask: "what are the biggest risks right now", expect: [[shared], [Growth]]}
+- {ask: "invoices are wrong, who fixes them?", expect: [[Billing]]}
+- {ask: "who should review startup.py", expect: [[Maya]]}
+- {ask: "Can you order lunch?", expect: nothing}
+- {ask: "who knows about kubernetes", expect: nothing}
+- {ask: "who is responsible for the printer", expect: nothing}
+- {ask: "למה הוסיפו עמודת מטבע?", expect: [[Billing needs the currency]]}
+- {ask: "מי עזב את החברה?", expect: [[Amir Katz], [Lior Mizrahi]]}
