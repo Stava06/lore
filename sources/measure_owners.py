@@ -52,11 +52,13 @@ def read(source):
     That search needs hours in a big project, and it does not influence who is named.
     """
     keep_answers(source)
-    pipeline.fill_gaps = lambda db, source: True
-    print("Lore is reading the project. With the local model this can take more than an hour.", flush=True)
+    pipeline.fill_gaps = lambda *_, **__: True
+    print("Lore is reading the project. With the local model this can take hours.", flush=True)
     db, model_ready = pipeline.prepare(source)
     if not model_ready:
         sys.exit("The local model stopped answering. Run the same command again to continue.")
+    if pipeline.answers_to_come(source / "lore.db"):
+        sys.exit("Some answers of the model are still missing, so this would not be a fair comparison.")
     return db
 
 
@@ -121,9 +123,9 @@ def listed_owners(files, rules):
 
 def find_key(into):
     """CODEOWNERS as it was in the newest imported commit."""
-    page = json.loads((into / "download" / "pages" / "page-0001.json").read_text(encoding="utf-8"))
+    newest = (into / "newest.txt").read_text(encoding="utf-8")
     for place in PLACES:
-        found = subprocess.run(["git", "show", f"{page['nodes'][0]['oid']}:{place}"],
+        found = subprocess.run(["git", "show", f"{newest}:{place}"],
                                cwd=into / "download" / "history.git", capture_output=True, text=True)
         if found.returncode == 0:
             return found.stdout
