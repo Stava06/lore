@@ -7,8 +7,8 @@ from lore.overview import left_with_access, outdated_documents
 from lore.search import texts_of, words_of
 
 ENOUGH = 0.5  # of the question must be in a change, before the answer is about that change
-LEFT = r"\b(left|quit|(no longer|not|n't|dont) works?( here)?)\b"
-PEOPLE = r"\b(who|people|person|anyone|anybody|someone|employees?|members?)\b"
+LEFT = r"\b(left|quit|no longer works?|(not|don'?t|doesn'?t) work here)\b"
+PEOPLE = r"\b(who|people|person|anyone|anybody|someone|employees?|members?|company)\b"
 DOCUMENTS = r"\b(docs?|documents?|documentation|wiki|runbooks?|manuals?)\b"
 OLD = r"\b(old|outdated|stale|wrong|correct|trust|current|true|up.to.date|out.of.date)\b"
 MANY = r"\b(which|what|how many|all|every|other|any) (of (the|our) )?(services?|systems|apps)\b|\beverything\b"
@@ -16,6 +16,8 @@ OWNER = r"\b(own|owns|owner|owners|owned|responsible)\b"
 NEWS = r"\b(chang\w*|lately|latest|recent\w*|new|news|today|yesterday|week|month|merged?|happened|happening)\b"
 WORRY = r"\b(attention|risks?|risky|worr\w+|care|dangers?|dangerous|urgent|important|priorit\w+|records?)\b"
 ASKS = r"\b(ask|contact|explains?|helps?|knows?|person|please|responsible|review|speak|talk|teams?|tell|understands?|understood)\b"
+MOVED = r"\b(moved?|moving|migrat\w+|switched)\b"
+WHO_DID = r"^\W*who (else )?(added|built|changed|created|designed|did|fixed|made|wrote|worked)\b"
 BEFORE_NOW = {"introduced": "built it", "extended": "added to it", "fixed": "fixed it",
               "designed": "shaped its design", "reviewed": "reviewed it in depth"}
 
@@ -46,14 +48,17 @@ def correct(db, question, asked):
     if kind := not asked["system"] and not asked["person"] and asks_about_everyone(question):
         asked.update(kind=kind, service=None, change=None)
         return [f"The words ask about {'people who left' if kind == 'left' else 'all documents'}"]
-    if asked["kind"] == "state" and re.search(MANY, text) and not asked["named"]:
-        asked["service"] = None
+    if (asked["kind"] == "state" or re.search(MOVED, text)) and re.search(MANY, text) and not asked["named"]:
+        asked.update(kind="state", service=None, change=None)
         return ["The question is about every service"]
     if asked["kind"] in ("explain", "about") and asked["service"] and re.search(OWNER, text):
         asked["kind"] = "team"
         steps.append("The words ask for the owner")
     if asked["named"] or asked["system"] or asked["person"] or asked["team"]:
         return steps
+    if asked["kind"] == "why" and asked["change"] and re.search(WHO_DID, text):
+        asked["kind"] = "similar"
+        return ["The words ask who did it, not why"]
     unclear = (asked["kind"] == "other" or asked["kind"] == "changes" and not re.search(NEWS, text)
                or asked["kind"] == "attention" and not re.search(WORRY, text))
     if not unclear and asked["kind"] not in ("team", "explain"):

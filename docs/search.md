@@ -25,4 +25,6 @@ Someone asks about "login", and the change says "sign in with Keycloak". Until n
 | Meaning | A small local model, `nomic-embed-text`, compares meanings |
 | Words and meaning | Both lists joined. A high place in both wins |
 
+**Decided in development, before the final part.** Words alone found 84 of 108 in the first five, and Lore before found 56. Adding meaning gave 86. That is too little for a second model that must read every change, and with one word it was wrong: "login" led to the report export. So Lore compares words. An assistant can add other words itself, such as "authentication".
+
 **What Lore will use.** The simplest method that is best in development. If meaning adds nothing to words, Lore gets no second model. A sign test below 0.05 in the final part is needed to say that it is better than before.
