@@ -447,11 +447,11 @@ async function drawBack(again) {
     const now = back.changes?.findIndex(c => c.number === right) ?? -1;  // stay on the same change when new ones arrive
     if (now < 0) { at = 0; open = false; } else at = now;
   } else if (!again && $("back").childElementCount && isReal() === !!back) return;
-  if (!isReal()) back = null;
+  if (!isReal()) { back = null; backKey = ""; }
   const head = [el("h1", "", "Would Lore have asked the right person?"),
     el("p", "lead", "Take a change that is already merged. Show Lore only what came before it, and let it name three people. Then look who really reviewed it.")];
   if (!isReal() || !back?.total) {
-    return $("back").replaceChildren(el("div", "column", head, el("p", "lead", isReal() ? "There are not enough reviewed changes here yet. Choose a project with more pull requests."
+    return $("back").replaceChildren(el("div", "column", head, el("p", "lead", !state?.ready ? "Lore is still reading the project." : isReal() ? "There are not enough reviewed changes here yet. Choose a project with more pull requests."
       : "This needs a real project. Choose one at the top, next to “Code from”. The invented company has only a few changes, and they were written for this demo.")));
   }
   const c = back.changes[at];
