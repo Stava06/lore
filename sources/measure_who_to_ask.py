@@ -22,7 +22,7 @@ import github
 from measure_owners import sign_test
 
 from lore.classify import SHORT_COMMENT
-from lore.suggest import APPROVED, COMMENTED, WROTE, Change, folder_of, rank
+from lore.suggest import APPROVED, COMMENTED, WROTE, Change, folder_of, is_clear, rank
 
 ONLY_HISTORY, FINAL = 0.2, 0.6  # oldest first: only history, then the final part, then development
 FIRST = (1, 3)
@@ -68,7 +68,13 @@ def read(project, count, into):
                    "--filter=blob:none", f"--depth={seen + 1}", f"https://github.com/{project}.git",
                    f"+{first['nodes'][0]['oid']}:refs/heads/newest")  # only names of files, no code
         (repo / "ready").write_text("yes", encoding="utf-8")
-    return [to_change(pr, file_names(repo, pr["commit"])) for pr in reversed(pull_requests)]
+    saved = into / "files.json"  # Git needs a minute for all the names, so they are kept
+    names = json.loads(saved.read_text(encoding="utf-8")) if saved.exists() else {}
+    for pr in pull_requests:
+        if pr["commit"] not in names:
+            names[pr["commit"]] = sorted(file_names(repo, pr["commit"]))
+    saved.write_text(json.dumps(names), encoding="utf-8")
+    return [to_change(pr, frozenset(names[pr["commit"]])) for pr in reversed(pull_requests)]
 
 
 # --- The simple methods ---
@@ -109,7 +115,7 @@ def simple_methods(asked, before, service_of):
 
 
 def cases(changes, start, end, service_of):
-    """Yield (who really answered, {method: names, best first})."""
+    """Yield (who really answered, {method: names, best first}, whether Lore's first name is far ahead)."""
     for place in range(start, end):
         change = changes[place]
         author = next(who for who, part in change.did.items() if part == WROTE)
@@ -117,15 +123,16 @@ def cases(changes, start, end, service_of):
         if not answered or not change.files:
             continue
         before = changes[:place]
-        named = {"Lore": [who for who, *_ in rank(change.files, before, service_of)],
+        ranked = [found for found in rank(change.files, before, service_of) if found[0] != author]
+        named = {"Lore": [who for who, *_ in ranked],
                  **simple_methods(change.files, before, service_of)}
-        yield answered, {method: [who for who in names if who != author] for method, names in named.items()}
+        yield answered, {method: [who for who in names if who != author] for method, names in named.items()}, is_clear(ranked)
 
 
 def summary(found, only=(COMMENTED, APPROVED)):
-    found = [({who for who, part in answered.items() if part in only}, named) for answered, named in found]
-    found = [(answered, named) for answered, named in found if answered]
-    hits = {method: {first: [bool(answered & set(named[method][:first])) for answered, named in found]
+    found = [({who for who, part in answered.items() if part in only}, named, clear) for answered, named, clear in found]
+    found = [row for row in found if row[0]]
+    hits = {method: {first: [bool(answered & set(named[method][:first])) for answered, named, _ in found]
                      for first in FIRST} for method in found[0][1]}
     result = {}
     for method, right in hits.items():
@@ -134,7 +141,10 @@ def summary(found, only=(COMMENTED, APPROVED)):
         result[method] = {**{f"in the first {first}": sum(right[first]) for first in FIRST},
                           "only Lore is right": wins, "only this one is right": losses,
                           "chance": float(f"{sign_test(wins, losses):.2g}") if wins + losses else 1.0}
-    return {"pull requests": len(found), "methods": result}
+    ahead = [right for right, (*_, clear) in zip(hits["Lore"][1], found) if clear]
+    return {"pull requests": len(found), "methods": result,
+            "when Lore's first name is far ahead": f"{sum(ahead)} of {len(ahead)}",
+            "otherwise": f"{sum(hits['Lore'][1]) - sum(ahead)} of {len(found) - len(ahead)}"}
 
 
 def areas(changes):

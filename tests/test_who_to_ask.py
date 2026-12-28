@@ -5,10 +5,12 @@ from pathlib import Path
 
 ROOT = Path(__file__).parent.parent
 sys.path[:0] = [str(ROOT / "sources"), str(ROOT / "company")]
+import chat
 import look_back
 import measure_who_to_ask as measure
 
 from lore.answers import who_to_ask
+from lore.changes import in_groups
 from lore.database import create
 from lore.suggest import APPROVED, COMMENTED, WROTE, Change, find_files, is_clear, rank
 
@@ -82,6 +84,17 @@ class AnswerTest(unittest.TestCase):
             "found": False, "not_known": ["Lore knows no file or service called x.py."]})
 
 
+class WarningTest(unittest.TestCase):
+    def test_many_files_become_one_sentence(self):
+        def said(count):
+            return list(in_groups([f"shop/part{n}.py" for n in range(count)], lambda file: "only Ann understands"))
+        self.assertEqual(said(1), ["shop/part0.py: only Ann understands it now"])
+        self.assertEqual(len(said(3)), 3)
+        self.assertEqual(said(12), ["shop: only Ann understands 12 files now, for example part0.py, part1.py"])
+        self.assertEqual(chat.plain(None, said(12)[0]),
+                         "Only Ann understands 12 files in shop now, for example part0.py, part1.py.")
+
+
 class LookBackTest(unittest.TestCase):
     def changes(self):
         return [change("1", 1, [A], ann=WROTE, ben=APPROVED), change("2", 2, [A], cat=WROTE, ben=COMMENTED),
@@ -90,7 +103,7 @@ class LookBackTest(unittest.TestCase):
     def test_only_earlier_changes_are_seen_and_the_author_is_no_answer(self):
         found = list(measure.cases(self.changes(), 1, 4, lambda file: "shop"))
         self.assertEqual(len(found), 2)  # nobody reviewed the last one
-        answered, named = found[0]
+        answered, named, _ = found[0]
         self.assertEqual(set(answered), {"ben"})
         self.assertEqual(set(named["Lore"]), {"ann", "ben"})
         self.assertEqual(named["Git history"], ["ann"])

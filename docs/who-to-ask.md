@@ -25,7 +25,46 @@ There is no model in this step, so it takes a moment and always gives the same a
 
 People who left are not suggested. If one of them knew the files best, the answer says so. People who said that they are no longer responsible come last.
 
-## Is it right? The rules of the test
+## Is it right?
+**Yes, more often than the Git history. In 927 changes that Lore had not seen, its first name was a real reviewer in 69%. With the Git history it was 43%.**
+
+| 927 pull requests, the final part | First name was right | One of the first three | Only Lore was right | Only this method was right | Chance |
+|---|---|---|---|---|---|
+| **Lore** | **637 (69%)** | 824 (89%) | | | |
+| Git history | 401 (43%) | 600 (65%) | 305 | 69 | below 0.0001 |
+| Last to change the files | 213 (23%) | 403 (43%) | 471 | 47 | below 0.0001 |
+| Lore before | 494 (53%) | 739 (80%) | 176 | 33 | below 0.0001 |
+| Took part most often in the area | 542 (58%) | 786 (85%) | 118 | 23 | below 0.0001 |
+| Took part most often in the files | 639 (69%) | 830 (90%) | 66 | 68 | 0.93 |
+| Reviews most in the project | 268 (29%) | 536 (58%) | 422 | 53 | below 0.0001 |
+
+When only a written comment counts as an answer (457 pull requests), the first name was right in 272 for Lore, 144 for the Git history, and 261 for the count in the files (chance 0.2).
+
+**What this shows**
+- Two things make the difference: knowing who *reviewed*, which Git does not store, and looking at the files instead of the whole service
+- **The exact points matter little.** Counting everyone who took part, the closest files first, is as good. Lore's points are not better than that
+- **Lore knows when it is sure.** When the first name is far ahead it was right in 139 of 178 (78%), otherwise in 498 of 749 (66%)
+- The local model had no part in this result
+
+**What this does not show**
+- One project, where GitHub itself asks the listed owners for a review. Another project can be different
+- Who reviewed is not always who could explain it best. It is what can be checked
+- An AI assistant that may read all the reviews on GitHub could count them too. That was not compared
+- In a company with few pull requests there is little to learn from
+
+Development, which was used to choose the numbers, gave almost the same: 671 of 934 for Lore and 410 for the Git history.
+
+To repeat it. The download takes about 10 minutes, and only reads from GitHub:
+
+```bash
+uv run python sources/measure_who_to_ask.py ggml-org/llama.cpp --prs 2500 --into build-github-history --final
+```
+
+The newest 2,500 pull requests change every day, so new runs give slightly other numbers.
+
+**See it happen:** open the page, choose a real project, and open the tab "Look back". It shows one real change at a time, whom Lore would have named, and who really reviewed it.
+
+## The rules of the test
 **These rules were written and committed before the final part was measured.**
 
 **The question.** Lore goes back in time in a real project, [llama.cpp](https://github.com/ggml-org/llama.cpp). For every pull request it sees only what was merged before, and says who to ask about the changed files. The answer key is who really reviewed that pull request.

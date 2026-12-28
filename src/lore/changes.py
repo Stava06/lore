@@ -1,7 +1,11 @@
 """Compare what Lore knew before an update with what it knows after, and say what changed."""
 
+from collections import defaultdict
+
 from lore.overview import knowledge_at_risk, left_with_access, outdated_documents
 from lore.personal import said_about_themselves, without_a_person
+
+MOST_FILES = 3  # with one sentence each. More of the same kind become one sentence
 
 
 def snapshot(db, source):
@@ -22,6 +26,19 @@ def snapshot(db, source):
             "SELECT service, pr, source FROM reasons WHERE source IS NOT NULL")},
         "documents": {found["title"]: found["why"] for found in outdated_documents(db, source)},
     }
+
+
+def in_groups(files, who):
+    """One sentence for each file, or one for all of them when a change touched many files of a service."""
+    groups = defaultdict(list)
+    for file in files:
+        groups[file.partition("/")[0], who(file)].append(file)
+    for (service, knows), group in groups.items():
+        if len(group) <= MOST_FILES:
+            yield from (f"{file}: {knows} it now" for file in group)
+        else:
+            examples = ", ".join(file.partition("/")[2] for file in group[:2])
+            yield f"{service}: {knows} {len(group)} files now, for example {examples}"
 
 
 def differences(before, after):
@@ -50,11 +67,9 @@ def differences(before, after):
             found.append(f"{service}: nobody else in the {now['team']} team has worked on it"
                          + (f", so {now['ask']} should choose someone" if now["ask"] else ""))
 
-    for file, person in after["alone"].items():
-        if before["alone"].get(file) != person:
-            found.append(f"{file}: only {person} understands it now")
-    for file in sorted(set(after["nobody"]) - set(before["nobody"])):
-        found.append(f"{file}: nobody who works here understands it now")
+    alone = [file for file, person in after["alone"].items() if before["alone"].get(file) != person]
+    found += in_groups(alone, lambda file: f"only {after['alone'][file]} understands")
+    found += in_groups(sorted(set(after["nobody"]) - set(before["nobody"])), lambda file: "nobody who works here understands")
     at_risk = {*after["alone"], *after["nobody"]}
     for file in sorted({*before["alone"], *before["nobody"]} - at_risk):
         found.append(f"{file}: no longer depends on one person")

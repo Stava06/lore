@@ -11,6 +11,7 @@ part that was not used to choose them. See docs/who-to-ask.md.
 
 from collections import defaultdict
 from datetime import date
+from functools import lru_cache
 from typing import NamedTuple
 
 WROTE, COMMENTED, APPROVED = "wrote", "commented", "approved"
@@ -37,10 +38,15 @@ def first_folder(file):
     return file.partition("/")[0]
 
 
+@lru_cache(maxsize=10_000)
+def places(files, service_of):
+    """The folders and services of some files. The same old change is looked at for every question."""
+    return {folder_of(file) for file in files}, {service_of(file) for file in files}
+
+
 def closeness(asked, change, service_of=first_folder):
     """Between 0 and 1: how close a change was to the files in the question, on average."""
-    folders = {folder_of(file) for file in change.files}
-    services = {service_of(file) for file in change.files}
+    folders, services = places(change.files, service_of)
     return sum(SAME_FILE if file in change.files else
                SAME_FOLDER if folder_of(file) in folders else
                SAME_SERVICE if service_of(file) in services else

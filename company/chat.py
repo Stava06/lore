@@ -597,6 +597,8 @@ def plain(db, text):
         return f"{match[1]} left, but still has access: {match[2]}."
     if match := re.fullmatch(r"(.+)/(.+): nobody who works here understands it now", text):
         return f"Nobody here understands {match[2]} in {match[1]} now."
+    if match := re.fullmatch(r"(.+): (?:only (.+) understands|nobody who works here understands) (\d+) files now, (for example .+)", text):
+        return f"{f'Only {match[2]} understands' if match[2] else 'Nobody here understands'} {match[3]} files in {match[1]} now, {match[4]}."
     if match := re.fullmatch(r"(.+)/(.+): no longer depends on one person", text):
         return f"{match[2]} in {match[1]} no longer depends on one person."
     if match := re.fullmatch(r"(.+): no longer moved \((.+)\)", text):

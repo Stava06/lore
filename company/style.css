@@ -230,3 +230,4 @@ button:disabled { opacity: .5; cursor: default; }
 .score i { display: block; height: 100%; background: #a79dc6; border-radius: 8px; }
 .score .lore-bar { background: var(--board); }
 @media (max-width: 720px) { .guesses { grid-template-columns: 1fr; gap: 20px; } .score li { grid-template-columns: 90px 1fr 90px; } }
+.score p { margin-top: 12px; color: var(--quiet); font-size: 16px; max-width: 80ch; }
