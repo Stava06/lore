@@ -1,7 +1,7 @@
 """Look at the whole company at once and list what needs attention."""
 
 import re
-from collections import defaultdict
+from collections import Counter, defaultdict
 
 from lore.collect import read_json
 from lore.ownership import EVIDENCE, active_teams
@@ -9,6 +9,7 @@ from lore.personal import without_a_person
 
 # Settings and documentation do not show that someone understands a feature.
 NOT_CODE = (".yaml", ".yml", ".json", ".toml", ".md", ".txt", ".lock")
+MOST_FILES = 20  # in an answer for an assistant
 UNDERSTANDS = ("Someone understands a file if they built, extended or fixed it, "
                "designed it, or gave a technical comment when reviewing it.")
 
@@ -92,6 +93,31 @@ def outdated_documents(db, source):
             found.append({"title": document["title"], "last_updated": document["last_updated"],
                           "why": sorted(reasons)})
     return found
+
+
+def most_important(db, overview):
+    """The same overview, short enough for an assistant to read: the files that change most come first.
+
+    A real project has thousands of files. A list of all of them hides what matters.
+    """
+    changes = Counter(f"{service}/{file}" for service, file in db.execute("SELECT service, file FROM changed_files"))
+    alone = {file: person for person, files in overview["files_only_one_person_here_understands"].items() for file in files}
+    nobody = overview["files_nobody_here_understands"]
+    seen = [file for file in nobody if changes[file]]
+
+    def first(files):
+        return sorted(files, key=lambda file: (-changes[file], file))[:MOST_FILES]
+    people = defaultdict(list)
+    for file in first(alone):
+        people[alone[file]].append(file)
+    notes = [f"Only the {MOST_FILES} files that change most are listed. {len(files) - MOST_FILES} more are {what}."
+             for files, what in ((alone, "understood by one person"), (seen, "understood by nobody here"))
+             if len(files) > MOST_FILES]
+    if len(nobody) > len(seen):
+        notes.append(f"{len(nobody) - len(seen)} files did not change in any pull request that Lore has, "
+                     "so Lore cannot say who understands them.")
+    return {**overview, "files_only_one_person_here_understands": dict(sorted(people.items())),
+            "files_nobody_here_understands": first(seen), "not_known": overview["not_known"] + notes}
 
 
 def company_overview(db, source):

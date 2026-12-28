@@ -13,11 +13,14 @@ from lore.ownership import active_teams
 from lore.personal import said_about_themselves, stepped_back
 from lore.slack import read_threads
 from lore.statements import shown
+from lore.suggest import APPROVED, all_changes, find_files, first_folder, is_clear, rank
 
 SKIP = {"the", "and", "for", "how", "who", "what", "why", "with", "does", "was", "are"}
 MAX_CHANGE = 2000  # characters
 MAX_EVENTS = 20
 MAX_TRACES = 5  # tickets and conversations of one person
+MAX_PEOPLE = 3  # to suggest for some files
+MAX_BECAUSE = 3  # changes that explain why a person is suggested
 KNOWS = ("introduced", "designed", "fixed", "extended", "reviewed")
 SEARCHED = ["pull requests", "review comments", "tickets", "Slack channels that Lore receives"]
 STATUS = {
@@ -108,6 +111,67 @@ def who_knows(db, source, about, model_ready=True):
         "only_one_person_knows": len(explain) == 1,
         "not_known": not_known,
     }
+
+
+def who_to_ask(db, files, model_ready=True):
+    """Suggest people for some files, best first, and show the changes that this comes from."""
+    asked, unknown = find_files(db, files)
+    if not asked:
+        return {"found": False, "not_known": [f"Lore knows no file or service called {name}." for name in unknown]}
+
+    people = {who: (name, role, team, active) for who, name, role, team, active in
+              db.execute("SELECT id, name, role, team, active FROM people")}
+    ranked = [found for found in rank(asked, all_changes(db)) if found[0] in people]
+    here = [found for found in ranked if people[found[0]][3]]
+    services = sorted({first_folder(file) for file in asked})
+    back = {who for service, who in stepped_back(db) if service in services}
+    # Someone who stepped back can still explain, but comes last.
+    here.sort(key=lambda found: found[0] in back)
+
+    did = {(f"{service}#{number}", who): kind for service, number, who, kind in
+           db.execute("SELECT service, pr, person_id, kind FROM involvement")}
+    titles = {f"{service}#{number}": (date, title) for service, number, date, title in
+              db.execute("SELECT service, number, date, title FROM pull_requests")}
+
+    def shown_change(who, change):
+        date, title = titles[change.name]
+        return {"what": did[change.name, who], "source": change.name, "date": date, "title": title,
+                "changed_these_files": bool(asked & change.files)}
+
+    suggested = []
+    for who, _, gave in here[:MAX_PEOPLE]:
+        near = [change for _, change in gave if services_of(change) & set(services)]
+        name, role, team, _ = people[who]
+        suggested.append({
+            "name": name, "role": role, "team": team,
+            "because": [shown_change(who, change) for change in near[:MAX_BECAUSE]],
+            "changes_in_these_services": len(near),
+            "only_approved": all(change.did[who] == APPROVED for change in near),
+            "says_no_longer_responsible": who in back})
+    suggested = [person for person in suggested if person["because"]]
+
+    not_known = [f"Lore knows no file or service called {name}." for name in unknown]
+    if not model_ready:
+        not_known.append("The local model is not running, so what people did is described less exactly.")
+    if not suggested:
+        not_known.append("Nobody who still works here has worked on these files or near them.")
+    elif not any(change["changed_these_files"] for person in suggested for change in person["because"]):
+        not_known.append("Nobody here has worked on these files themselves. These people worked near them.")
+    return {
+        "found": bool(suggested),
+        "ask": suggested,
+        "first_is_far_ahead": bool(suggested) and is_clear(here),
+        "knew_it_best_but_left": [people[who][0] for who, *_ in ranked[:1] if not people[who][3]],
+        "responsible_teams": [{"service": service, "team": team, "how_we_know": STATUS[status]}
+                              for service, team, status in db.execute(
+                                  "SELECT service, team, status FROM ownership ORDER BY service")
+                              if service in services],
+        "not_known": not_known,
+    }
+
+
+def services_of(change):
+    return {first_folder(file) for file in change.files}
 
 
 def name_words(text):

@@ -6,6 +6,7 @@ import sys
 from pathlib import Path
 
 from lore import slack
+from lore.answers import who_to_ask
 from lore.corrections import NotAllowed, record, what_people_said
 from lore.overview import company_overview
 from lore.pipeline import after_a_correction, only_one_writer, prepare_to_answer, update, watch
@@ -89,6 +90,8 @@ def main() -> None:
     history.add_argument("service")
     people = commands.add_parser("people", help="what each person did in one service")
     people.add_argument("service")
+    ask = commands.add_parser("ask", help="who to ask about some files, best first")
+    ask.add_argument("files", nargs="+", metavar="file", help="for example reports-api/export.py, or a service")
     commands.add_parser("owners", help="which team is responsible for each service")
     for name, text in (("confirm", "say that the named team is responsible"),
                        ("not-ours", "say that the named team is not responsible"),
@@ -154,6 +157,8 @@ def main() -> None:
         show_gaps(db)
     elif args.command == "people":
         show_people(db, args.service)
+    elif args.command == "ask":
+        show_who_to_ask(db, args.files)
     else:
         show_owners(db)
 
@@ -196,6 +201,17 @@ def run_slack(args):
     except (OSError, ValueError) as problem:
         sys.exit(str(problem))
     print(f"Read {count} conversations. Lore uses them from the next question.")
+
+
+def show_who_to_ask(db, files):
+    found = who_to_ask(db, files)
+    for person in found.get("ask", []):
+        print(f"{person['name']}, {person['team']}")
+        for change in person["because"]:
+            where = "these files" if change["changed_these_files"] else "near them"
+            print(f"    {change['what']:<14} {where:<12} {change['date']}  {change['title']} ({change['source']})")
+    for text in found["not_known"]:
+        print(text)
 
 
 def show_gaps(db):

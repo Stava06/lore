@@ -32,13 +32,14 @@ from pathlib import Path
 
 from merge import merge
 
+import look_back
 import project
 import saved
 from demo import MESSAGE, build_company, merge_billing, merge_quiet_hours, set_who_works_here, write_in_slack
 
 from lore import model, slack
 from lore.answers import (KNOWS, STATUS, asked_for, current_state, key_words, known_services, responsible_team, talked_about,
-                          who_asked, who_knows, work_of)
+                          who_asked, who_knows, who_to_ask, work_of)
 from lore.changes import recent
 from lore.collect import read_json
 from lore.gaps import shown_reason
@@ -49,6 +50,7 @@ from lore.personal import said_about_themselves, stepped_back
 from lore.pipeline import answers_to_come, last_update, sources_version, watch
 from lore.repos import files_of, git, merged
 from lore.understand import MODEL
+from lore.suggest import find_files
 
 PORT = 8717
 CONNECTED = Path(__file__).parent.parent / "build"  # where `lore slack connect` keeps its copy
@@ -797,8 +799,37 @@ def about_attention(db, source):
           for person, files in found["files_only_one_person_here_understands"].items())]}
 
 
+def files_in(db, question):
+    """Files that the question names exactly. A sentence can also hold words like "e.g."."""
+    words = [word.strip("?!,;:()\"'`").rstrip(".") for word in question.split()]
+    return sorted(find_files(db, [word for word in words if re.fullmatch(r"[\w./-]+\.\w+", word)])[0])
+
+
+def about_files(db, files):
+    found = who_to_ask(db, files)
+    subject = f"This is about {join(files[:3])}" + (f" and {len(files) - 3} more files." if len(files) > 3 else ".")
+    if not found["found"]:
+        return {"title": "Nobody to suggest", "text": f"{subject} {' '.join(found['not_known'])}"}
+
+    def did(person):
+        return "; ".join(f"{DID[change['what']]}: \"{change['title']}\" ({change['source']}, {change['date']})"
+                         for change in person["because"])
+    best, *others = found["ask"]
+    left = found["knew_it_best_but_left"]
+    also = "If they are away, ask" if found["first_is_far_ahead"] else "You can also ask"
+    return {"title": best["name"], "text": subject
+            + (f" {also} {join(person['name'] for person in others)}." if others else ""),
+            "record": f"{left[0]} knew it best, and has left the company." if left else None,
+            "proof": [f"{person['name']}: {did(person)}" for person in found["ask"]]}
+
+
 def reply(db, source, question, before=None, route=route):
     """The answer, and what it was about, so that the next question can continue from it."""
+    if files := files_in(db, question):
+        return {**about_files(db, files), "about": None, "steps": [{"by": "code", "did": text} for text in (
+            f"Found the name of {'a file' if len(files) == 1 else f'{len(files)} files'} in the question",
+            "Looked at who wrote, commented on and approved changes of it and near it. New work counts more",
+            "Wrote the answer from them. No model was used")]}
     asked = route(db, question, before)
     if asked["kind"] == "why" and asked["change"] and not asked["system"]:
         asked["service"] = asked["change"].split("#")[0]
@@ -958,6 +989,7 @@ class Show:
         self.connected = connected  # the folder whose Slack connection is used too
         self.known = known  # answers of the model about the invented company, or None to ask it everything
         self.saved_answers = saved_answers  # the model is not here, so nothing new can be read
+        self.back = None  # the last look back, and the version of the database that it was made from
         self.lock = threading.RLock()
         self.folder = self.watcher = self.reading = None
         self.stopped = weakref.WeakSet()  # threads that still finish with a company that is not shown any more
@@ -1087,6 +1119,16 @@ class Show:
     def map(self):
         return self.read(company_map, self.gone, self.since, self.last, self.own, bool(self.code))
 
+    def looked_back(self):
+        """Only a real project has enough changes, made by people who did not know about Lore."""
+        with self.lock:
+            version = last_update(self.source / "lore.db")
+            if not self.code or not version:
+                return {}
+            if self.back is None or self.back[0] != version[:2]:
+                self.back = version[:2], self.read(lambda db, source: look_back.look_back(db))
+            return self.back[1]
+
     def happens(self, what):
         """Remember what Lore knew before something happens, so the page can show what is new."""
         db = self.open()
@@ -1207,6 +1249,8 @@ def make_handler(show, port):
                 return self.reply(200, show.state())
             if self.path == "/api/built":
                 return self.reply(200, show.built())
+            if self.path == "/api/back":
+                return self.reply(200, show.looked_back())
             if self.path == "/api/map":
                 return self.reply(200, show.map())
             if self.path == "/api/story":

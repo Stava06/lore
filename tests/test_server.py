@@ -49,7 +49,7 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
     async def test_all_tools_are_read_only(self):
         async with Client(create_server(self.source)) as client:
             tools = (await client.list_tools()).tools
-        self.assertEqual(len(tools), 7)
+        self.assertEqual(len(tools), 8)
         self.assertTrue(all(tool.annotations.read_only_hint for tool in tools))
 
     async def test_who_knows_keycloak(self):
@@ -63,6 +63,15 @@ class ServerTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual([p["name"] for p in answer["can_explain"]][:2],
                          ["Dana Cohen", "Michal Arbel"])
         self.assertEqual([p["name"] for p in answer["no_longer_here"]], ["Amir Katz"])
+
+    async def test_who_to_ask_about_a_file(self):
+        answer = await self.ask("who_to_ask", files=["reports-api/export.py"])
+        self.assertEqual([p["name"] for p in answer["ask"]], ["Dana Cohen", "Omer Dayan", "Michal Arbel"])
+        self.assertTrue(all(change["source"].startswith("reports-api#")
+                            for person in answer["ask"] for change in person["because"]))
+        self.assertEqual([found["team"] for found in answer["responsible_teams"]], ["Reports"])
+        nothing = await self.ask("who_to_ask", files=["nothing.py"])
+        self.assertFalse(nothing["found"])
 
     async def test_who_is_finds_a_person_by_name(self):
         for name in ("Michal Arbel", "michal", "ARBEL"):
