@@ -11,7 +11,7 @@ button { background: none; border: 0; cursor: pointer; }
 .column { width: min(820px, 100% - 40px); margin-inline: auto; }
 
 header { padding: 16px 0 12px; }
-header .column { display: flex; align-items: baseline; gap: 16px; }
+header .column { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 16px; }
 header strong { font-size: 28px; letter-spacing: -.02em; color: var(--board); }
 #status { color: var(--quiet); font-size: 16px; }
 #restart { margin-left: auto; color: var(--quiet); font-size: 16px; text-decoration: underline; text-underline-offset: 3px; }
@@ -40,7 +40,7 @@ summary { cursor: pointer; width: fit-content; text-decoration: underline; text-
 .steps li { display: flex; align-items: baseline; }
 .lore h3 { font-size: 17px; margin-top: 14px; color: var(--ink); }
 header nav { display: flex; gap: 4px; }
-header nav button { padding: 5px 15px; border-radius: 18px; font-weight: 600; }
+header nav button { white-space: nowrap; padding: 5px 15px; border-radius: 18px; font-weight: 600; }
 header nav button[aria-pressed=true] { background: var(--board); color: #fff; }
 [hidden] { display: none !important; }
 
@@ -152,7 +152,9 @@ svg.icon { width: 24px; height: 24px; fill: none; stroke: var(--board); stroke-w
 .story p { font-size: 18px; overflow-wrap: anywhere; }
 .numbers { margin-top: 14px; color: var(--quiet); font-size: 17px; }
 @media (max-width: 900px) {
-  header .column { flex-wrap: wrap; gap: 8px 14px; }
+  header .column { gap: 8px 14px; }
+  header nav { gap: 0; margin-left: -10px; }
+  header nav button { padding: 5px 10px; font-size: 16px; }
   .scene, .story { grid-template-columns: minmax(0, 1fr); gap: 22px; }
   .story { gap: 14px; }
   .net { grid-template-columns: minmax(0, 1fr); gap: 18px; justify-items: center; }
@@ -231,3 +233,4 @@ button:disabled { opacity: .5; cursor: default; }
 .score .lore-bar { background: var(--board); }
 @media (max-width: 720px) { .guesses { grid-template-columns: 1fr; gap: 20px; } .score li { grid-template-columns: 90px 1fr 90px; } }
 .score p { margin-top: 12px; color: var(--quiet); font-size: 16px; max-width: 80ch; }
+#no-model { margin-bottom: 10px; color: var(--quiet); font-size: 16px; }

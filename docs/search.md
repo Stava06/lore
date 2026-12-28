@@ -1,9 +1,45 @@
 # Finding a change in other words
 
-Someone asks about "login", and the change says "sign in with Keycloak". Until now Lore compared words, so it found nothing.
+Someone writes "customers get an empty file", and the change is called "Fix empty file when a report has no rows". Until now Lore took the changes with the most words of the question, and every word counted the same.
+
+**Now rare words count more, and "reports" is the same word as "report".** When no change has every word, Lore returns the closest few and says which words it did not find. An assistant can add other words for the same thing: "sign in" for "login".
+
+## The result
+In a real project, Lore got 118 questions that other people wrote. **The right change was one of the first five in 93 of them (79%). Before it was 62 (53%).**
+
+| 118 questions, the final part | First | One of the first five | Only this method was right | Only Lore before was right | Chance |
+|---|---|---|---|---|---|
+| Lore before | 41 | 62 | | | |
+| **Lore now** | **75** | **93** | 32 | 1 | below 0.0001 |
+| Meaning, a second local model | 73 | 94 | 37 | 5 | below 0.0001 |
+| Lore now and meaning | 79 | 98 | 37 | 1 | below 0.0001 |
+
+**Where it is still weak.** In 28 questions the change has less than half of the words. Lore now finds 8 of them, and found 1 before. Comparing meaning finds 16. So the second model does help there. Lore does not use it, because it must read every change, needs another download, and was wrong for one single word: "login" led to the report export. If long questions in other words turn out to be common, this decision should change.
+
+This is one project, and the titles of issues are more exact than what people ask in a chat.
+
+```bash
+uv run python sources/measure_search.py ggml-org/llama.cpp --into build-github-history --final
+```
+
+It needs the small model `nomic-embed-text` in Ollama, only for the comparison.
+
+## Everyday questions in the chat
+The chat also got 54 everyday questions about the invented company, with the words that a right answer needs. 24 of them were kept apart until the chat was improved.
+
+| | Before | Now |
+|---|---|---|
+| 30 questions used to improve it | 25 | 30 |
+| **24 questions kept apart, asked once** | **17** | **20** |
+
+After that, the four that failed were fixed too, so those 24 are no longer a fair test. Claude wrote both the questions and the rules, and the company is small. Without the local model, rules alone answer 43 of the 54. Before, the page took no questions of your own about the invented company without the model.
+
+```bash
+uv run python company/ask_questions.py --final
+```
 
 ## The rules of the test
-**These rules were written and committed before anything was measured.**
+**These rules were written and committed before anything was measured.** In the results, "Words" is called "Lore now".
 
 **The question.** In a real project, [llama.cpp](https://github.com/ggml-org/llama.cpp), people open an issue in their own words. Later someone fixes it in a pull request. Lore gets only the title of the issue, without a label like "Bug:". Can it find the pull request, between 2,500?
 

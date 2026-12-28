@@ -1,6 +1,7 @@
 """Rules that help the chat to understand a question. The model reads it first, and these correct it."""
 
 import re
+from collections import Counter
 
 from lore.answers import KNOWS
 from lore.overview import left_with_access, outdated_documents
@@ -14,7 +15,7 @@ OLD = r"\b(old|outdated|stale|wrong|correct|trust|current|true|up.to.date|out.of
 MANY = r"\b(which|what|how many|all|every|other|any) (of (the|our) )?(services?|systems|apps)\b|\beverything\b"
 OWNER = r"\b(own|owns|owner|owners|owned|responsible)\b"
 NEWS = r"\b(chang\w*|lately|latest|recent\w*|new|news|today|yesterday|week|month|merged?|happened|happening)\b"
-WORRY = r"\b(attention|risks?|risky|worr\w+|care|dangers?|dangerous|urgent|important|priorit\w+|records?)\b"
+WORRY = r"\b((needs?|pay|our|my) .{0,20}attention|risks?|risky|worr\w+|care|dangers?|dangerous|urgent|important|priorit\w+|records?)\b"
 ASKS = r"\b(ask|contact|explains?|helps?|knows?|person|please|responsible|review|speak|talk|teams?|tell|understands?|understood)\b"
 MOVED = r"\b(moved?|moving|migrat\w+|switched)\b"
 WHO_DID = r"^\W*who (else )?(added|built|changed|created|designed|did|fixed|made|wrote|worked)\b"
@@ -32,14 +33,28 @@ def asks_about_everyone(question):
     return None
 
 
-def similar_change(db, question):
-    """The change that a question describes in its own words, or None. One common word is not enough."""
+def similar_changes(db, question):
+    """The changes that a question describes in its own words, best first.
+
+    A word deep inside a long description can be there by chance, so one word must be in the title or
+    the name of the service. One common word of many is not enough either.
+    """
     question = re.sub(ASKS, " ", question.lower())  # these say what someone wants, not what it is about
-    found = texts_of(db).search(question)
-    if not found:
-        return None
-    best = max((close for _, close in found[:5]), key=lambda close: close.covers)
-    return best if best.covers >= ENOUGH and len(best.words) >= min(2, len(words_of(question))) else None
+    titles = {(service, number): set(words_of(f"{service} {title}")) for service, number, title in
+              db.execute("SELECT service, number, title FROM pull_requests")}
+    asked = words_of(question)
+    return [close for close in texts_of(db).closest(question)
+            if close.covers >= ENOUGH and len(close.words) >= min(2, len(asked)) and titles[close.key] & set(asked)]
+
+
+def service_by_words(db, question):
+    """Without the model: the service whose name or description has a word that no other service has."""
+    asked = set(words_of(re.sub(ASKS, " ", question.lower())))
+    services = {service: set(words_of(f"{service} {does or ''}")) for service, does in db.execute("SELECT id, does FROM services")}
+    common = Counter(word for words in services.values() for word in words)
+    fits = {service: sum(common[word] == 1 for word in words & asked) for service, words in services.items()}
+    best = sorted(fits, key=fits.get, reverse=True)[:2]
+    return best[0] if best and fits[best[0]] and (len(best) == 1 or fits[best[0]] > fits[best[1]]) else None
 
 
 def correct(db, question, asked):
@@ -63,10 +78,14 @@ def correct(db, question, asked):
                or asked["kind"] == "attention" and not re.search(WORRY, text))
     if not unclear and asked["kind"] not in ("team", "explain"):
         return steps
-    if not (found := similar_change(db, question)):
+    if not (close := similar_changes(db, question)):
         return steps
+    found = close[0]
     service, number = found.key
-    if unclear or asked["service"] is None:
+    if (unclear or asked["service"] is None) and re.search(OWNER, text):
+        asked.update(kind="team", service=service)
+        steps.append(f"Compared the words with every change. They fit {service} best")
+    elif unclear or asked["service"] is None:
         asked.update(kind="similar", service=service, change=f"{service}#{number}")
         steps.append(f"Compared the words with every change. {service}#{number} is the closest")
     elif asked["service"] != service:

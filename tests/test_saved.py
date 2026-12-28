@@ -15,6 +15,7 @@ import saved  # noqa: E402
 
 from lore import model  # noqa: E402
 from lore.gaps import shown_reason  # noqa: E402
+from lore.pipeline import prepare  # noqa: E402
 
 
 class SavedAnswersTest(unittest.TestCase):
@@ -52,6 +53,14 @@ class SavedAnswersTest(unittest.TestCase):
             show = chat.Show(saved_answers=True)
         self.assertEqual(show.own_merge(), chat.NEEDS_MODEL)
         self.assertEqual(show.own_message("maya", "hello"), chat.NEEDS_MODEL)
+
+    def test_rules_read_a_new_question(self):
+        with patch("chat.watch"):
+            show = chat.Show(saved_answers=True)
+        self.addCleanup(show.close)
+        prepare(show.source)[0].close()
+        self.assertEqual(show.ask("customers get an empty file")["title"], "Dana Cohen")
+        self.assertEqual(show.ask("Write me a poem")["title"], "I cannot help with that")
 
     def test_the_file_holds_no_private_paths(self):
         text = saved.FILE.read_text(encoding="utf-8")
