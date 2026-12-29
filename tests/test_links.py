@@ -10,7 +10,7 @@ from pathlib import Path
 from lore.answers import connected_services
 from lore.changes import differences
 from lore.database import create
-from lore.links import all_links, find_links, needed_in, reached
+from lore.links import all_links, find_links, links_in_compose, needed_in, reached
 from tests.helpers import Repo
 
 sys.path.insert(0, str(Path(__file__).parent.parent / "company"))
@@ -24,22 +24,25 @@ PLACES = defaultdict(set, {"tools.py": {("mail-api", "tools.py")}, "same.py": {(
 
 class LineTest(unittest.TestCase):
     def needs(self, text, file="app.py", service="shop-api"):
-        return needed_in(service, file, text, SERVICES, PLACES)
+        return (needed_in(service, file, text, SERVICES, PLACES) or (None, None))[1]
 
     def test_an_address_of_another_service(self):
         for text in ('LOGIN = "http://login-api"', "url: https://login-api:8080/users", 'get(f"http://login-api/{who}")',
-                     "grpc://login-api.internal:50051"):
+                     "grpc://login-api.internal:50051", 'channel = grpc.insecure_channel("login-api:50051")',
+                     "LOGIN_HOST=login-api", "  host: login-api"):
             self.assertEqual(self.needs(text), "login-api", text)
 
     def test_what_only_looks_like_a_link(self):
         for text in ('"https://login-api.com/help"', '"https://docs.example.com"', "# see http://login-api", '"http://shop-api/me"',
-                     '"http://login-api-old/users"', '"login-api is great"', "config://docs"):
+                     '"http://login-api-old/users"', '"login-api is great"', "config://docs", '"docs: how to start"', '"login-api:latest"', "title = docs", "HOST = login-api.com"):
             self.assertIsNone(self.needs(text), text)
 
     def test_an_import_must_lead_to_one_service(self):
         self.assertEqual(self.needs("from tools import send"), "mail-api")
         self.assertIsNone(self.needs("import same"))  # two services have it
         self.assertIsNone(self.needs("import json"))
+        PLACES["money.proto"] = {("docs", "money.proto")}  # money_pb2 is made from it when the code is built
+        self.assertEqual(self.needs("import money_pb2_grpc"), "docs")
         self.assertIsNone(self.needs('#include "string.h"', "a.c"))
         # The path next to the file wins over a similar path somewhere else.
         self.assertEqual(self.needs('#include "models/models.h"', "a.cpp", "src"), "src-models")
@@ -59,8 +62,9 @@ class CompanyTest(unittest.TestCase):
         find_links(self.db, repos)
 
     def test_each_link_has_its_proof(self):
-        self.assertEqual(all_links(self.db)["shop-api", "login-api"],
-                         {"line": "shop-api/clients.py:1", "text": 'B = "http://login-api"', "times": 2})
+        self.assertEqual(all_links(self.db)[1], {
+            "service": "shop-api", "needs": "login-api", "kind": "call", "event": "", "line": "shop-api/clients.py:1",
+            "text": 'B = "http://login-api"', "times": 2})
 
     def test_what_may_stop_also_through_others(self):
         found = connected_services(self.db, "login-api")
@@ -69,7 +73,61 @@ class CompanyTest(unittest.TestCase):
         self.assertFalse(connected_services(self.db, "other-api")["found"])
 
     def test_a_circle_ends(self):
-        self.assertEqual(reached({("a", "b"): 1, ("b", "a"): 1}, "a"), {"b": ["a", "b"]})
+        self.assertEqual(reached([{"service": "a", "needs": "b"}, {"service": "b", "needs": "a"}], "a"), {"b": ["a", "b"]})
+
+
+class EventTest(unittest.TestCase):
+    def links(self, **code):
+        """code: {service: the text of its file}. Return {(who listens, to whom, event)}"""
+        with tempfile.TemporaryDirectory() as folder:
+            db = create(":memory:")
+            for name, text in code.items():
+                db.execute("INSERT INTO services VALUES (?, '', NULL)", (name,))
+                Repo(Path(folder) / name).commit("app.txt", text)
+            find_links(db, Path(folder))
+            found = {(link["service"], link["needs"], link["event"]) for link in all_links(db) if link["kind"] == "event"}
+            db.close()
+            return found
+
+    def test_libraries_of_different_languages(self):
+        for tells, hears in (
+                ('channel.basic_publish(exchange="", routing_key="order.paid", body=b)', 'channel.queue_bind("mail", "shop", "order.paid")'),
+                ('producer.send("order.paid", order)', 'consumer = KafkaConsumer("order.paid")'),
+                ('template.send("order.paid", order);', '@KafkaListener(topics = "order.paid")'),
+                ("await producer.send({\n  topic: 'order.paid',\n});", "await consumer.subscribe({\n  topics: ['order.paid'],\n})")):
+            self.assertEqual(self.links(shop=tells, mail=hears), {("mail", "shop", "order.paid")}, tells)
+
+    def test_an_event_that_is_saved_first_and_sent_later(self):
+        self.assertEqual(self.links(shop='save(order, event=("order.paid", order))', mail='listen({"order.paid": thank})'),
+                         {("mail", "shop", "order.paid")})
+        # Two services name it and none sends it, so nobody knows who does.
+        self.assertEqual(self.links(shop='X = "order.paid"', bank='X = "order.paid"', mail='listen({"order.paid": thank})'), set())
+
+    def test_what_is_not_an_event(self):
+        self.assertEqual(self.links(shop='send("order"); send("utf-8"); send("page.html")',
+                                    mail='listen("order"); listen("utf-8"); listen("page.html")'), set())
+        self.assertEqual(self.links(shop='# publish("order.paid")', mail='listen("order.paid")'), set())
+
+
+class ComposeTest(unittest.TestCase):
+    def test_settings_outside_the_folder_of_the_service(self):
+        found = links_in_compose("""
+services:
+  shop:
+    environment:
+      LOGIN: login:50051
+      BANK_URL: https://bank.example.com
+    depends_on: {mail: {condition: service_healthy}, queue: {condition: service_healthy}}
+  mail:
+    environment: ["LOGIN_HOST=login"]
+  queue: {image: rabbitmq}
+""", {"shop", "login", "mail"})
+        self.assertEqual([link[:4] for link in found],
+                         [("shop", "login", "call", 5), ("shop", "mail", "start", 3), ("mail", "login", "call", 9)])
+
+    def test_a_file_that_cannot_be_read(self):
+        for text in ("", "services: [", "services: none", "a: 1", "services:\n  shop: null"):
+            self.assertEqual(list(links_in_compose(text, {"shop"})), [])
 
 
 class NewsTest(unittest.TestCase):

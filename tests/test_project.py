@@ -174,6 +174,8 @@ class ProjectTest(unittest.TestCase):
         self.assertEqual(names, {"a-x-one": "a-x-one", "b-x-one": "b-x-one", "ggml-src-ggml-cuda": "ggml-cuda",
                                  "docs-backend": "docs-backend"})
         self.assertEqual(project.short_names({**folders, "c": "c/ggml-cuda"}, names)["ggml-src-ggml-cuda"], "ggml-cuda")
+        # The project calls this service "orders", and its other services use that name in their addresses.
+        self.assertEqual(project.short_names({"orders": "src/orders-api"}, {}), {"orders": "orders"})
 
     def test_slack_does_not_wait_for_the_model_to_read_the_code(self):
         source = self.company()

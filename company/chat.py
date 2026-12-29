@@ -39,7 +39,7 @@ import saved
 from demo import MESSAGE, build_company, merge_billing, merge_quiet_hours, set_who_works_here, write_in_slack
 
 from lore import model, slack
-from lore.answers import (KNOWS, STATUS, asked_for, connected_services, current_state, key_words, known_services, responsible_team, talked_about,
+from lore.answers import (HOW_LINKED, KNOWS, STATUS, asked_for, connected_services, current_state, key_words, known_services, responsible_team, talked_about,
                           who_asked, who_knows, who_to_ask, work_of)
 from lore.changes import recent
 from lore.collect import read_json
@@ -561,27 +561,42 @@ def about_people(db, source, service, words, named=False):
 
 
 def about_links(db, service, question):
-    """What stops when a service stops, whom to tell, and what it needs itself."""
+    """Who feels it when a service stops, whom to tell, and what it needs itself."""
     found = connected_services(db, service)
+    near, far, needs = found["needed_by"], found["may_also_be_affected"], found["needs"]
 
     def with_team(item):
         team = item["responsible_team"]
         return item["service"] + (f" ({the_team(db, team)})" if team else "")
-    near, far, needs = found["needed_by"], found["may_also_be_affected"], found["needs"]
-    lines = [*([f"Need it directly: {join(few(map(with_team, near)))}."] if near else []),
-             *([f"May be affected through others: {join(few(with_team(item) + ', through ' + join(item['through']) for item in far))}."]
-               if far else []),
-             f"{service} itself needs {join(few(item['service'] for item in needs))}." if needs else
-             f"I see no service that {service} itself needs."]
-    count = len(near) + len(far)
+
+    def names(items, kind, shown=with_team):
+        """The services with this kind of link, each once, and the events that it listens to."""
+        events = {}
+        for item in items:
+            if item["how"] == HOW_LINKED[kind]:
+                events.setdefault(shown(item), []).append(item.get("event"))
+        return join(few(name + (f", for {join(heard)}" if kind == "event" else "") for name, heard in events.items()))
+
+    def lines_for(items, texts, shown=with_team):
+        return [f"{text}: {names(items, kind, shown)}." for kind, text in texts.items() if names(items, kind, shown)]
+    affected = [*lines_for(near, {"call": "Call it, and cannot finish without it", "start": "Start only after it",
+                                  "event": "Listen to its events, and wait until it is back", "import": "Use its code"}),
+                *([f"May be affected through others: {join(few(with_team(item) + ', through ' + join(item['through']) for item in far))}."]
+                  if far else [])]
+    own = lines_for(needs, {"call": f"{service} calls", "start": f"{service} starts after",
+                            "event": f"{service} listens to events of", "import": f"{service} uses the code of"},
+                    lambda item: item["service"]) or [f"I see no service that {service} itself needs."]
     if re.search(questions.WHAT_IT_NEEDS, question.lower()):
-        title = f"{service} needs {len(needs) or 'no other'} service{'' if len(needs) == 1 else 's'}"
-        lines.insert(0, lines.pop())
-        near, needs = needs, near
+        count = len({item["service"] for item in needs})
+        title = f"{service} needs {count or 'no other'} service{'' if count == 1 else 's'}"
+        lines, first, then = [*own, *affected], needs, near
     else:
-        title = f"{count} service{'' if count == 1 else 's'} may stop with {service}" if count else f"No service needs {service}"
-    return {"title": title, "text": "I read this from the code. I cannot see links through a queue, so there can be more.",
-            "list": lines, "proof": [f"{item['seen_in']}: {item['code']}" for item in [*near, *needs][:MOST_NAMES]]}
+        count = len({item["service"] for item in [*near, *far]})
+        title = f"{count} service{'' if count == 1 else 's'} may be affected by {service}" if count else f"No service needs {service}"
+        lines, first, then = [*affected, *own], near, needs
+    return {"title": title, "text": "I read this from the code. A name that is put together while the program runs stays "
+                                    "hidden from me, so there can be more.",
+            "list": lines, "proof": [f"{item['seen_in']}: {item['code']}" for item in [*first, *then][:MOST_NAMES]]}
 
 
 def about_similar(db, change, question):

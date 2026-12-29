@@ -40,7 +40,8 @@ When you answer:
 - Do not suggest asking people who no longer work here, or who only cleaned up. From who_knows, do
   not suggest people who only approved.
 - connected_services shows links that are written in the code. "No link found" does not mean that there
-  is none, so say that.
+  is none, so say that. Look at "how": a service that calls another one fails with it, and a service that
+  only listens to its events goes on, and gets no new ones.
 - If may_be_out_of_date is there, say it first, with the date of what Lore knows.
 - If slack_may_be_out_of_date is there, say that newer Slack messages may be missing.
 - Mention the source, for example reports-api#2.

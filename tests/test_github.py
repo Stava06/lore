@@ -188,6 +188,15 @@ class ImportTest(unittest.TestCase):
             "SELECT title, person_id FROM commits WHERE service = 'web' ORDER BY rowid").fetchall(),
             [(github.OUTSIDE, None), ("Use it in the page (#2)", "ben")])
 
+    def test_the_first_commit_of_a_project_has_nothing_before_it(self):
+        with tempfile.TemporaryDirectory() as folder:
+            repo = Repo(Path(folder) / "new")
+            repo.commit("a.c", "1\n")
+            first = github.git(repo.path, "rev-parse", "HEAD").strip()
+            github.build(repo.path, [pull_request(1, "Start", "ann", "2026-01-01", first)], Path(folder) / "out")
+            repo.commit("a.c", "2\n")
+            self.assertEqual(github.before(repo.path, "HEAD"), "HEAD^")
+
     def test_nobody_is_said_to_have_left(self):
         self.assertEqual({person["id"] for person in self.people}, {"ann", "ben"})
         self.assertTrue(all(person["active"] for person in self.people))
