@@ -70,6 +70,10 @@ def short_names(folders, before):
     last = {area: folder.split("/")[-1].strip(".") for area, folder in folders.items()}
     names = dict(before)
     for area in sorted(folders.keys() - before.keys()):
+        # A name that the project itself chose stays, because its other services use it.
+        if area != folders[area].strip(".").replace("/", "-") and folders[area]:
+            names[area] = area
+            continue
         # "backend" alone says too little, but ggml-cuda is a name of its own.
         only = re.search(r"\w[-_]\w", last[area]) and list(last.values()).count(last[area]) == 1
         name = re.sub(r"[^a-z0-9]+", "-", (last[area] if only else area).lower()).strip("-")

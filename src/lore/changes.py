@@ -25,7 +25,7 @@ def snapshot(db, source):
         "access": [f"{found['person']}|{found['access']}" for found in left_with_access(db, source)],
         "reasons": {f"{service}#{number}": where for service, number, where in db.execute(
             "SELECT service, pr, source FROM reasons WHERE source IS NOT NULL")},
-        "links": [f"{service}|{needs}" for service, needs in all_links(db)],
+        "links": sorted({f"{link['service']}|{link['needs']}" for link in all_links(db)}),
         "documents": {found["title"]: found["why"] for found in outdated_documents(db, source)},
     }
 

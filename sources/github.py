@@ -23,6 +23,8 @@ import time
 from collections import defaultdict
 from pathlib import Path
 
+from declared import declared_services
+
 PAGE = 25           # commits in one request
 TRIES = 5           # for one request
 MOST_NEW = 40       # pages in one update
@@ -31,6 +33,7 @@ AREA_SHARE = 0.02   # a folder with this share of the pull requests is an area o
 MAX_TEXT = 3000     # characters of a description or an issue. The model can read only so much
 MAX_COMMENT = 1000
 TOP = "top-level-files"
+NOTHING = "4b825dc642cb6eb9a060e54bf8d69288fbee4904"  # what Git calls a folder without files
 OUTSIDE = "Changes outside the imported pull requests"
 
 QUERY = """
@@ -185,8 +188,11 @@ def clean(text, limit):
     return text if len(text) <= limit else text[:limit] + " [...]"
 
 
-def split_folders(files_by_pr, share=AREA_SHARE):
-    """Choose the areas from the folders and the number of pull requests, never from the owners."""
+def split_folders(files_by_pr, share=AREA_SHARE, services=()):
+    """Choose the areas from the folders and the number of pull requests, never from the owners.
+
+    services: folders that the project itself calls a service. Each is one area, however quiet or busy it is.
+    """
     enough = max(3, round(len(files_by_pr) * share))
     changed = defaultdict(set)
     for number, files in files_by_pr.items():
@@ -194,13 +200,14 @@ def split_folders(files_by_pr, share=AREA_SHARE):
             parts = file.split("/")[:-1]
             for depth in range(1, min(len(parts), DEEPEST) + 1):
                 changed["/".join(parts[:depth])].add(number)
-    return {folder for folder, numbers in changed.items() if "/" not in folder or len(numbers) >= enough}
+    return {folder for folder, numbers in changed.items() if ("/" not in folder or len(numbers) >= enough)
+            and not any(folder.startswith(f"{service}/") for service in services)} | set(services)
 
 
 def area_of(file, folders):
     """The deepest area that holds the file. An empty text means the files at the top."""
     parts = file.split("/")[:-1]
-    for depth in range(min(len(parts), DEEPEST), 0, -1):
+    for depth in range(len(parts), 0, -1):
         if "/".join(parts[:depth]) in folders:
             return "/".join(parts[:depth])
     return ""
@@ -208,6 +215,16 @@ def area_of(file, folders):
 
 def service_name(folder):
     return folder.strip(".").replace("/", "-") or TOP
+
+
+def name_areas(folders, known):
+    """{folder: name}. known: the names that the project or an earlier import gave."""
+    names = {folder: known.get(folder) or service_name(folder) for folder in {*folders, ""}}
+    taken = list(names.values())
+    names = {folder: name if taken.count(name) == 1 else service_name(folder) for folder, name in names.items()}
+    if len(set(names.values())) < len(names):
+        sys.exit("Two folders would get the same service name. This project needs another naming rule.")
+    return names
 
 
 def files_at(repo, commit):
@@ -249,6 +266,12 @@ def save_commit(repo, files, parent, title, login, day):
     return git(repo, "commit-tree", tree, *(["-p", parent] if parent else []), "-m", title, env=who).strip()
 
 
+def before(repo, commit):
+    """The commit before this one. The first commit of a project has none."""
+    first = "\nparent " not in git(repo, "cat-file", "-p", commit).split("\n\n")[0]
+    return NOTHING if first else f"{commit}^"
+
+
 def split_history(repo, pull_requests, folders):
     """Give every area its own history. Return ({area: last commit}, {number: changed areas}).
 
@@ -266,7 +289,7 @@ def split_history(repo, pull_requests, folders):
         return changed
 
     for pr in pull_requests:  # oldest first
-        move_to(pr["commit"] + "^", OUTSIDE, "nobody", pr["mergedAt"])
+        move_to(before(repo, pr["commit"]), OUTSIDE, "nobody", pr["mergedAt"])
         areas[pr["number"]] = move_to(pr["commit"], commit_title(pr), pr["author"]["login"], pr["mergedAt"])
     return last, areas
 
@@ -302,15 +325,15 @@ def ticket_of(pr):
         "title": clean(issue["title"], 200), "description": clean(issue["body"], MAX_TEXT)}
 
 
-def pull_request_records(pull_requests, areas, folders):
+def pull_request_records(pull_requests, areas, names):
     """One record for every area that a pull request changed."""
     records = []
     for pr in pull_requests:
         ticket = ticket_of(pr)
         for area in sorted(areas[pr["number"]]):
-            approved, comments = reviews_in(pr, area, folders)
+            approved, comments = reviews_in(pr, area, names)
             records.append({
-                "service": service_name(area), "number": pr["number"], "date": pr["mergedAt"][:10],
+                "service": names[area], "number": pr["number"], "date": pr["mergedAt"][:10],
                 "author": pr["author"]["login"], "title": clean(pr["title"], 200),
                 "description": clean(pr["body"], MAX_TEXT), "ticket": ticket and ticket["id"],
                 "approved_by": approved, "reviews": comments})
@@ -336,8 +359,8 @@ def write_json(file, data):
     file.write_text(json.dumps(data, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
-def write_sources(lore, pull_requests, areas, folders):
-    records = pull_request_records(pull_requests, areas, folders)
+def write_sources(lore, pull_requests, areas, names):
+    records = pull_request_records(pull_requests, areas, names)
     people = people_records(records)
     known = {person["id"] for person in people}
     tickets = {ticket["id"]: ticket for ticket in map(ticket_of, pull_requests) if ticket}
@@ -349,7 +372,7 @@ def write_sources(lore, pull_requests, areas, folders):
     write_json(lore / "tickets.json", list(tickets.values()))
     write_json(lore / "hr.json", people)
     write_json(lore / "services.json", [
-        {"id": service_name(area), "does": f"The files in {area}/" if area else "The files at the top",
+        {"id": names[area], "does": f"The files in {area}/" if area else "The files at the top",
          "registered_owner": None} for area in changed])
     write_json(lore / "slack.json", [])
     write_json(lore / "documents.json", [])
@@ -357,11 +380,11 @@ def write_sources(lore, pull_requests, areas, folders):
     return changed, records, people
 
 
-def copy_repos(repo, lore, last, changed):
+def copy_repos(repo, lore, last, changed, names):
     """Copy only the filtered history, so that nothing hidden is left in what Lore reads."""
     shutil.rmtree(lore / "repos", ignore_errors=True)
     for area in changed:
-        target = lore / "repos" / service_name(area)
+        target = lore / "repos" / names[area]
         target.mkdir(parents=True)
         git(target, "init", "--quiet", "--initial-branch=main")
         git(repo, "update-ref", "refs/copy/now", last[area])
@@ -372,24 +395,26 @@ def copy_repos(repo, lore, last, changed):
 def build(repo, pull_requests, into, areas_before=None):
     """Write everything that Lore reads. Pull requests are oldest first.
 
-    areas_before: the folders of an earlier import. They stay areas, so that an update does not move code between them.
+    areas_before: {name: folder} of an earlier import. They stay, so that an update does not move or rename code.
     """
     files = {pr["number"]: [file for file in git(
-        repo, "diff-tree", "-r", "-z", "--no-renames", "--name-only", pr["commit"] + "^", pr["commit"],
+        repo, "diff-tree", "-r", "-z", "--no-renames", "--name-only", before(repo, pr["commit"]), pr["commit"],
     ).split("\0") if file and not ANSWER_FILE.search(file)] for pr in pull_requests}
-    folders = split_folders(files)
-    if areas_before is not None:
-        folders = areas_before | {folder for folder in folders if "/" not in folder}
-    names = [service_name(folder) for folder in folders]
-    if len(set(names)) < len(names):
-        sys.exit("Two folders would get the same service name. This project needs another naming rule.")
+    newest = pull_requests[-1]["commit"]
+    if areas_before is None:
+        known = declared_services(files_at(repo, newest), lambda file: git(repo, "show", f"{newest}:{file}"))
+        folders = split_folders(files, services=known)
+    else:
+        known = {folder: name for name, folder in areas_before.items()}
+        folders = {*known, *(folder for folder in split_folders(files) if "/" not in folder)}
+    names = name_areas(folders, known)
 
     lore = into / "lore"
     lore.mkdir(parents=True, exist_ok=True)
     last, areas = split_history(repo, pull_requests, folders)
-    changed, records, people = write_sources(lore, pull_requests, areas, folders)
-    copy_repos(repo, lore, last, changed)
-    write_json(into / "areas.json", {service_name(area): area for area in changed})
+    changed, records, people = write_sources(lore, pull_requests, areas, names)
+    copy_repos(repo, lore, last, changed, names)
+    write_json(into / "areas.json", {names[area]: area for area in changed})
     return changed, records, people
 
 
@@ -415,7 +440,7 @@ def main():
     if args.update:
         if not areas_file.exists():
             sys.exit("This project was not imported yet. Run it once without --update.")
-        areas_before = set(json.loads(areas_file.read_text(encoding="utf-8")).values()) - {""}
+        areas_before = json.loads(areas_file.read_text(encoding="utf-8"))
         print(f"{download_new(owner, name, downloads)} new commits", flush=True)
     else:
         download(owner, name, args.prs, downloads / "pages")

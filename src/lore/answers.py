@@ -353,6 +353,14 @@ def responsible_team(db, about, model_ready=True, other_words=()):
     return {"found": True, "services": results, "not_known": note(missing, model_ready)}
 
 
+HOW_LINKED = {
+    "call": "Calls it, and fails or waits when it is down",
+    "start": "Must start after it",
+    "import": "Uses its code, so a change there can break it",
+    "event": "Listens to its events. When it is down, no new events come, and the rest goes on",
+}
+
+
 def connected_services(db, about):
     """What a service needs, and everything that may stop when it stops, with the code that shows it."""
     services = [service for service, in db.execute("SELECT id FROM services ORDER BY LENGTH(id) DESC, id")]
@@ -363,17 +371,18 @@ def connected_services(db, about):
     links, teams = all_links(db), dict(db.execute("SELECT service, team FROM ownership"))
 
     def shown(name, link):
-        return {"service": name, "responsible_team": teams.get(name), "seen_in": link["line"], "code": link["text"],
-                "lines_like_this": link["times"]}
+        return {"service": name, "responsible_team": teams.get(name), "how": HOW_LINKED[link["kind"]],
+                **({"event": link["event"]} if link["event"] else {}),
+                "seen_in": link["line"], "code": link["text"], "lines_like_this": link["times"]}
     ways = reached(links, service)
     return {
         "found": True, "service": service, "responsible_team": teams.get(service),
-        "needs": [shown(needs, link) for (who, needs), link in links.items() if who == service],
-        "needed_by": [shown(who, link) for (who, needs), link in links.items() if needs == service],
+        "needs": [shown(link["needs"], link) for link in links if link["service"] == service],
+        "needed_by": [shown(link["service"], link) for link in links if link["needs"] == service],
         "may_also_be_affected": [{"service": name, "responsible_team": teams.get(name), "through": way[1:-1]}
                                  for name, way in ways.items() if len(way) > 2],
-        "not_known": ["Lore sees addresses and imports in the newest merged code. It does not see messages in a queue, "
-                      "or addresses that are put together while the program runs, so there can be more links."],
+        "not_known": ["Lore reads addresses, imports and names of events in the newest merged code and in Compose files. "
+                      "It does not see names that are put together while the program runs, so there can be more links."],
     }
 
 

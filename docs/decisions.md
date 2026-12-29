@@ -388,5 +388,25 @@ Number 15 left this open: is search by meaning needed? In 118 questions from a r
 - **The real project corrected the rules.** The first version took `github.com` for a folder called `github`, and the system file `string.h` for one of the project. The invented company has neither. After the stricter rules 66 links were left. I read one line of each, and all of them were real imports. How many links are missed was not measured
 - **What Lore cannot see:** a message queue, and an address that is put together while the program runs. Every answer says so
 - **A folder that was not imported has no links.** The import of a GitHub project keeps only folders that its pull requests changed, so links to a quiet folder are missing
-- **It does not yet fit every system.** In a made-up repository with its services in `services/<name>`, Lore saw none of seven usual links: `http://payments` does not match a service that the import calls `services-payments`, the import makes `services-payments-app` a service too, and a queue, gRPC and `depends_on` are not read at all. The company here was written by the same people as the rules, so it could not show this
+- **It did not fit every system** (number 42 changed this). In a made-up repository with its services in `services/<name>`, Lore saw none of seven usual links: `http://payments` does not match a service that the import calls `services-payments`, the import makes `services-payments-app` a service too, and a queue, gRPC and `depends_on` are not read at all. The company here was written by the same people as the rules, so it could not show this
 - **A new link is news**, like a new responsible team: "chat-api needs billing-api now"
+
+## 42. The project says what its services are
+Lore should fit systems that it was not written for, so it was tried on a separate one: corner-shop, five small services with HTTP, gRPC and a queue. The right answers were written before its code, and Lore never sees them. An unchanged Lore found **0 of 8** links between the services and 3 of 6 uses of shared code. It also took two services for one.
+
+- **Services come from Compose files and Dockerfiles.** Before, a folder became a service only when enough pull requests changed it. That still decides everywhere else, so a project that declares nothing, such as llama.cpp, is split as before
+- **A service keeps the name that the project gave it,** because that is the name in the addresses of the others
+- **Addresses in Compose files count,** also without `http://`, which is how gRPC is reached. The file is outside the folder of the service, so the proof can be too
+- **Events:** one service names an event in a call that sends, another in a call that listens. When nobody sends it in a call, and only one other service in the company names it, it comes from there. When two do, Lore says nothing
+- **A call and an event are different links.** When payments is down, orders fails. When orders is down, notifications goes on and only gets nothing new. The answer says which one it is
+
+| | Before | After |
+|---|---|---|
+| Links between services, with the right kind and event | 0 of 8 | 8 of 8 |
+| Uses of shared code | 3 of 6 | 6 of 6 |
+| Links that are wrong | 1, of the two services taken for one | 0 |
+| Links in llama.cpp | 66 | the same 66 |
+
+**This is not an independent result.** The rules were written after seeing what was missed, by the same author as the shop. A public system that neither has seen is the next test.
+
+**Not covered:** Kubernetes and Terraform files, `.env` files that Compose loads, events with a name of one word, and event names in constants or settings. Reading llama.cpp for the first time takes 6 seconds, and 1.5 seconds when little changed.

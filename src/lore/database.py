@@ -76,8 +76,9 @@ CREATE TABLE setting_changes (
 CREATE TABLE links (
     service TEXT,
     needs TEXT,
-    file TEXT,
-    line INTEGER,
+    kind TEXT,        -- call, start, import or event, see links.py
+    event TEXT,       -- the name of the event, or empty
+    line TEXT,        -- for example orders/app/main.py:12. A Compose file can be outside the service
     text TEXT,
     times INTEGER     -- how many lines need it
 );

@@ -36,7 +36,8 @@ def git(repo, *args):
     # Without the ceiling, a folder that lost its history would get answers from the project around it.
     result = subprocess.run(["git", *args], cwd=repo, capture_output=True, text=True,
                             env={**os.environ, "GIT_CEILING_DIRECTORIES": str(repo.resolve().parent)})
-    if result.returncode != 0:
+    found_nothing = args[0] == "grep" and result.returncode == 1 and not result.stderr
+    if result.returncode != 0 and not found_nothing:
         return None
     if key:
         memory.execute("INSERT INTO git_answers VALUES (?, ?, ?)", (*key, result.stdout))

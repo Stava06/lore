@@ -25,7 +25,7 @@ uv run python sources/github.py owner/name --prs 500 --into build-github
 
 It needs `gh`, signed in. It only reads from GitHub. Every page is saved, so a second run downloads nothing again, and an interrupted one continues. No code of the project is checked out or run.
 
-- **A folder is a service.** Every top-level folder is an area. A subfolder, up to three levels deep, is an area of its own when at least 2% of the pull requests changed it. The areas come from the work, never from the list of owners
+- **A folder is a service.** Every top-level folder is an area. A subfolder, up to three levels deep, is an area of its own when at least 2% of the pull requests changed it. The areas come from the work, never from the list of owners. If the project has Compose files or Dockerfiles, the services in them are areas too, with the names that the project gave them
 - **One pull request can be in several areas.** Each area gets its own small Git history with only its files. A pull request that changes three areas is one commit in each. A comment on a file counts only in the area of that file, and a general comment or an approval counts in all of them
 - **People are GitHub logins.** There are no real email addresses. Bots are left out
 - **Nobody "left".** GitHub does not say who works on a project today. The list holds whoever took part in the imported period, all of them active. Someone quiet is simply not in it
