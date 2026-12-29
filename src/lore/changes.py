@@ -2,6 +2,7 @@
 
 from collections import defaultdict
 
+from lore.links import all_links
 from lore.overview import knowledge_at_risk, left_with_access, outdated_documents
 from lore.personal import said_about_themselves, without_a_person
 
@@ -24,6 +25,7 @@ def snapshot(db, source):
         "access": [f"{found['person']}|{found['access']}" for found in left_with_access(db, source)],
         "reasons": {f"{service}#{number}": where for service, number, where in db.execute(
             "SELECT service, pr, source FROM reasons WHERE source IS NOT NULL")},
+        "links": [f"{service}|{needs}" for service, needs in all_links(db)],
         "documents": {found["title"]: found["why"] for found in outdated_documents(db, source)},
     }
 
@@ -73,6 +75,11 @@ def differences(before, after):
     at_risk = {*after["alone"], *after["nobody"]}
     for file in sorted({*before["alone"], *before["nobody"]} - at_risk):
         found.append(f"{file}: no longer depends on one person")
+
+    # A snapshot from before Lore knew links has none, and that is not news.
+    for now, old, says_ in ((after, before, "needs"), (before, after, "no longer needs")):
+        for key in sorted(set(now.get("links", [])) - set(old.get("links", []))) if "links" in before else ():
+            found.append(f"{key.split('|')[0]}: {says_} {key.split('|')[1]}")
 
     for key in sorted(set(after["access"]) - set(before["access"])):
         person, role = key.split("|")

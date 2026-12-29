@@ -39,6 +39,8 @@ When you answer:
   may not know the details, so say that.
 - Do not suggest asking people who no longer work here, or who only cleaned up. From who_knows, do
   not suggest people who only approved.
+- connected_services shows links that are written in the code. "No link found" does not mean that there
+  is none, so say that.
 - If may_be_out_of_date is there, say it first, with the date of what Lore knows.
 - If slack_may_be_out_of_date is there, say that newer Slack messages may be missing.
 - Mention the source, for example reports-api#2.
@@ -111,6 +113,15 @@ def create_server(source: Path) -> MCPServer:
         other_words: what people may have written instead, for example ["sign in", "authentication"] for "login".
         """
         return answer(lambda db, ready: answers.responsible_team(db, about, ready, other_words))
+
+    @server.tool(annotations=READ_ONLY)
+    def connected_services(service: str) -> dict[str, Any]:
+        """See what a service needs, which services need it, and what may stop when it stops, with
+        the line of code that shows each link and the team to tell. Use it before a risky change.
+
+        service: a name such as "billing-api".
+        """
+        return answer(lambda db, ready: answers.connected_services(db, service))
 
     @server.tool(annotations=READ_ONLY)
     def current_state() -> dict[str, Any]:

@@ -17,6 +17,11 @@ OWNER = r"\b(own|owns|owner|owners|owned|responsible)\b"
 NEWS = r"\b(chang\w*|lately|latest|recent\w*|new|news|today|yesterday|week|month|merged?|happened|happening)\b"
 WORRY = r"\b((needs?|pay|our|my) .{0,20}attention|risks?|risky|worr\w+|care|dangers?|dangerous|urgent|important|priorit\w+|records?)\b"
 ASKS = r"\b(ask|contact|explains?|helps?|knows?|person|please|responsible|review|speak|talk|teams?|tell|understands?|understood)\b"
+LINKS = (r"\b(depend\w*|rel(y|ies)|breaks?|stops? working|affect\w*|impact\w*|connect(s|ed|ions?)|upstream|downstream)\b"
+         r"|\b(which|what|who|anything|anyone) (other |else )?(services? )?(uses?|calls?|needs?)\b|\bdo(es)? .+ (call|need|use)\b"
+         r"|תלוי|מושפע|יושפע|ייפול|יפסיק לעבוד")
+WHAT_IT_NEEDS = r"\bwhat (else )?(do|does)\b"
+ABOUT_PEOPLE = r"\b(talk|ask|contact|explain|help|knows?|understands?|fix|fixes|responsible|team|why)\b"
 MOVED = r"\b(moved?|moving|migrat\w+|switched)\b"
 WHO_DID = r"^\W*who (else )?(added|built|changed|created|designed|did|fixed|made|wrote|worked)\b"
 BEFORE_NOW = {"introduced": "built it", "extended": "added to it", "fixed": "fixed it",
@@ -63,6 +68,10 @@ def correct(db, question, asked):
     if kind := not asked["system"] and not asked["person"] and asks_about_everyone(question):
         asked.update(kind=kind, service=None, change=None)
         return [f"The words ask about {'people who left' if kind == 'left' else 'all documents'}"]
+    if asked["service"] and not asked["system"] and not asked["person"] and re.search(LINKS, text) \
+            and not re.search(ABOUT_PEOPLE, text):
+        asked.update(kind="links", change=None)
+        return ["The words ask which services need each other"]
     if (asked["kind"] == "state" or re.search(MOVED, text)) and re.search(MANY, text) and not asked["named"]:
         asked.update(kind="state", service=None, change=None)
         return ["The question is about every service"]

@@ -379,3 +379,14 @@ Number 15 left this open: is search by meaning needed? In 118 questions from a r
 - **Lore says what is missing.** "Not found: spreadsheet" is more useful than "this may be about something else"
 
 **The chat corrects its model with rules.** The model picks a kind and a service for each question, and was often wrong when someone only described a problem. Now code compares the words with every change. "Customers get an empty file" leads to the person who fixed exactly that. A word must be in the title or the name of the service, because in a real project a long description has almost every word.
+
+## 41. Links between services come from code, not from a model
+"If identity-api is down, what else breaks?" got the team of identity-api as an answer. It sounded sure, and it was about something else. Lore now reads which service needs which, and answers with the line of code that shows it.
+
+- **Only two things count:** the address of another service, and an import of a file that only one other service has. When two services have the file, Lore says nothing
+- **Why not RAG:** it returns a few similar passages, and can miss a link without anyone noticing. Reading every line of the newest code takes 2 seconds for llama.cpp
+- **The real project corrected the rules.** The first version took `github.com` for a folder called `github`, and the system file `string.h` for one of the project. The invented company has neither. After the stricter rules 66 links were left. I read one line of each, and all of them were real imports. How many links are missed was not measured
+- **What Lore cannot see:** a message queue, and an address that is put together while the program runs. Every answer says so
+- **A folder that was not imported has no links.** The import of a GitHub project keeps only folders that its pull requests changed, so links to a quiet folder are missing
+- **It does not yet fit every system.** In a made-up repository with its services in `services/<name>`, Lore saw none of seven usual links: `http://payments` does not match a service that the import calls `services-payments`, the import makes `services-payments-app` a service too, and a queue, gRPC and `depends_on` are not read at all. The company here was written by the same people as the rules, so it could not show this
+- **A new link is news**, like a new responsible team: "chat-api needs billing-api now"
