@@ -60,3 +60,18 @@ final:
 - {ask: "who is responsible for the printer", expect: nothing}
 - {ask: "למה הוסיפו עמודת מטבע?", expect: [[Billing needs the currency]]}
 - {ask: "מי עזב את החברה?", expect: [[Amir Katz], [Lior Mizrahi]]}
+
+# About which service needs which. Written before Lore knew any of it.
+links:
+- {ask: "If identity-api is down, what else breaks?", expect: [[chat-api], [dashboard-api]]}
+- {ask: "Which services depend on organizations-api?", expect: [[notifications-api], [reports-api], [billing-api]]}
+- {ask: "What does chat-api need in order to work?", expect: [[identity-api], [notifications-api]]}
+- {ask: "what will be affected if I change billing-api", expect: [[reports-api], [dashboard-api]]}
+- {ask: "who uses payments-api", expect: [[billing-api]]}
+- {ask: "does anything depend on chat-api?", expect: [["No service", "no service"]]}
+- {ask: "What does dashboard-api call?", expect: [[identity-api], [reports-api]]}
+- {ask: "what breaks when the login is down?", expect: [[chat-api], [dashboard-api]]}
+- {ask: "identity-api is down, who should I talk to?", expect: [[Maya, Identity]]}
+- {ask: "Who can explain chat-api?", expect: [[Maya]]}
+- {ask: "What does billing-api depend on?", expect: [[organizations-api], [payments-api]]}
+- {ask: "מה יפסיק לעבוד אם organizations-api ייפול?", expect: [[notifications-api], [reports-api], [billing-api]]}

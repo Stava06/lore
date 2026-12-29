@@ -16,6 +16,7 @@ DROP TABLE IF EXISTS personal;
 DROP TABLE IF EXISTS reasons;
 DROP TABLE IF EXISTS files_today;
 DROP TABLE IF EXISTS settings_today;
+DROP TABLE IF EXISTS links;
 DROP TABLE IF EXISTS collected;
 
 CREATE TABLE people (
@@ -69,6 +70,16 @@ CREATE TABLE setting_changes (
     key TEXT,
     old_value TEXT,
     new_value TEXT
+);
+
+-- Which service needs which, with one line of code that proves it.
+CREATE TABLE links (
+    service TEXT,
+    needs TEXT,
+    file TEXT,
+    line INTEGER,
+    text TEXT,
+    times INTEGER     -- how many lines need it
 );
 
 -- What the newest merged code looks like, so that an answer does not need Git.

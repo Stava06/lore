@@ -144,6 +144,7 @@ After that `lore watch` and the MCP server read Slack again every 10 minutes. A 
 | Tool | What it answers |
 |---|---|
 | `who_to_ask` | Who to ask about these files, or who should review a change of them |
+| `connected_services` | What a service needs, and what may stop when it stops, with the line of code |
 | `who_knows` | Who can explain this, and who has access |
 | `who_is` | Who a person is, what they understand, asked for and changed lately, and who is in a team |
 | `responsible_team` | Which team is responsible, and how we know |

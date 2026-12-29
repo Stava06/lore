@@ -39,7 +39,7 @@ import saved
 from demo import MESSAGE, build_company, merge_billing, merge_quiet_hours, set_who_works_here, write_in_slack
 
 from lore import model, slack
-from lore.answers import (KNOWS, STATUS, asked_for, current_state, key_words, known_services, responsible_team, talked_about,
+from lore.answers import (KNOWS, STATUS, asked_for, connected_services, current_state, key_words, known_services, responsible_team, talked_about,
                           who_asked, who_knows, who_to_ask, work_of)
 from lore.changes import recent
 from lore.collect import read_json
@@ -126,7 +126,7 @@ SUBJECTS = ("service", "system", "person", "team", "change")
 ASKS = {"team": "who is responsible", "explain": "who can explain it", "why": "the reason for a change",
         "changes": "what is new", "attention": "what needs care", "state": "which system is used",
         "about": "what it is", "access": "who may enter", "person": "a person", "members": "a team",
-        "similar": "something that a change describes", "left": "people who left", "documents": "the documents",
+        "links": "which services need each other", "similar": "something that a change describes", "left": "people who left", "documents": "the documents",
         "other": "nothing that Lore knows about"}
 
 
@@ -239,6 +239,7 @@ def route(db, question, before=None):
              "service": found["service"] if found["service"] in services else None,
              "change": found["change"] if found["change"] in changes else None,
              "words": found["words"], "system": names["system"], "person": None, "team": None}
+    asked["service"] = names["service"] or asked["service"]  # a name in the question is never overruled
     steps = [("code", f"Found the name {name} in the question") for name in names.values() if name]
 
     if names["system"]:
@@ -271,7 +272,8 @@ def route(db, question, before=None):
     asked["latest"] = bool(re.search(CHANGES, question.lower())) and not re.search(r"\b(left|leav)", question.lower())
     asked["steps"], asked["named"] = steps, bool(asked["service"] and asked["service"] == names["service"])
     if subject == {field: asked[field] for field in SUBJECTS}:  # it does not continue from the one before
-        steps += [("code", did) for did in questions.correct(db, question if question.isascii() else found["words"], asked)]
+        steps += [("code", did) for did in questions.correct(
+            db, question if question.isascii() else f"{found['words']} {question}", asked)]
     return asked
 
 
@@ -558,6 +560,30 @@ def about_people(db, source, service, words, named=False):
     return answer
 
 
+def about_links(db, service, question):
+    """What stops when a service stops, whom to tell, and what it needs itself."""
+    found = connected_services(db, service)
+
+    def with_team(item):
+        team = item["responsible_team"]
+        return item["service"] + (f" ({the_team(db, team)})" if team else "")
+    near, far, needs = found["needed_by"], found["may_also_be_affected"], found["needs"]
+    lines = [*([f"Need it directly: {join(few(map(with_team, near)))}."] if near else []),
+             *([f"May be affected through others: {join(few(with_team(item) + ', through ' + join(item['through']) for item in far))}."]
+               if far else []),
+             f"{service} itself needs {join(few(item['service'] for item in needs))}." if needs else
+             f"I see no service that {service} itself needs."]
+    count = len(near) + len(far)
+    if re.search(questions.WHAT_IT_NEEDS, question.lower()):
+        title = f"{service} needs {len(needs) or 'no other'} service{'' if len(needs) == 1 else 's'}"
+        lines.insert(0, lines.pop())
+        near, needs = needs, near
+    else:
+        title = f"{count} service{'' if count == 1 else 's'} may stop with {service}" if count else f"No service needs {service}"
+    return {"title": title, "text": "I read this from the code. I cannot see links through a queue, so there can be more.",
+            "list": lines, "proof": [f"{item['seen_in']}: {item['code']}" for item in [*near, *needs][:MOST_NAMES]]}
+
+
 def about_similar(db, change, question):
     """The question describes something that a change was about. Whoever did it can help."""
     service, number = change.split("#")
@@ -645,6 +671,8 @@ def plain(db, text):
     if match := re.fullmatch(r"(.+): nobody else in the (.+) team has worked on it(?:, so (.+) should choose someone)?", text):
         return f"No one else in the {match[2]} team has worked on {match[1]}." + (
             f" {match[3]} should choose who takes care of it." if match[3] else "")
+    if match := re.fullmatch(r"(.+): (needs|no longer needs) (.+)", text):
+        return f"{match[1]} {match[2]} {match[3]}{' now' if match[2] == 'needs' else ''}."
     if match := re.fullmatch(r"(.+): moved \((.+)\)", text):
         return f"{match[1]} has moved: {match[2]}."
     return text
@@ -682,6 +710,9 @@ def sources_of(db, text):
     if match := re.fullmatch(r"(.+): nobody else in the (.+) team has worked on it.*", text):
         return [f"HR list: {join(sorted(name for name, in db.execute('SELECT name FROM people WHERE active = 1 AND team = ?', (match[2],))))} "
                 f"in the {match[2]} team.", f"Checked the pull requests of {match[1]}."]
+    if match := re.fullmatch(r"(.+): needs (.+)", text):
+        link = connected_services(db, match[1])
+        return [f"{item['seen_in']}: {item['code']}" for item in link.get("needs", []) if item["service"] == match[2]]
     if match := re.fullmatch(r"(.+): moved \(.+\)", text):
         return [f"Checked in the latest code of {match[1]}."]
     if match := re.fullmatch(r"(.+)#(\d+): found why it was done, in (.+)", text):
@@ -894,6 +925,8 @@ def write(db, source, asked, question=""):
         return about_service(db, source, service, words)
     if kind == "similar":
         return about_similar(db, asked["change"], question)
+    if kind == "links":
+        return about_links(db, service, question)
     if kind == "left":
         return questions.about_left(db, source, join)
     if kind == "documents":

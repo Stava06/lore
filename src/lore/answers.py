@@ -8,6 +8,7 @@ from lore.collect import read_json
 from lore.conversations import about_the_words, around_the_change, show
 from lore.corrections import what_people_said
 from lore.gaps import shown_reason
+from lore.links import all_links, reached
 from lore.overview import knowledge_at_risk, says
 from lore.ownership import active_teams
 from lore.personal import said_about_themselves, stepped_back
@@ -350,6 +351,30 @@ def responsible_team(db, about, model_ready=True, other_words=()):
             "manager_to_ask": names.get(ask),
         })
     return {"found": True, "services": results, "not_known": note(missing, model_ready)}
+
+
+def connected_services(db, about):
+    """What a service needs, and everything that may stop when it stops, with the code that shows it."""
+    services = [service for service, in db.execute("SELECT id FROM services ORDER BY LENGTH(id) DESC, id")]
+    service = next((name for name in services if says(about.lower(), name.lower())), None) or next(
+        (name for name in services if says(about.lower(), name.removesuffix("-api").lower())), None)
+    if service is None:
+        return {"found": False, "not_known": [f"Lore knows no service called {about}."]}
+    links, teams = all_links(db), dict(db.execute("SELECT service, team FROM ownership"))
+
+    def shown(name, link):
+        return {"service": name, "responsible_team": teams.get(name), "seen_in": link["line"], "code": link["text"],
+                "lines_like_this": link["times"]}
+    ways = reached(links, service)
+    return {
+        "found": True, "service": service, "responsible_team": teams.get(service),
+        "needs": [shown(needs, link) for (who, needs), link in links.items() if who == service],
+        "needed_by": [shown(who, link) for (who, needs), link in links.items() if needs == service],
+        "may_also_be_affected": [{"service": name, "responsible_team": teams.get(name), "through": way[1:-1]}
+                                 for name, way in ways.items() if len(way) > 2],
+        "not_known": ["Lore sees addresses and imports in the newest merged code. It does not see messages in a queue, "
+                      "or addresses that are put together while the program runs, so there can be more links."],
+    }
 
 
 def current_state(db, source):

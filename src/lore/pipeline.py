@@ -17,6 +17,7 @@ from lore.collect import collect, read_json
 from lore.database import create
 from lore.detect import detect_topics
 from lore.gaps import fill_gaps, use_what_people_told
+from lore.links import find_links
 from lore.ownership import decide_all
 from lore.personal import read_personal
 from lore.repos import merged, remember_commits
@@ -175,6 +176,7 @@ def analyze(db, source):
     detect_topics(db, source)
     remember_today(db, source / "repos")
     check_all(db, source / "repos")
+    find_links(db, source / "repos")
     classify_all(db, source)
     later = []
     model_ready = (understand_all(db, source, later=later) and read_statements(db, source)

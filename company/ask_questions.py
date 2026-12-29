@@ -2,6 +2,7 @@
 
     uv run python company/ask_questions.py            # the questions used to improve the chat
     uv run python company/ask_questions.py --final    # questions that were kept apart
+    uv run python company/ask_questions.py --links    # which service needs which
     (add --no-model to see what rules understand alone)
 
 The questions and the words that a right answer needs are in questions_people_ask.yaml.
@@ -33,7 +34,8 @@ def is_right(answer, expect):
 
 
 def main():
-    questions = yaml.safe_load(QUESTIONS.read_text(encoding="utf-8"))["final" if "--final" in sys.argv else "development"]
+    questions = yaml.safe_load(QUESTIONS.read_text(encoding="utf-8"))[
+        next((group for group in ("final", "links") if f"--{group}" in sys.argv), "development")]
     route = chat.route_by_names if "--no-model" in sys.argv else chat.route
     with tempfile.TemporaryDirectory() as folder:
         source = build_company(folder)

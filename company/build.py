@@ -80,6 +80,15 @@ def commit(repo, files, message, name, email, date):
     )
 
 
+def calls_to(needs):
+    """The code that calls other services. It is there from the first version."""
+    names = {need["service"]: need["service"].removesuffix("-api").upper() for need in needs}
+    return "from http_client import get\n\n" + "".join(
+        f'{name} = "http://{service}"\n' for service, name in names.items()) + "".join(
+        f'\n\ndef {need["ask"]}(customer):\n    return get(f"{{{names[need["service"]]}}}{need["path"]}/{{customer}}")\n'
+        for need in needs)
+
+
 def build_repo(service, pull_requests, people, config="auth: legacy-auth\n"):
     repo = REPOS / service["id"]
     repo.mkdir(parents=True)
@@ -87,6 +96,8 @@ def build_repo(service, pull_requests, people, config="auth: legacy-auth\n"):
 
     creator = people[service["created"]["by"]]
     first_files = {"README.md": f"{service['does']}\n", "config.yaml": config}
+    if service.get("needs"):
+        first_files["clients.py"] = calls_to(service["needs"])
     commit(repo, first_files, "Initial version",
            creator["name"], creator["email"], service["created"]["date"])
 

@@ -6,6 +6,7 @@
 # owner:            the correct answer.
 # auth:             which login system the code uses today.
 # created:          who made the first version, and when.
+# needs:            the services that its code calls, and what it asks them for.
 
 - id: identity-api
   created: { by: maya, date: 2024-03-10 }
@@ -28,6 +29,9 @@
   registered_owner: Conversations
   owner: Conversations
   auth: keycloak
+  needs:
+    - { service: identity-api, ask: who_is_signed_in, path: /sessions }
+    - { service: notifications-api, ask: tell_the_customer, path: /messages }
 
 - id: notifications-api
   created: { by: dana, date: 2024-06-11 }
@@ -35,6 +39,8 @@
   registered_owner: Conversations
   owner: Conversations
   auth: keycloak
+  needs:
+    - { service: organizations-api, ask: organization_of, path: /organizations }
 
 - id: dashboard-api
   created: { by: amir, date: 2025-07-08 }
@@ -42,6 +48,9 @@
   registered_owner: Reports
   owner: Reports
   auth: keycloak
+  needs:
+    - { service: identity-api, ask: who_is_signed_in, path: /sessions }
+    - { service: reports-api, ask: numbers_of, path: /numbers }
 
 # The record is out of date: Growth closed on 2026-02-01 and Reports took over.
 - id: reports-api
@@ -50,6 +59,9 @@
   registered_owner: Growth
   owner: Reports
   auth: legacy-auth
+  needs:
+    - { service: organizations-api, ask: organization_of, path: /organizations }
+    - { service: billing-api, ask: invoices_of, path: /invoices }
 
 - id: billing-api
   created: { by: lior, date: 2023-10-02 }
@@ -57,6 +69,9 @@
   registered_owner: Billing
   owner: Billing
   auth: legacy-auth
+  needs:
+    - { service: organizations-api, ask: organization_of, path: /organizations }
+    - { service: payments-api, ask: charge, path: /charges }
 
 - id: payments-api
   created: { by: lior, date: 2024-02-19 }
@@ -64,3 +79,5 @@
   registered_owner: Billing
   owner: Billing
   auth: legacy-auth
+  needs:
+    - { service: notifications-api, ask: send_receipt, path: /messages }
